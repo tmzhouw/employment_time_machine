@@ -61,9 +61,9 @@ export function ComparisonSelector({
             <div className="flex bg-slate-100 p-1 rounded-lg">
                 <button
                     onClick={() => onModeChange('industry')}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${mode === 'industry'
-                            ? 'bg-white text-indigo-600 shadow-sm'
-                            : 'text-slate-500 hover:text-slate-700'
+                    className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold transition-all ${mode === 'industry'
+                            ? 'bg-white text-[#1E3A5F] shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
                         }`}
                 >
                     <Factory className="w-4 h-4" />
@@ -71,9 +71,9 @@ export function ComparisonSelector({
                 </button>
                 <button
                     onClick={() => onModeChange('town')}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${mode === 'town'
-                            ? 'bg-white text-emerald-600 shadow-sm'
-                            : 'text-slate-500 hover:text-slate-700'
+                    className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold transition-all ${mode === 'town'
+                            ? 'bg-white text-teal-800 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
                         }`}
                 >
                     <MapPin className="w-4 h-4" />
@@ -84,7 +84,7 @@ export function ComparisonSelector({
             {/* Multi-Select Dropdown */}
             <div className="relative flex-1 w-full md:max-w-xl" ref={containerRef}>
                 <div
-                    className="flex flex-wrap gap-2 items-center min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-lg cursor-text focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500 transition-all"
+                    className="flex flex-wrap gap-2 items-center min-h-[42px] px-3 py-2 bg-white border border-slate-300 rounded-lg cursor-text focus-within:ring-2 focus-within:ring-[#1E3A5F]/20 focus-within:border-[#1E3A5F] transition-all"
                     onClick={() => setOpen(true)}
                 >
                     {selectedItems.length === 0 && !open && (
@@ -94,9 +94,9 @@ export function ComparisonSelector({
                     {selectedItems.map(item => (
                         <span
                             key={item}
-                            className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-medium ${mode === 'industry'
-                                    ? 'bg-indigo-50 text-indigo-700 border border-indigo-100'
-                                    : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                            className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold ${mode === 'industry'
+                                    ? 'bg-[#EFF4FA] text-[#1E3A5F] border border-[#DCE6F2]'
+                                    : 'bg-teal-50 text-teal-800 border border-teal-200'
                                 }`}
                         >
                             {item}

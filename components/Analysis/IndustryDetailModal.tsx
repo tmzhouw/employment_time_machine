@@ -67,8 +67,8 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
             >
                 {loading ? (
                     <div className="p-12 text-center">
-                        <div className="animate-spin w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full mx-auto mb-4"></div>
-                        <p className="text-slate-500">加载行业数据中...</p>
+                        <div className="animate-spin w-8 h-8 border-4 border-slate-200 border-t-[#1E3A5F] rounded-full mx-auto mb-4"></div>
+                        <p className="text-slate-600">正在加载行业监测数据…</p>
                     </div>
                 ) : data ? (
                     <div className="p-4 md:p-8">
@@ -76,11 +76,11 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
                         <div className="flex items-start justify-between mb-4 md:mb-6">
                             <div className="min-w-0 flex-1">
                                 <h2 className="text-lg md:text-2xl font-bold text-slate-900 flex items-center gap-2 md:gap-3">
-                                    <Factory className="w-5 h-5 md:w-6 md:h-6 text-indigo-500 shrink-0" />
+                                    <Factory className="w-5 h-5 md:w-6 md:h-6 text-[#1E3A5F] shrink-0" />
                                     <span className="truncate">{data.name}</span>
                                 </h2>
-                                <span className="inline-block mt-1.5 md:mt-2 px-2 md:px-3 py-0.5 md:py-1 bg-indigo-50 text-indigo-700 text-xs md:text-sm font-medium rounded-full">
-                                    {data.companyCount}家企业
+                                <span className="inline-block mt-1.5 md:mt-2 px-2.5 py-0.5 bg-[#EFF4FA] text-[#1E3A5F] border border-[#DCE6F2] text-xs md:text-sm font-semibold rounded">
+                                    监测企业 {data.companyCount} 家
                                 </span>
                             </div>
                             <button
@@ -247,7 +247,7 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-sm">
                                         <thead>
-                                            <tr className="bg-indigo-600 text-white">
+                                            <tr className="bg-blue-600 text-white">
                                                 <th className="text-left py-3 px-4 font-semibold rounded-tl-lg">企业名称</th>
                                                 <th className="text-right py-3 px-4 font-semibold">月均用工</th>
                                                 <th className="text-right py-3 px-4 font-semibold">全年新招</th>
@@ -259,12 +259,12 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
                                             {data.topCompanies.map((comp, idx) => (
                                                 <tr
                                                     key={comp.name}
-                                                    className={`border-b border-slate-100 ${idx % 2 === 0 ? 'bg-slate-50/50' : ''} hover:bg-indigo-50/50 transition-colors`}
+                                                    className={`border-b border-slate-100 ${idx % 2 === 0 ? 'bg-slate-50/50' : ''} hover:bg-blue-50/50 transition-colors`}
                                                 >
                                                     <td className="py-3 px-4 font-medium text-slate-900">
                                                         <button
                                                             onClick={() => { onClose(); router.push(`?company=${encodeURIComponent(comp.name)}`); }}
-                                                            className="hover:text-indigo-600 hover:underline text-left"
+                                                            className="text-blue-600 font-semibold hover:underline text-left"
                                                         >
                                                             {comp.name}
                                                         </button>

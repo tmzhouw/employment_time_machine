@@ -30,7 +30,7 @@ interface ComparisonDashboardProps {
 
 type ComparisonData = (IndustryDetailResponse | TownDetailResponse) & { type: 'industry' | 'town' };
 
-const COLORS = ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+const COLORS = ['#2563EB', '#10B981', '#F59E0B', '#0EA5E9', '#EF4444'];
 
 export function ComparisonDashboard({ allIndustries, allTowns }: ComparisonDashboardProps) {
     const [mode, setMode] = useState<ComparisonMode>('industry');
@@ -93,17 +93,17 @@ export function ComparisonDashboard({ allIndustries, allTowns }: ComparisonDashb
                     <div className="inline-flex bg-slate-50 p-4 rounded-full mb-4">
                         <GitCompareIcon className="w-8 h-8 text-slate-400" />
                     </div>
-                    <h3 className="text-lg font-medium text-slate-900">开始对比分析</h3>
-                    <p className="text-slate-500 mt-2">请在上方选择 2-5 个{mode === 'industry' ? '行业' : '乡镇'}进行多维度 PK</p>
+                    <h3 className="text-lg font-medium text-slate-900">开始横向比对分析</h3>
+                    <p className="text-slate-600 mt-2 text-sm">请在上方选择 2–5 个{mode === 'industry' ? '重点行业' : '乡镇'}进行同屏指标对照</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="grid grid-cols-1 gap-6 animate-in slide-in-from-bottom-4">
 
                     {/* 1. Key Metrics Diff */}
-                    <section className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
+                    <section className="bg-white rounded-xl shadow-xs border border-slate-200/90 p-6">
                         <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
-                            <Users className="w-5 h-5 text-indigo-500" />
-                            核心指标一览
+                            <Users className="w-5 h-5 text-blue-600" />
+                            核心指标横向对照
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                             <MetricBattleCard title="用工规模" data={data} field="avgMonthlyEmployees" unit="人" />

@@ -70,7 +70,7 @@ export function RegionComparison({ data }: RegionComparisonProps) {
         return entry;
     });
 
-    const colors = ['#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6'];
+    const colors = ['#2563EB', '#10B981', '#F59E0B', '#0EA5E9', '#EF4444'];
 
     const toggleTown = (name: string) => {
         if (selectedTowns.includes(name)) {
@@ -121,8 +121,8 @@ export function RegionComparison({ data }: RegionComparisonProps) {
     return (
         <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
             <div className="mb-6">
-                <h3 className="text-lg font-bold text-slate-900">区域多维对比 (Radar)</h3>
-                <p className="text-sm text-slate-500">选择乡镇进行对比（最多3个）</p>
+                <h3 className="text-lg font-bold text-slate-900">重点区域多维指标对比</h3>
+                <p className="text-sm text-slate-500">选择最多 3 个乡镇进行综合承载力与紧缺度对照</p>
             </div>
 
             <div className="flex flex-col lg:flex-row gap-8">

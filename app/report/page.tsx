@@ -9,6 +9,9 @@ import { IndustryAnalysis } from '@/components/TimeMachine/Report/IndustryAnalys
 import { TownAnalysis } from '@/components/TimeMachine/Report/TownAnalysis'; // Section 5
 import { TalentAnalysis } from '@/components/TimeMachine/Report/TalentAnalysis';
 import { ReportConclusion } from '@/components/TimeMachine/Report/ReportConclusion';
+import { PrintButton } from '@/components/TimeMachine/Report/PrintButton';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 
 import {
     getReportSummary,
@@ -48,7 +51,19 @@ export default async function ReportPage() {
 
     return (
         <div className="min-h-screen report-bg py-4 sm:py-8 print:bg-white print:py-0 font-sans text-slate-800">
-            <div className="container mx-auto max-w-[210mm] bg-white/95 backdrop-blur-sm p-4 sm:p-8 md:p-12 shadow-lg print:shadow-none print:max-w-none print:p-0 print:bg-white min-h-[297mm]">
+            <div className="container mx-auto max-w-[210mm] mb-3 px-2 sm:px-0 flex items-center justify-between print:hidden no-print">
+                <Link
+                    href="/"
+                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#1E3A5F] hover:text-[#274C77] bg-white/90 border border-slate-200 px-3 py-1.5 rounded-lg shadow-xs transition-colors"
+                >
+                    <ArrowLeft className="w-4 h-4" />
+                    返回监测平台首页
+                </Link>
+                <span className="text-xs text-slate-600 font-medium hidden sm:inline">
+                    支持 A4 公文标准版式直接打印（快捷键 Cmd/Ctrl + P）
+                </span>
+            </div>
+            <div id="report-content" className="container mx-auto max-w-[210mm] bg-white/95 backdrop-blur-sm p-4 sm:p-8 md:p-12 shadow-lg print:shadow-none print:max-w-none print:p-0 print:bg-white min-h-[297mm]">
 
                 {/* 封面/标题 */}
                 <ReportHeader dataYear={summaryData.dataYear} />
@@ -119,10 +134,12 @@ export default async function ReportPage() {
                 />
 
                 {/* Footer / End of Report */}
-                <div className="mt-16 pt-8 border-t border-gray-200 text-center text-sm text-gray-400 print:hidden">
-                    — 天门市就业局内部资料，请勿外传 —
+                <div className="mt-16 pt-8 border-t border-slate-200 text-center text-sm text-slate-500 print:hidden">
+                    — 内部资料 · 注意保存（天门市劳动就业管理局编制） —
                 </div>
             </div>
+
+            <PrintButton />
         </div>
     );
 }

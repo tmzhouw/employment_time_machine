@@ -65,7 +65,7 @@ export function IndustryRadar({ data }: IndustryRadarProps) {
         return entry;
     });
 
-    const colors = ['#6366f1', '#ef4444', '#f59e0b', '#10b981', '#ec4899'];
+    const colors = ['#2563EB', '#10B981', '#F59E0B', '#0EA5E9', '#EF4444'];
 
     const toggleIndustry = (name: string) => {
         if (selectedIndustries.includes(name)) {
@@ -142,7 +142,7 @@ export function IndustryRadar({ data }: IndustryRadarProps) {
                             key={ind.name}
                             onClick={() => toggleIndustry(ind.name)}
                             className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between ${selectedIndustries.includes(ind.name)
-                                    ? 'bg-indigo-50 text-indigo-700 font-medium'
+                                    ? 'bg-blue-50 text-blue-700 font-semibold'
                                     : 'text-slate-600 hover:bg-slate-50'
                                 }`}
                             disabled={!selectedIndustries.includes(ind.name) && selectedIndustries.length >= 3}

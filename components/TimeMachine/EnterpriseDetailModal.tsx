@@ -1,18 +1,44 @@
 'use client';
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { X, Building2, MapPin, User, Phone, TrendingUp, AlertCircle, Users, ArrowUpRight, ArrowDownRight, Calendar, Activity, Zap } from "lucide-react";
-import { ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Area } from "recharts";
-import { useEffect, useRef, useState, useMemo } from "react";
-import { fetchCompanyHistoryAction } from "@/app/actions";
-import { CompanyHistoryRecord, CompanyHistoryResponse } from "@/lib/data";
-import clsx from "clsx";
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+    X,
+    Building2,
+    MapPin,
+    User,
+    Phone,
+    TrendingUp,
+    AlertCircle,
+    Users,
+    ArrowUpRight,
+    ArrowDownRight,
+    Calendar,
+    Activity,
+    Zap,
+} from 'lucide-react';
+import {
+    ResponsiveContainer,
+    ComposedChart,
+    Line,
+    Bar,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip,
+    Legend,
+} from 'recharts';
+import { useEffect, useRef, useState, useMemo } from 'react';
+import { fetchCompanyHistoryAction } from '@/app/actions';
+import { CompanyHistoryRecord, CompanyHistoryResponse } from '@/lib/data';
+import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
+import { PolicyBadge, ChartUnitBadge } from '@/components/ui/GovPrimitives';
+import clsx from 'clsx';
 
 export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
     const router = useRouter();
     const [companyData, setCompanyData] = useState<CompanyHistoryResponse | null>(null);
-    const [selectedYear, setSelectedYear] = useState<string>("");
-    const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+    const [selectedYear, setSelectedYear] = useState<string>('');
+    const [, setIsLoadingHistory] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
 
     useEffect(() => {
@@ -40,7 +66,9 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                 .then((response: CompanyHistoryResponse) => {
                     setCompanyData(response);
                     if (response.history.length > 0) {
-                        const years = Array.from(new Set(response.history.map((d: CompanyHistoryRecord) => d.report_month.substring(0, 4)))).sort();
+                        const years = Array.from(
+                            new Set(response.history.map((d: CompanyHistoryRecord) => d.report_month.substring(0, 4)))
+                        ).sort();
                         setSelectedYear(years[years.length - 1]);
                     }
                 })
@@ -69,7 +97,7 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
 
         const calcYoY = (curr: number, prev: number) => {
             if (!prev || isNaN(prev) || isNaN(curr)) return null;
-            return ((curr - prev) / prev * 100).toFixed(1);
+            return (((curr - prev) / prev) * 100).toFixed(1);
         };
 
         return {
@@ -78,7 +106,7 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
             totalResigned: isNaN(currentResigned) ? 0 : currentResigned,
             maxShortage: isNaN(maxShortage) || maxShortage === -Infinity ? 0 : maxShortage,
             yoyRecruited: calcYoY(currentRecruited, prevRecruited),
-            yoyResigned: calcYoY(currentResigned, prevResigned)
+            yoyResigned: calcYoY(currentResigned, prevResigned),
         };
     }, [currentYearData, prevYearData]);
 
@@ -96,37 +124,33 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                 shortage: currentRecord?.shortage_total,
                 recruited: currentRecord?.recruited_new,
                 resigned: currentRecord?.resigned_total,
-                net_growth: (currentRecord?.recruited_new || 0) - (currentRecord?.resigned_total || 0)
+                net_growth: (currentRecord?.recruited_new || 0) - (currentRecord?.resigned_total || 0),
             };
         });
     }, [currentYearData, prevYearData, isMobile]);
 
     const profilingTags = useMemo(() => {
         const tags = [];
-        if (stats.netGrowth > 0 && (currentYearData[0]?.employees_total || 0) > 0 && stats.netGrowth / currentYearData[0].employees_total > 0.05) {
-            tags.push({ label: '稳健增长', color: 'bg-emerald-100 text-emerald-700', icon: TrendingUp });
+        if (
+            stats.netGrowth > 0 &&
+            (currentYearData[0]?.employees_total || 0) > 0 &&
+            stats.netGrowth / currentYearData[0].employees_total > 0.05
+        ) {
+            tags.push({ label: '稳岗扩岗', color: 'bg-teal-500/20 text-teal-100 border border-teal-400/30', icon: TrendingUp });
         }
         if (stats.totalResigned > stats.totalRecruited * 1.2) {
-            tags.push({ label: '流失风险', color: 'bg-rose-100 text-rose-700', icon: AlertCircle });
+            tags.push({ label: '流失偏高', color: 'bg-rose-500/20 text-rose-100 border border-rose-400/30', icon: AlertCircle });
         }
         const recruited = currentYearData.map(d => d.recruited_new);
         if (recruited.length > 0) {
             const max = Math.max(...recruited);
             const mean = recruited.reduce((a, b) => a + b, 0) / recruited.length;
             if (max > mean * 2.5) {
-                tags.push({ label: '季节性强', color: 'bg-amber-100 text-amber-700', icon: Zap });
+                tags.push({ label: '季节性招工', color: 'bg-amber-500/20 text-amber-100 border border-amber-400/30', icon: Zap });
             }
         }
         return tags;
     }, [stats, currentYearData]);
-
-    useEffect(() => {
-        const handleEsc = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') handleClose();
-        };
-        window.addEventListener('keydown', handleEsc);
-        return () => window.removeEventListener('keydown', handleEsc);
-    }, []);
 
     const handleClose = () => {
         const params = new URLSearchParams(searchParams.toString());
@@ -134,195 +158,300 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
         router.replace(`?${params.toString()}`, { scroll: false });
     };
 
+    useEffect(() => {
+        const handleEsc = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') handleClose();
+        };
+        window.addEventListener('keydown', handleEsc);
+        return () => window.removeEventListener('keydown', handleEsc);
+    });
+
     if (!isOpen || !companyName) return null;
 
-    const companyInfo = companyData?.info || initialData?.info || {
-        name: companyName,
-        industry: '加载中...',
-        town: '加载中...',
-        contact_person: null,
-        contact_phone: null
-    };
+    const companyInfo = companyData?.info ||
+        initialData?.info || {
+            name: companyName,
+            industry: '加载中…',
+            town: '加载中…',
+            contact_person: null,
+            contact_phone: null,
+        };
 
     const chartMargin = isMobile
-        ? { top: 5, right: 20, left: 0, bottom: 0 }
-        : { top: 10, right: 10, left: 0, bottom: 0 };
+        ? { top: 5, right: 16, left: 0, bottom: 0 }
+        : { top: 10, right: 16, left: 4, bottom: 0 };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 bg-slate-950/60 backdrop-blur-xs animate-in">
             <div
                 ref={modalRef}
-                className="bg-white w-full md:max-w-6xl max-h-[95vh] md:max-h-[90vh] rounded-t-2xl md:rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in slide-in-from-bottom-4 md:zoom-in-95 duration-200"
-                onClick={(e) => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-label={`${companyInfo.name} 用工监测档案`}
+                className="bg-white w-full md:max-w-5xl max-h-[94vh] md:max-h-[90vh] rounded-t-2xl md:rounded-2xl shadow-2xl overflow-hidden flex flex-col border border-slate-200 zoom-in-95"
+                onClick={e => e.stopPropagation()}
             >
-                {/* Header */}
-                <div className="bg-slate-900 text-white p-4 md:p-6 shrink-0">
-                    <div className="flex items-start justify-between">
+                {/* Royal Blue Modal Header */}
+                <div className="bg-blue-900 text-white px-4 pt-4 md:px-6 md:pt-6 border-b-4 border-amber-500 shrink-0">
+                    <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500 text-blue-950">
+                                    重点企业档案
+                                </span>
                                 <h2 className="text-lg md:text-2xl font-bold truncate">{companyInfo.name}</h2>
-                                <div className="flex gap-1.5 flex-wrap">
-                                    {profilingTags.map((tag, i) => (
-                                        <span key={i} className={`flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] md:text-xs rounded font-medium ${tag.color}`}>
-                                            <tag.icon size={10} />
-                                            {tag.label}
-                                        </span>
-                                    ))}
-                                </div>
+                                {profilingTags.map((tag, i) => (
+                                    <span
+                                        key={i}
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full font-medium ${tag.color}`}
+                                    >
+                                        <tag.icon size={12} />
+                                        {tag.label}
+                                    </span>
+                                ))}
                             </div>
-                            <div className="flex items-center gap-3 md:gap-6 mt-2 md:mt-3 text-slate-300 text-xs md:text-sm flex-wrap">
-                                <div className="flex items-center gap-1"><Building2 size={12} /> {companyInfo.industry}</div>
-                                <div className="flex items-center gap-1"><MapPin size={12} /> {companyInfo.town}</div>
-                                <div className="flex items-center gap-1"><User size={12} /> {companyInfo.contact_person || '未登记'}</div>
-                                <div className="flex items-center gap-1">
-                                    <Phone size={12} />
+                            <div className="flex items-center gap-3 md:gap-5 mt-2.5 text-blue-100 text-xs md:text-sm flex-wrap">
+                                <div className="flex items-center gap-1.5">
+                                    <Building2 size={14} className="text-amber-400" />
+                                    <span>{companyInfo.industry}</span>
+                                    <PolicyBadge industry={companyInfo.industry} className="bg-white/15! text-white! border-white/25!" />
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <MapPin size={14} className="text-amber-400" />
+                                    <span>{companyInfo.town}</span>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <User size={14} className="text-amber-400" />
+                                    <span>联络员：{companyInfo.contact_person || '未登记'}</span>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <Phone size={14} className="text-amber-400" />
                                     {companyInfo.contact_phone ? (
-                                        <a href={`tel:${companyInfo.contact_phone}`} className="hover:text-white hover:underline decoration-white/50 underline-offset-4 transition-all">
+                                        <a
+                                            href={`tel:${companyInfo.contact_phone}`}
+                                            className="gov-num hover:text-white underline decoration-white/40 underline-offset-4"
+                                        >
                                             {companyInfo.contact_phone}
                                         </a>
-                                    ) : '-'}
+                                    ) : (
+                                        <span>—</span>
+                                    )}
                                 </div>
                             </div>
                         </div>
-                        <button onClick={handleClose} className="p-1.5 md:p-2 hover:bg-white/10 rounded-full transition-colors ml-2 shrink-0">
-                            <X size={isMobile ? 20 : 24} className="text-white/70 hover:text-white" />
+                        <button
+                            aria-label="关闭弹窗"
+                            onClick={handleClose}
+                            className="p-2 hover:bg-white/10 rounded-full transition-colors shrink-0"
+                        >
+                            <X size={22} className="text-blue-200 hover:text-white" />
                         </button>
                     </div>
 
-                    {/* Year Selector */}
-                    <div className="flex mt-4 md:mt-8 gap-1 overflow-x-auto scrollbar-hide border-b border-white/10">
+                    {/* Year Selector Tabs */}
+                    <div className="flex mt-4 md:mt-5 gap-1.5 overflow-x-auto">
                         {availableYears.map(year => (
                             <button
                                 key={year}
                                 onClick={() => setSelectedYear(year)}
                                 className={clsx(
-                                    "px-3 md:px-4 py-1.5 md:py-2 text-xs md:text-sm font-medium rounded-t-lg transition-colors flex items-center gap-1 md:gap-2 whitespace-nowrap shrink-0",
+                                    'gov-num px-3.5 md:px-4 py-2 text-xs md:text-sm font-semibold rounded-t-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0',
                                     selectedYear === year
-                                        ? "bg-white text-slate-900"
-                                        : "text-slate-400 hover:text-white hover:bg-white/5"
+                                        ? 'bg-[#F8FAFC] text-blue-950'
+                                        : 'text-blue-200 hover:text-white hover:bg-white/10'
                                 )}
                             >
-                                <Calendar size={isMobile ? 12 : 14} />
-                                {year}
+                                <Calendar size={14} />
+                                {year}年度
                             </button>
                         ))}
                     </div>
                 </div>
 
                 {/* Scrollable Body */}
-                <div className="overflow-y-auto p-3 md:p-6 space-y-4 md:space-y-6 bg-slate-50 flex-1">
-
+                <div className="overflow-y-auto p-4 md:p-6 space-y-5 bg-[#F8FAFC] flex-1">
                     {/* Stats Grid */}
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-4">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
                         <StatCard
-                            label="年度净增长"
+                            label="年度用工净增"
                             value={stats.netGrowth > 0 ? `+${stats.netGrowth}` : stats.netGrowth}
                             unit="人"
-                            icon={<TrendingUp size={isMobile ? 16 : 20} className={stats.netGrowth >= 0 ? "text-emerald-500" : "text-rose-500"} />}
-                            trend={stats.netGrowth >= 0 ? "positive" : "negative"}
-                            sub="基于当年累计"
-                            compact={isMobile}
-                            bgClass={stats.netGrowth >= 0 ? "bg-emerald-50 border-emerald-100" : "bg-rose-50 border-rose-100"}
+                            icon={<TrendingUp size={18} className={stats.netGrowth >= 0 ? 'text-teal-700' : 'text-rose-600'} />}
+                            trend={stats.netGrowth >= 0 ? 'positive' : 'negative'}
+                            sub="当年新招减流失"
+                            accentClass={stats.netGrowth >= 0 ? 'border-l-teal-700' : 'border-l-rose-600'}
                         />
                         <StatCard
-                            label="缺工峰值"
+                            label="年度缺工峰值"
                             value={stats.maxShortage}
                             unit="人"
-                            icon={<AlertCircle size={isMobile ? 16 : 20} className="text-orange-500" />}
-                            sub="年度最高缺口"
-                            compact={isMobile}
-                            bgClass="bg-orange-50 border-orange-100"
-                            valueClass="text-orange-600"
+                            icon={<AlertCircle size={18} className="text-rose-600" />}
+                            sub="单月最高紧缺数"
+                            accentClass="border-l-rose-600"
+                            valueClass="text-rose-700"
                         />
                         <StatCard
-                            label="累计新招"
+                            label="年度累计新招"
                             value={stats.totalRecruited}
                             unit="人"
-                            icon={<ArrowUpRight size={isMobile ? 16 : 20} className="text-blue-500" />}
+                            icon={<ArrowUpRight size={18} className="text-[#1E3A5F]" />}
                             yoy={stats.yoyRecruited}
                             compact={isMobile}
-                            bgClass="bg-blue-50 border-blue-100"
+                            accentClass="border-l-[#1E3A5F]"
                         />
                         <StatCard
-                            label="累计流失"
+                            label="年度累计流失"
                             value={stats.totalResigned}
                             unit="人"
-                            icon={<ArrowDownRight size={isMobile ? 16 : 20} className="text-slate-500" />}
+                            icon={<ArrowDownRight size={18} className="text-amber-600" />}
                             yoy={stats.yoyResigned}
                             inverseTrend
                             compact={isMobile}
-                            bgClass="bg-slate-50 border-slate-100"
+                            accentClass="border-l-amber-600"
                         />
                     </div>
 
                     {/* Chart 1: Employment Comparison */}
-                    <div className="bg-white p-3 md:p-6 rounded-xl shadow-sm border border-gray-100">
-                        <div className="flex items-center justify-between mb-3 md:mb-6">
-                            <h3 className="text-sm md:text-lg font-bold text-gray-800 flex items-center gap-1.5 md:gap-2">
-                                <Activity className="text-blue-600" size={isMobile ? 16 : 20} />
-                                用工走势 {!isMobile && '(VS 去年)'}
+                    <div className="bg-white p-4 md:p-6 rounded-xl shadow-xs border border-slate-200/90">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                            <h3 className="text-base md:text-lg font-bold text-slate-900 flex items-center gap-2">
+                                <Activity className="text-[#1E3A5F]" size={18} />
+                                <span>在岗规模与缺工月度走势（含上年同期对比）</span>
                             </h3>
-                            <div className="flex items-center gap-2 md:gap-4 text-[10px] md:text-xs">
-                                <div className="flex items-center gap-1">
-                                    <span className="w-2 h-2 md:w-3 md:h-3 rounded-full bg-blue-500"></span>
-                                    <span className="text-gray-600">{selectedYear} 在岗</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                    <span className="w-2 h-2 md:w-3 md:h-3 rounded-full bg-violet-400"></span>
-                                    <span className="text-gray-400">{selectedYear ? parseInt(selectedYear) - 1 : ''} 在岗</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                    <span className="w-2 h-2 md:w-3 md:h-3 rounded-sm bg-red-400"></span>
-                                    <span className="text-gray-400">当前缺工</span>
-                                </div>
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                                <span className="flex items-center gap-1.5">
+                                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: GOV_CHART_COLORS.employment }} />
+                                    {selectedYear}年在岗
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: GOV_CHART_COLORS.baseline }} />
+                                    {selectedYear ? parseInt(selectedYear) - 1 : ''}年在岗
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                    <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: GOV_CHART_COLORS.shortage }} />
+                                    当月缺工
+                                </span>
+                                <ChartUnitBadge text="单位：人" />
                             </div>
                         </div>
 
-                        <div style={{ width: '100%', height: isMobile ? 220 : 320 }}>
+                        <div style={{ width: '100%', height: isMobile ? 230 : 300 }}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <ComposedChart data={chartData} margin={chartMargin}>
-                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                    <XAxis dataKey="month" tick={{ fontSize: isMobile ? 10 : 12, fill: '#64748b' }} axisLine={false} tickLine={false} interval={isMobile ? 1 : 0} />
-                                    <YAxis yAxisId="left" tick={{ fontSize: isMobile ? 10 : 12, fill: '#64748b' }} axisLine={false} tickLine={false} width={isMobile ? 40 : 45} allowDecimals={false} tickFormatter={(v: number) => v >= 10000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
-                                    <YAxis yAxisId="right" orientation="right" tick={{ fontSize: isMobile ? 10 : 12, fill: '#f87171' }} axisLine={false} tickLine={false} width={isMobile ? 20 : 30} />
-                                    <Tooltip content={<CustomTooltip currentYear={selectedYear} prevYear={selectedYear ? (parseInt(selectedYear) - 1).toString() : ''} />} />
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={GOV_AXIS_STYLE.gridStroke} />
+                                    <XAxis
+                                        dataKey="month"
+                                        tick={isMobile ? GOV_AXIS_STYLE.tickMobile : GOV_AXIS_STYLE.tick}
+                                        axisLine={{ stroke: '#CBD5E1' }}
+                                        tickLine={false}
+                                        interval={isMobile ? 1 : 0}
+                                    />
+                                    <YAxis
+                                        yAxisId="left"
+                                        tick={isMobile ? GOV_AXIS_STYLE.tickMobile : GOV_AXIS_STYLE.tick}
+                                        axisLine={false}
+                                        tickLine={false}
+                                        width={isMobile ? 42 : 50}
+                                        allowDecimals={false}
+                                    />
+                                    <YAxis
+                                        yAxisId="right"
+                                        orientation="right"
+                                        tick={{ fontSize: 11, fill: '#B91C1C' }}
+                                        axisLine={false}
+                                        tickLine={false}
+                                        width={isMobile ? 28 : 36}
+                                    />
+                                    <Tooltip content={<CustomTooltip />} />
 
-                                    {/* Previous Year - Solid purple line for clear visibility */}
-                                    <Line yAxisId="left" type="monotone" dataKey="employees_prev" stroke="#a78bfa" strokeWidth={1.5} dot={false} name={`${selectedYear ? parseInt(selectedYear) - 1 : ''} 在岗`} />
-
-                                    {/* Current Year - Solid Line */}
-                                    <Line yAxisId="left" type="monotone" dataKey="employees" stroke="#3b82f6" strokeWidth={isMobile ? 2 : 3} dot={isMobile ? false : { r: 4, strokeWidth: 2, fill: '#fff', stroke: '#3b82f6' }} activeDot={{ r: 5, fill: '#3b82f6' }} name={`${selectedYear} 在岗`} />
-
-                                    {/* Shortage - Bar Chart on Right Y-Axis */}
-                                    <Bar yAxisId="right" dataKey="shortage" fill="#f87171" name="当前缺工" barSize={isMobile ? 4 : 8} radius={[2, 2, 0, 0]} fillOpacity={0.8} />
-
+                                    <Line
+                                        yAxisId="left"
+                                        type="monotone"
+                                        dataKey="employees_prev"
+                                        stroke={GOV_CHART_COLORS.baseline}
+                                        strokeWidth={2}
+                                        strokeDasharray="4 4"
+                                        dot={false}
+                                        name={`${selectedYear ? parseInt(selectedYear) - 1 : ''}年在岗`}
+                                    />
+                                    <Line
+                                        yAxisId="left"
+                                        type="monotone"
+                                        dataKey="employees"
+                                        stroke={GOV_CHART_COLORS.employment}
+                                        strokeWidth={isMobile ? 2.2 : 3}
+                                        dot={isMobile ? false : { r: 4, strokeWidth: 2, fill: '#fff', stroke: GOV_CHART_COLORS.employment }}
+                                        activeDot={{ r: 5 }}
+                                        name={`${selectedYear}年在岗`}
+                                    />
+                                    <Bar
+                                        yAxisId="right"
+                                        dataKey="shortage"
+                                        fill={GOV_CHART_COLORS.shortage}
+                                        name="当月缺工"
+                                        barSize={isMobile ? 6 : 10}
+                                        radius={[2, 2, 0, 0]}
+                                        fillOpacity={0.85}
+                                    />
                                 </ComposedChart>
                             </ResponsiveContainer>
                         </div>
                     </div>
 
                     {/* Chart 2: Flux */}
-                    <div className="bg-white p-3 md:p-6 rounded-xl shadow-sm border border-gray-100">
-                        <h3 className="text-sm md:text-lg font-bold text-gray-800 mb-3 md:mb-6 flex items-center gap-1.5 md:gap-2">
-                            <Users className="text-indigo-600" size={isMobile ? 16 : 20} />
-                            人员流动 ({selectedYear})
-                        </h3>
-                        <div style={{ width: '100%', height: isMobile ? 180 : 256 }}>
+                    <div className="bg-white p-4 md:p-6 rounded-xl shadow-xs border border-slate-200/90">
+                        <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                            <h3 className="text-base md:text-lg font-bold text-slate-900 flex items-center gap-2">
+                                <Users className="text-[#1E3A5F]" size={18} />
+                                <span>月度新招与流失动态（{selectedYear}年）</span>
+                            </h3>
+                            <ChartUnitBadge text="单位：人" />
+                        </div>
+                        <div style={{ width: '100%', height: isMobile ? 190 : 250 }}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <ComposedChart data={chartData} stackOffset="sign">
-                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                    <XAxis dataKey="month" tick={{ fontSize: isMobile ? 10 : 12, fill: '#64748b' }} axisLine={false} interval={isMobile ? 1 : 0} />
-                                    <YAxis tick={{ fontSize: isMobile ? 10 : 12, fill: '#64748b' }} axisLine={false} width={isMobile ? 25 : 40} />
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={GOV_AXIS_STYLE.gridStroke} />
+                                    <XAxis
+                                        dataKey="month"
+                                        tick={isMobile ? GOV_AXIS_STYLE.tickMobile : GOV_AXIS_STYLE.tick}
+                                        axisLine={{ stroke: '#CBD5E1' }}
+                                        tickLine={false}
+                                        interval={isMobile ? 1 : 0}
+                                    />
+                                    <YAxis
+                                        tick={isMobile ? GOV_AXIS_STYLE.tickMobile : GOV_AXIS_STYLE.tick}
+                                        axisLine={false}
+                                        tickLine={false}
+                                        width={isMobile ? 32 : 44}
+                                    />
                                     <Tooltip content={<CustomTooltip />} />
-                                    <Legend iconSize={isMobile ? 8 : 14} wrapperStyle={{ fontSize: isMobile ? 11 : 14 }} />
-                                    <Bar dataKey="recruited" name="新招" fill="#10b981" barSize={isMobile ? 10 : 20} radius={[3, 3, 0, 0]} />
-                                    <Bar dataKey="resigned" name="流失" fill="#f59e0b" barSize={isMobile ? 10 : 20} radius={[3, 3, 0, 0]} />
-                                    <Line type="monotone" dataKey="net_growth" name="净增" stroke="#6366f1" strokeWidth={2} dot={false} />
+                                    <Legend wrapperStyle={{ fontSize: 12, paddingTop: 6 }} />
+                                    <Bar
+                                        dataKey="recruited"
+                                        name="本月新招"
+                                        fill={GOV_CHART_COLORS.recruited}
+                                        barSize={isMobile ? 10 : 18}
+                                        radius={[3, 3, 0, 0]}
+                                    />
+                                    <Bar
+                                        dataKey="resigned"
+                                        name="本月流失"
+                                        fill={GOV_CHART_COLORS.turnover}
+                                        barSize={isMobile ? 10 : 18}
+                                        radius={[3, 3, 0, 0]}
+                                    />
+                                    <Line
+                                        type="monotone"
+                                        dataKey="net_growth"
+                                        name="当月净增"
+                                        stroke={GOV_CHART_COLORS.employment}
+                                        strokeWidth={2.5}
+                                        dot={false}
+                                    />
                                 </ComposedChart>
                             </ResponsiveContainer>
                         </div>
                     </div>
-
                 </div>
             </div>
             <div className="absolute inset-0 -z-10" onClick={handleClose} />
@@ -330,35 +459,64 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
     );
 }
 
-function StatCard({ label, value, unit, icon, sub, trend, yoy, inverseTrend, compact, bgClass = "bg-white border-gray-100", valueClass }: any) {
+function StatCard({
+    label,
+    value,
+    unit,
+    icon,
+    sub,
+    trend,
+    yoy,
+    inverseTrend,
+    compact,
+    valueClass,
+}: any) {
     return (
-        <div className={clsx("p-3 md:p-4 rounded-xl border shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow", bgClass)}>
-            <div className="flex items-center justify-between text-gray-500 mb-1 md:mb-2">
-                <span className="text-xs md:text-sm font-medium opacity-80">{label}</span>
+        <div className="p-4 rounded-xl bg-white border border-slate-100 shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between text-slate-600 mb-1.5">
+                <span className="text-xs md:text-sm font-semibold">{label}</span>
                 {icon}
             </div>
             <div>
-                <div className={clsx("text-xl md:text-2xl font-bold font-mono tracking-tight", valueClass || {
-                    "text-emerald-600": trend === 'positive',
-                    "text-rose-600": trend === 'negative',
-                    "text-gray-900": !trend
-                })}>
-                    {value} <span className="text-[10px] md:text-xs font-normal text-gray-400 ml-0.5">{unit}</span>
+                <div
+                    className={clsx(
+                        'gov-num text-xl md:text-2xl font-bold tracking-tight',
+                        valueClass || {
+                            'text-teal-700': trend === 'positive',
+                            'text-rose-700': trend === 'negative',
+                            'text-slate-900': !trend,
+                        }
+                    )}
+                >
+                    {typeof value === 'number' ? value.toLocaleString() : value}
+                    <span className="text-xs font-medium text-slate-500 ml-1">{unit}</span>
                 </div>
 
-                <div className="flex items-center justify-between mt-1 md:mt-2">
-                    {sub && <div className="text-[10px] md:text-xs text-gray-400">{sub}</div>}
+                <div className="flex items-center justify-between mt-1.5 gap-1">
+                    {sub && <div className="text-xs text-slate-500">{sub}</div>}
                     {yoy && (
-                        <div className={clsx("text-[10px] md:text-xs font-medium flex items-center",
-                            Number(yoy) > 0 ? (inverseTrend ? "text-rose-500" : "text-emerald-500") :
-                                Number(yoy) < 0 ? (inverseTrend ? "text-emerald-500" : "text-rose-500") : "text-slate-400"
-                        )}>
+                        <div
+                            className={clsx(
+                                'gov-num text-xs font-semibold flex items-center',
+                                Number(yoy) > 0
+                                    ? inverseTrend
+                                        ? 'text-rose-700'
+                                    : 'text-teal-700'
+                                    : Number(yoy) < 0
+                                      ? inverseTrend
+                                          ? 'text-teal-700'
+                                          : 'text-rose-700'
+                                      : 'text-slate-500'
+                            )}
+                        >
                             {!isNaN(Number(yoy)) ? (
                                 <>
-                                    {Number(yoy) > 0 ? '↑' : (Number(yoy) < 0 ? '↓' : '')} {Math.abs(Number(yoy))}%
+                                    {Number(yoy) > 0 ? '↑' : Number(yoy) < 0 ? '↓' : ''} {Math.abs(Number(yoy))}%
                                 </>
-                            ) : '-'}
-                            {!compact && <span className="text-slate-400 ml-0.5">(同比)</span>}
+                            ) : (
+                                '—'
+                            )}
+                            {!compact && <span className="text-slate-500 font-normal ml-0.5">同比</span>}
                         </div>
                     )}
                 </div>
@@ -367,16 +525,20 @@ function StatCard({ label, value, unit, icon, sub, trend, yoy, inverseTrend, com
     );
 }
 
-const CustomTooltip = ({ active, payload, label, currentYear, prevYear }: any) => {
+const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
         return (
-            <div className="bg-white p-2.5 border border-gray-100 shadow-xl rounded-lg text-xs md:text-sm">
-                <p className="font-bold text-gray-900 mb-1.5 border-b border-gray-100 pb-1">{label}</p>
+            <div style={GOV_TOOLTIP_STYLE}>
+                <p className="font-bold text-slate-900 mb-1.5 border-b border-slate-200 pb-1 text-xs">{label}</p>
                 {payload.map((entry: any, index: number) => (
-                    <div key={index} className="flex items-center gap-2 mb-0.5 last:mb-0">
-                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: entry.color }}></span>
-                        <span className="text-gray-500">{entry.name}:</span>
-                        <span className="font-bold text-gray-800">{entry.value}</span>
+                    <div key={index} className="flex items-center justify-between gap-4 mb-0.5 last:mb-0 text-xs">
+                        <span className="flex items-center gap-1.5 text-slate-600">
+                            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
+                            {entry.name}
+                        </span>
+                        <span className="gov-num font-bold text-slate-900">
+                            {entry.value !== undefined && entry.value !== null ? Number(entry.value).toLocaleString() : '—'} 人
+                        </span>
                     </div>
                 ))}
             </div>

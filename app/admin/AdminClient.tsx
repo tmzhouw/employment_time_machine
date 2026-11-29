@@ -173,69 +173,75 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                 {!isCurrentMonth() && (
                     <button
                         onClick={() => router.push('/admin')}
-                        className="text-xs text-indigo-600 hover:text-indigo-800 font-medium ml-2 underline underline-offset-2"
+                        className="text-xs text-[#1E3A5F] hover:text-[#274C77] font-semibold ml-2 underline underline-offset-2"
                     >
-                        回到本月
+                        回到当前月份
                     </button>
                 )}
             </div>
 
             {/* Metrics */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5 pl-6">
-                    <div className="text-sm font-medium text-gray-500 mb-1 flex items-center gap-2">
-                        <Building2 className="w-4 h-4" /> 责任企业总数
+                <div className="bg-white rounded-xl shadow-xs border border-slate-100 p-5">
+                    <div className="text-sm font-medium text-slate-500 mb-1 flex items-center gap-2">
+                        <Building2 className="w-4 h-4 text-blue-600" /> 责任企业总数
                     </div>
-                    <div className="text-3xl font-bold text-gray-900">{metrics.total}</div>
+                    <div className="gov-num text-3xl font-bold text-slate-900">{metrics.total}</div>
                 </div>
-                <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5 pl-6">
-                    <div className="text-sm font-medium text-green-600 mb-1 flex items-center gap-2">
+                <div className="bg-white rounded-xl shadow-xs border border-slate-100 p-5">
+                    <div className="text-sm font-medium text-emerald-600 mb-1 flex items-center gap-2">
                         <CheckCircle2 className="w-4 h-4" /> 已填报
                     </div>
-                    <div className="text-3xl font-bold text-green-600">{metrics.submitted}</div>
+                    <div className="gov-num text-3xl font-bold text-emerald-600">{metrics.submitted}</div>
                 </div>
-                <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5 pl-6 relative overflow-hidden">
-                    <div className="text-sm font-medium text-orange-500 mb-1 flex items-center gap-2">
-                        <Clock className="w-4 h-4" /> 未填报
+                <div className="bg-white rounded-xl shadow-xs border border-slate-100 p-5 flex flex-col justify-between">
+                    <div>
+                        <div className="text-sm font-medium text-amber-600 mb-1 flex items-center gap-2">
+                            <Clock className="w-4 h-4" /> 未填报
+                        </div>
+                        <div className="gov-num text-3xl font-bold text-amber-600">{metrics.pending}</div>
                     </div>
-                    <div className="text-3xl font-bold text-orange-500">{metrics.pending}</div>
                     {(metrics.warnings > 0 || metrics.rejected > 0) && (
-                        <div className="absolute top-0 right-0 h-full w-28 bg-gradient-to-l from-red-50 to-transparent flex flex-col items-center justify-center pr-3 border-l border-red-50 gap-1">
+                        <div className="mt-2 pt-2 border-t border-slate-100 flex flex-wrap gap-1.5">
                             {metrics.warnings > 0 && (
-                                <div className="text-center">
-                                    <span className="block text-lg font-bold text-red-600">{metrics.warnings}</span>
-                                    <span className="block text-[9px] text-red-500 font-medium whitespace-nowrap">待审异常</span>
-                                </div>
+                                <span className="gov-num inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-100">
+                                    待审异常 {metrics.warnings}
+                                </span>
                             )}
                             {metrics.rejected > 0 && (
-                                <div className="text-center">
-                                    <span className="block text-lg font-bold text-orange-600">{metrics.rejected}</span>
-                                    <span className="block text-[9px] text-orange-500 font-medium whitespace-nowrap">已驳回</span>
-                                </div>
+                                <span className="gov-num inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-100">
+                                    已驳回 {metrics.rejected}
+                                </span>
                             )}
                         </div>
                     )}
                 </div>
-                <div className="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl shadow-md p-5 pl-6 text-white">
-                    <div className="text-sm font-medium text-indigo-100 mb-1">
+                <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl shadow-sm p-5 text-white flex flex-col justify-between">
+                    <div className="text-sm font-medium text-blue-100 mb-1">
                         月度填报率
                     </div>
-                    <div className="flex items-end gap-2">
-                        <div className="text-3xl font-bold">{completionRate}%</div>
+                    <div>
+                        <div className="gov-num text-3xl font-bold text-white">{completionRate}%</div>
+                        <div className="w-full h-1.5 bg-white/20 rounded-full mt-2 overflow-hidden">
+                            <div
+                                className="h-full bg-amber-400 rounded-full transition-all"
+                                style={{ width: `${Math.min(100, Number(completionRate) || 0)}%` }}
+                            />
+                        </div>
                     </div>
                 </div>
             </div>
 
             {/* Table */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mt-6">
-                <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-50 gap-4">
-                    <h3 className="font-semibold text-gray-800">月度数据监测名单</h3>
+            <div className="bg-white rounded-xl shadow-xs border border-slate-200/90 overflow-hidden mt-6">
+                <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-50/80 gap-4">
+                    <h3 className="font-bold text-slate-900">月度数据报送监测名单</h3>
                     <div className="flex items-center gap-3 w-full sm:w-auto">
                         <div className="relative w-full sm:w-72">
                             <input
                                 type="text"
-                                placeholder="搜索企业、乡镇，或输入'未报','预警','驳回'..."
-                                className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-shadow bg-white"
+                                placeholder="搜索企业、乡镇，或输入“未报”“预警”“驳回”…"
+                                className="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#1E3A5F]/20 focus:border-[#1E3A5F] outline-none transition-shadow bg-white"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />

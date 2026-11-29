@@ -1,30 +1,48 @@
 'use client';
 
-import {
-    ResponsiveContainer,
-    Treemap,
-    Tooltip
-} from 'recharts';
+import { ResponsiveContainer, Treemap, Tooltip } from 'recharts';
 import { IndustryStat } from '@/lib/data';
+import { GOV_CHART_COLORS, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
+import { PolicyBadge } from '@/components/ui/GovPrimitives';
 
 interface IndustryTrendsProps {
     data: IndustryStat[];
 }
 
-// Custom Tooltip
 const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
         const d = payload[0].payload;
         return (
-            <div className="bg-white p-4 rounded-lg shadow-lg border border-slate-100">
-                <h3 className="font-bold text-slate-900 mb-2">{d.name}</h3>
-                <div className="space-y-1 text-sm">
-                    <p className="text-slate-600">在岗: <span className="font-medium text-slate-900">{d.totalEmployees?.toLocaleString()}人</span></p>
-                    <p className="text-slate-600">缺工: <span className="font-medium text-red-600">{d.shortageCount?.toLocaleString()}人</span></p>
-                    <p className="text-slate-600">缺工率: <span className="font-medium text-amber-600">{d.shortageRate?.toFixed(2)}%</span></p>
-                    <p className="text-slate-600">流失率: <span className="font-medium text-orange-600">{d.turnoverRate?.toFixed(2)}%</span></p>
-                    <p className="text-slate-600">企业数: <span className="font-medium text-blue-600">{d.companyCount}家</span></p>
-                    <p className="text-slate-600">主力乡镇: <span className="font-medium text-emerald-600">{d.topTown}</span></p>
+            <div style={GOV_TOOLTIP_STYLE} className="min-w-[190px]">
+                <div className="flex items-center gap-2 pb-1.5 mb-2 border-b border-slate-200">
+                    <h3 className="font-bold text-slate-900 text-sm">{d.name}</h3>
+                    <PolicyBadge industry={d.name} />
+                </div>
+                <div className="space-y-1 text-xs">
+                    <p className="flex justify-between gap-4 text-slate-600">
+                        <span>在岗规模</span>
+                        <span className="gov-num font-bold text-slate-900">{d.totalEmployees?.toLocaleString()} 人</span>
+                    </p>
+                    <p className="flex justify-between gap-4 text-slate-600">
+                        <span>缺工人数</span>
+                        <span className="gov-num font-bold text-rose-700">{d.shortageCount?.toLocaleString()} 人</span>
+                    </p>
+                    <p className="flex justify-between gap-4 text-slate-600">
+                        <span>缺工率</span>
+                        <span className="gov-num font-semibold text-rose-700">{d.shortageRate?.toFixed(2)}%</span>
+                    </p>
+                    <p className="flex justify-between gap-4 text-slate-600">
+                        <span>月均流失率</span>
+                        <span className="gov-num font-semibold text-amber-700">{d.turnoverRate?.toFixed(2)}%</span>
+                    </p>
+                    <p className="flex justify-between gap-4 text-slate-600">
+                        <span>监测企业数</span>
+                        <span className="gov-num font-semibold text-[#1E3A5F]">{d.companyCount} 家</span>
+                    </p>
+                    <p className="flex justify-between gap-4 pt-1 border-t border-slate-100 text-slate-600">
+                        <span>集聚乡镇</span>
+                        <span className="font-semibold text-slate-800">{d.topTown}</span>
+                    </p>
                 </div>
             </div>
         );
@@ -32,28 +50,29 @@ const CustomTooltip = ({ active, payload }: any) => {
     return null;
 };
 
-// Treemap custom content renderer
 const CustomizedContent = (props: any) => {
     const { x, y, width, height, name, turnoverRate, depth, index } = props;
 
-    // Color by turnover rate (health indicator)
-    let fillColor = '#6366f1'; // indigo (healthy)
-    if (turnoverRate > 10) fillColor = '#ef4444'; // red (high turnover)
-    else if (turnoverRate > 5) fillColor = '#f59e0b'; // amber (moderate)
-    else if (turnoverRate > 2) fillColor = '#3b82f6'; // blue (okay)
+    let fillColor: string = GOV_CHART_COLORS.severity.healthy;
+    if (turnoverRate > 10) fillColor = GOV_CHART_COLORS.severity.critical;
+    else if (turnoverRate > 5) fillColor = GOV_CHART_COLORS.severity.warning;
+    else if (turnoverRate > 2.5) fillColor = GOV_CHART_COLORS.severity.normal;
 
     const clipId = `clip-industry-${index}`;
     const padding = 4;
-
-    // Truncate name if cell is too narrow for full text
-    const maxChars = Math.floor((width - padding * 2) / 16); // ~16px per char at fontSize 16
+    const maxChars = Math.floor((width - padding * 2) / 15);
     const displayName = name && name.length > maxChars ? name.slice(0, Math.max(maxChars, 2)) + '…' : name;
 
     return (
         <g>
             <defs>
                 <clipPath id={clipId}>
-                    <rect x={x + padding} y={y + padding} width={Math.max(width - padding * 2, 0)} height={Math.max(height - padding * 2, 0)} />
+                    <rect
+                        x={x + padding}
+                        y={y + padding}
+                        width={Math.max(width - padding * 2, 0)}
+                        height={Math.max(height - padding * 2, 0)}
+                    />
                 </clipPath>
             </defs>
             <rect
@@ -71,30 +90,31 @@ const CustomizedContent = (props: any) => {
             {width > 50 && height > 30 && (
                 <text
                     x={x + width / 2}
-                    y={y + height / 2}
+                    y={y + height / 2 - (width > 75 && height > 50 ? 7 : 0)}
                     textAnchor="middle"
+                    dominantBaseline="central"
                     fill="#fff"
-                    fontSize={16}
+                    fontSize={14}
                     fontWeight="bold"
                     clipPath={`url(#${clipId})`}
-                    style={{ pointerEvents: 'none', textShadow: '0 1px 3px rgba(0,0,0,0.5)' }}
+                    style={{ pointerEvents: 'none' }}
                 >
                     {displayName}
                 </text>
             )}
-            {width > 70 && height > 45 && (
+            {width > 75 && height > 50 && (
                 <text
                     x={x + width / 2}
-                    y={y + height / 2 + 20}
+                    y={y + height / 2 + 12}
                     textAnchor="middle"
-                    fill="#fff"
-                    fontSize={13}
+                    dominantBaseline="central"
+                    fill="rgba(255,255,255,0.9)"
+                    fontSize={12}
                     fontWeight={500}
-                    fillOpacity={0.95}
                     clipPath={`url(#${clipId})`}
-                    style={{ pointerEvents: 'none', textShadow: '0 1px 2px rgba(0,0,0,0.4)' }}
+                    style={{ pointerEvents: 'none' }}
                 >
-                    {turnoverRate?.toFixed(1)}% 流失
+                    流失率 {turnoverRate?.toFixed(1)}%
                 </text>
             )}
         </g>
@@ -103,7 +123,7 @@ const CustomizedContent = (props: any) => {
 
 export function IndustryTrends({ data }: IndustryTrendsProps) {
     if (!data || data.length === 0) {
-        return <div className="h-64 flex items-center justify-center text-slate-400">暂无数据</div>;
+        return <div className="h-64 flex items-center justify-center text-slate-500 text-sm">暂无行业统计数据</div>;
     }
 
     const treeData = data.map(item => ({
@@ -112,14 +132,30 @@ export function IndustryTrends({ data }: IndustryTrendsProps) {
     }));
 
     return (
-        <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6 flex flex-col" style={{ height: '420px' }}>
-            <div className="mb-4 flex-shrink-0">
-                <h3 className="text-lg font-bold text-slate-900">行业规模全景 (Treemap)</h3>
-                <p className="text-sm text-slate-500">
-                    矩形大小代表行业用工规模，
-                    <span className="text-red-500 font-medium ml-1">红色</span>代表高流失，
-                    <span className="text-indigo-500 font-medium ml-1">紫色</span>代表稳定健康
-                </p>
+        <div className="bg-white rounded-xl shadow-xs border border-slate-200/90 p-5 md:p-6 flex flex-col h-[500px]">
+            <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 flex-shrink-0">
+                <div>
+                    <h3 className="text-base md:text-lg font-bold text-slate-900">重点行业用工体量与稳岗状态</h3>
+                    <p className="text-xs text-slate-600 mt-0.5">矩形面积代表行业在岗总人数，色阶反映人员流动水平</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-700">
+                    <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: GOV_CHART_COLORS.severity.healthy }} />
+                        稳定 (&le;2.5%)
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: GOV_CHART_COLORS.severity.normal }} />
+                        适中 (2.5–5%)
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: GOV_CHART_COLORS.severity.warning }} />
+                        偏高 (5–10%)
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: GOV_CHART_COLORS.severity.critical }} />
+                        高流动 (&gt;10%)
+                    </span>
+                </div>
             </div>
             <div className="flex-1 min-h-0">
                 <ResponsiveContainer width="100%" height="100%">
@@ -128,7 +164,7 @@ export function IndustryTrends({ data }: IndustryTrendsProps) {
                         dataKey="value"
                         aspectRatio={4 / 3}
                         stroke="#fff"
-                        fill="#6366f1"
+                        fill={GOV_CHART_COLORS.employment}
                         content={<CustomizedContent />}
                     >
                         <Tooltip content={<CustomTooltip />} />

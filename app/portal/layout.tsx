@@ -1,6 +1,8 @@
 import { getSession, logout } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
+import { Landmark, Settings, LogOut } from 'lucide-react';
+import Link from 'next/link';
 
 export default async function PortalLayout({
     children,
@@ -20,27 +22,51 @@ export default async function PortalLayout({
     const headersList = await headers();
     const pathname = headersList.get('x-invoke-path') || '';
 
-    // If they must change password, force them to profile page
     if (session.user.mustChangePassword && pathname !== '/portal/profile') {
         redirect('/portal/profile');
     }
 
     return (
-        <div className="min-h-screen bg-gray-50">
-            <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-10">
-                <div className="max-w-3xl mx-auto px-4 py-4 flex justify-between items-center">
-                    <h1 className="text-lg font-bold text-gray-800 tracking-tight">企业直报平台</h1>
-                    <div className="text-sm text-gray-500 flex items-center gap-4">
-                        <span className="hidden sm:inline-block">欢迎, {session.user.username}</span>
+        <div className="min-h-screen bg-[#F8FAFC]">
+            <header className="bg-blue-900 text-white shadow-md border-b-4 border-amber-500 sticky top-0 z-30">
+                <div className="max-w-3xl mx-auto px-4 py-3.5 flex justify-between items-center gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-blue-950 shrink-0">
+                            <Landmark className="w-4 h-4 stroke-[2.2]" />
+                        </div>
+                        <div className="min-w-0">
+                            <h1 className="text-base md:text-lg font-bold tracking-tight text-white truncate">
+                                重点工业企业用工直报平台
+                            </h1>
+                            <p className="text-xs text-blue-200 hidden sm:block">天门市劳动就业管理局监测系统</p>
+                        </div>
+                    </div>
+
+                    <div className="text-xs md:text-sm text-blue-100 flex items-center gap-2.5 shrink-0">
+                        <span className="hidden sm:inline-block">欢迎，{session.user.username}</span>
                         {!session.user.mustChangePassword && (
-                            <a href="/portal/profile" className="text-gray-600 hover:text-gray-900 font-medium transition-colors">设置</a>
+                            <Link
+                                href="/portal/profile"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-medium transition-colors"
+                            >
+                                <Settings className="w-3.5 h-3.5" />
+                                <span>设置</span>
+                            </Link>
                         )}
-                        <form action={async () => {
-                            'use server';
-                            await logout();
-                            redirect('/login');
-                        }}>
-                            <button type="submit" className="text-blue-600 hover:text-blue-800 font-medium transition-colors">退出</button>
+                        <form
+                            action={async () => {
+                                'use server';
+                                await logout();
+                                redirect('/login');
+                            }}
+                        >
+                            <button
+                                type="submit"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/10 hover:bg-rose-500/30 text-white font-medium transition-colors cursor-pointer"
+                            >
+                                <LogOut className="w-3.5 h-3.5" />
+                                <span>退出</span>
+                            </button>
                         </form>
                     </div>
                 </div>

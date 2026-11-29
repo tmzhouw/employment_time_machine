@@ -9,9 +9,10 @@ import {
     CartesianGrid,
     Tooltip,
     ResponsiveContainer,
-    Cell
+    Cell,
 } from 'recharts';
 import { TownStat } from '@/lib/data';
+import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
 
 interface TownRankingProps {
     data: TownStat[];
@@ -26,60 +27,66 @@ export function TownRanking({ data }: TownRankingProps) {
                 return {
                     key: 'totalEmployees',
                     label: '在岗人数',
-                    color: '#3b82f6', // blue-500
-                    formatter: (val: number) => val.toLocaleString() + '人'
+                    color: GOV_CHART_COLORS.employment,
+                    formatter: (val: number) => `${val.toLocaleString()} 人`,
                 };
             case 'shortage':
                 return {
                     key: 'shortageRate',
                     label: '缺工率',
-                    color: '#ef4444', // red-500
-                    formatter: (val: number) => val + '%'
+                    color: GOV_CHART_COLORS.shortage,
+                    formatter: (val: number) => `${val}%`,
                 };
             case 'turnover':
                 return {
                     key: 'turnoverRate',
                     label: '流失率',
-                    color: '#f59e0b', // amber-500
-                    formatter: (val: number) => val + '%'
+                    color: GOV_CHART_COLORS.turnover,
+                    formatter: (val: number) => `${val}%`,
                 };
         }
     };
 
     const config = getMetricConfig();
 
-    // Sort top 10 based on selected metric
-    // Sort top 10 based on selected metric, excluding "Other Towns"
     const sortedData = [...data]
         .filter(item => item.name !== '其他乡镇' && item.name !== '其他' && item.name !== '未知')
         .sort((a, b) => (b as any)[config.key] - (a as any)[config.key])
         .slice(0, 10);
 
     return (
-        <div className="h-[500px] w-full bg-white rounded-xl shadow-sm border border-slate-100 p-6 flex flex-col">
-            <div className="mb-6 flex items-center justify-between">
-                <h3 className="text-lg font-bold text-slate-900">乡镇排行榜 (Top 10)</h3>
+        <div className="h-[500px] w-full bg-white rounded-xl shadow-xs border border-slate-200/90 p-5 md:p-6 flex flex-col">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base md:text-lg font-bold text-slate-900 whitespace-nowrap">乡镇排行 (Top 10)</h3>
 
-                {/* Metric Switcher */}
-                <div className="flex bg-slate-100 p-1 rounded-lg">
+                <div className="flex bg-slate-100 p-1 rounded-lg shrink-0">
                     <button
                         onClick={() => setMetric('employees')}
-                        className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${metric === 'employees' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                            }`}
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                            metric === 'employees'
+                                ? 'bg-white text-blue-600 shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                        }`}
                     >
                         规模
                     </button>
                     <button
                         onClick={() => setMetric('shortage')}
-                        className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${metric === 'shortage' ? 'bg-white text-red-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                            }`}
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                            metric === 'shortage'
+                                ? 'bg-white text-rose-600 shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                        }`}
                     >
                         缺工率
                     </button>
                     <button
                         onClick={() => setMetric('turnover')}
-                        className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${metric === 'turnover' ? 'bg-white text-amber-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                            }`}
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                            metric === 'turnover'
+                                ? 'bg-white text-amber-600 shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                        }`}
                     >
                         流失率
                     </button>
@@ -88,37 +95,33 @@ export function TownRanking({ data }: TownRankingProps) {
 
             <div className="flex-1 min-h-0">
                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                        layout="vertical"
-                        data={sortedData}
-                        margin={{ top: 5, right: 30, left: 40, bottom: 5 }}
-                    >
-                        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+                    <BarChart layout="vertical" data={sortedData} margin={{ top: 5, right: 24, left: 24, bottom: 5 }}>
+                        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={GOV_AXIS_STYLE.gridStroke} />
                         <XAxis type="number" hide />
                         <YAxis
                             dataKey="name"
                             type="category"
-                            width={80}
-                            tick={{ fontSize: 13, fill: '#64748b' }}
+                            width={68}
+                            tick={{ fontSize: 12, fill: '#1E293B', fontWeight: 600 }}
                             axisLine={false}
                             tickLine={false}
                         />
                         <Tooltip
-                            cursor={{ fill: '#f1f5f9' }}
-                            contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                            itemStyle={{ color: config.color, fontWeight: 600 }}
+                            cursor={{ fill: GOV_AXIS_STYLE.cursorFill }}
+                            contentStyle={GOV_TOOLTIP_STYLE}
+                            itemStyle={{ color: config.color, fontWeight: 700 }}
                             formatter={(value: any) => [config.formatter(value as number), config.label]}
-                            labelStyle={{ color: '#1e293b', fontWeight: 'bold', marginBottom: '4px' }}
+                            labelStyle={{ color: '#0F172A', fontWeight: 700, marginBottom: '4px' }}
                         />
                         <Bar
                             dataKey={config.key}
                             fill={config.color}
                             radius={[0, 4, 4, 0]}
-                            barSize={24}
-                            background={{ fill: '#f8fafc', radius: [0, 4, 4, 0] } as any}
+                            barSize={20}
+                            background={{ fill: '#F1F5F9', radius: [0, 4, 4, 0] } as any}
                         >
-                            {sortedData.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={config.color} fillOpacity={0.8 + (index * 0.02)} />
+                            {sortedData.map((_, index) => (
+                                <Cell key={`cell-${index}`} fill={config.color} fillOpacity={Math.max(0.55, 1 - index * 0.04)} />
                             ))}
                         </Bar>
                     </BarChart>

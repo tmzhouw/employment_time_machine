@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, ClipboardList, Users, Building2, ShieldCheck, Menu, X, LogOut } from 'lucide-react';
+import { Landmark, ClipboardList, Users, Building2, ShieldCheck, Menu, X, LogOut, ExternalLink } from 'lucide-react';
 
 const navItems = [
     { href: '/admin', label: '填报管理', icon: ClipboardList, exact: true },
@@ -18,40 +18,37 @@ export default function MobileSidebar({ username, role }: { username: string; ro
 
     return (
         <>
-            {/* Mobile Top Bar */}
-            <div className="md:hidden flex items-center justify-between px-4 py-3 bg-[#0B1120] text-white sticky top-0 z-50">
+            <div className="md:hidden flex items-center justify-between px-4 py-3 bg-blue-900 text-white border-b-4 border-amber-500 sticky top-0 z-50">
                 <div className="flex items-center gap-2">
-                    <LayoutDashboard className="w-5 h-5 text-blue-500" />
+                    <Landmark className="w-5 h-5 text-amber-400" />
                     <span className="font-bold text-sm">政府管理后台</span>
                 </div>
                 <button
+                    aria-label="展开管理菜单"
                     onClick={() => setOpen(!open)}
-                    className="p-2 rounded-lg hover:bg-slate-800 transition-colors"
+                    className="p-2 rounded-lg hover:bg-white/10 transition-colors"
                 >
                     {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                 </button>
             </div>
 
-            {/* Mobile Drawer Overlay */}
             {open && (
                 <div className="md:hidden fixed inset-0 z-40 flex" onClick={() => setOpen(false)}>
-                    {/* Backdrop */}
-                    <div className="fixed inset-0 bg-black/50" />
-                    {/* Drawer */}
+                    <div className="fixed inset-0 bg-slate-950/50" />
                     <div
-                        className="relative w-64 bg-[#0B1120] text-slate-300 flex flex-col h-full shadow-xl"
+                        className="relative w-64 bg-blue-900 text-blue-100 flex flex-col h-full shadow-2xl animate-in"
                         onClick={e => e.stopPropagation()}
                     >
-                        <div className="p-5 border-b border-[#1E293B]/50">
-                            <h1 className="text-lg font-bold text-white flex items-center gap-2">
-                                <LayoutDashboard className="w-5 h-5 text-blue-500" />
+                        <div className="p-5 border-b border-blue-800 bg-blue-950/30">
+                            <h1 className="text-base font-bold text-white flex items-center gap-2">
+                                <Landmark className="w-5 h-5 text-amber-400" />
                                 政府管理后台
                             </h1>
-                            <p className="mt-1 text-xs text-slate-500">运行监测系统</p>
+                            <p className="mt-1 text-xs text-blue-200">运行监测调度端</p>
                         </div>
 
                         <nav className="p-3 flex-1">
-                            <ul className="space-y-1">
+                            <ul className="space-y-1.5">
                                 {navItems.map(item => {
                                     const isActive = item.exact
                                         ? pathname === item.href
@@ -63,15 +60,16 @@ export default function MobileSidebar({ username, role }: { username: string; ro
                                             <Link
                                                 href={item.href}
                                                 onClick={() => setOpen(false)}
-                                                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium transition-colors relative ${isActive
-                                                    ? 'bg-blue-900/40 text-blue-400'
-                                                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                                                    }`}
+                                                className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-colors relative ${
+                                                    isActive
+                                                        ? 'bg-blue-800/85 text-white border border-blue-700/60'
+                                                        : 'text-blue-100/80 hover:bg-blue-800/40 hover:text-white'
+                                                }`}
                                             >
                                                 {isActive && (
-                                                    <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-blue-400 rounded-r-full" />
+                                                    <span className="absolute left-0 top-2 bottom-2 w-1 bg-amber-500 rounded-r" />
                                                 )}
-                                                <Icon className={`w-5 h-5 ${isActive ? 'text-blue-400' : ''}`} />
+                                                <Icon className={`w-4 h-4 ${isActive ? 'text-amber-400' : 'text-blue-300/80'}`} />
                                                 {item.label}
                                             </Link>
                                         </li>
@@ -80,19 +78,32 @@ export default function MobileSidebar({ username, role }: { username: string; ro
                             </ul>
                         </nav>
 
-                        <div className="p-4 border-t border-[#1E293B]/50">
-                            <div className="flex items-center gap-3 px-3 py-2 mb-2">
-                                <div className="w-8 h-8 rounded-full bg-slate-800/80 flex items-center justify-center text-sm font-bold text-slate-300">
+                        <div className="p-4 border-t border-blue-800 bg-blue-950/30 space-y-2">
+                            <Link
+                                href="/"
+                                onClick={() => setOpen(false)}
+                                className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold text-amber-300"
+                            >
+                                <span>查看前台监测大盘</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                            </Link>
+                            <div className="flex items-center gap-3 px-3 py-2">
+                                <div className="w-8 h-8 rounded-full bg-blue-800 flex items-center justify-center text-sm font-bold text-amber-300">
                                     {username.slice(0, 1).toUpperCase()}
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-medium text-white truncate">{username}</p>
-                                    <p className="text-xs text-slate-500 truncate">{role === 'SUPER_ADMIN' ? '超级管理员' : '乡镇管理员'}</p>
+                                    <p className="text-sm font-semibold text-white truncate">{username}</p>
+                                    <p className="text-xs text-blue-200/80 truncate">
+                                        {role === 'SUPER_ADMIN' ? '超级管理员' : '乡镇管理员'}
+                                    </p>
                                 </div>
                             </div>
                             <form action="/api/logout" method="POST">
-                                <button type="submit" className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800/60 text-slate-400 hover:text-white transition-colors">
-                                    <LogOut className="w-5 h-5" />
+                                <button
+                                    type="submit"
+                                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-blue-200 hover:text-white text-sm transition-colors"
+                                >
+                                    <LogOut className="w-4 h-4" />
                                     退出登录
                                 </button>
                             </form>

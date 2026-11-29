@@ -38,8 +38,8 @@ export function SeasonalAnalysis({ data }: Props) {
                 <div className="flex items-center justify-between mb-6">
                     <div>
                         <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                            <Calendar className="w-5 h-5 text-indigo-500" />
-                            季节性特征分析
+                            <Calendar className="w-5 h-5 text-[#1E3A5F]" />
+                            季节性用工特征研判
                         </h2>
                         <p className="text-xs md:text-sm text-slate-500 mt-1">
                             聚合历史同月数据，发现年度周期性规律
@@ -100,10 +100,10 @@ export function SeasonalAnalysis({ data }: Props) {
                 />
 
                 <InsightCard
-                    title="智能洞察"
-                    icon={<Sparkles className="w-5 h-5 text-indigo-600" />}
+                    title="调度建议"
+                    icon={<Sparkles className="w-5 h-5 text-[#1E3A5F]" />}
                     theme="indigo"
-                    description="上半年招聘活跃度普遍高于下半年，建议在 Q1 集中投放招聘资源。"
+                    description="上半年招聘活跃度普遍高于下半年，建议在春节前后（一季度）集中开展春风行动专场招聘。"
                 />
             </div>
         </div>
@@ -121,55 +121,52 @@ interface InsightCardProps {
 function InsightCard({ title, icon, theme, highlight, description }: InsightCardProps) {
     const themeStyles = {
         emerald: {
-            bg: 'bg-gradient-to-br from-emerald-50 to-teal-50',
-            border: 'border-emerald-100',
-            iconBg: 'bg-white shadow-sm text-emerald-600',
-            title: 'text-emerald-900',
-            text: 'text-emerald-800',
-            highlightTag: 'text-emerald-700 bg-emerald-100/50 border-emerald-200',
-            decoration: 'bg-emerald-400'
+            bg: 'bg-teal-50/70',
+            border: 'border-teal-200/80',
+            iconBg: 'bg-white shadow-xs text-teal-700',
+            title: 'text-teal-950',
+            text: 'text-teal-900',
+            highlightTag: 'text-teal-800 bg-teal-100/70 border-teal-200',
+            decoration: 'bg-teal-400'
         },
         rose: {
-            bg: 'bg-gradient-to-br from-rose-50 to-orange-50',
-            border: 'border-rose-100',
-            iconBg: 'bg-white shadow-sm text-rose-600',
-            title: 'text-rose-900',
-            text: 'text-rose-800',
-            highlightTag: 'text-rose-700 bg-rose-100/50 border-rose-200',
+            bg: 'bg-rose-50/70',
+            border: 'border-rose-200/80',
+            iconBg: 'bg-white shadow-xs text-rose-700',
+            title: 'text-rose-950',
+            text: 'text-rose-900',
+            highlightTag: 'text-rose-800 bg-rose-100/70 border-rose-200',
             decoration: 'bg-rose-400'
         },
         indigo: {
-            bg: 'bg-gradient-to-br from-indigo-50 to-violet-50',
-            border: 'border-indigo-100',
-            iconBg: 'bg-white shadow-sm text-indigo-600',
-            title: 'text-indigo-900',
-            text: 'text-indigo-800',
-            highlightTag: 'text-indigo-700 bg-indigo-100/50 border-indigo-200',
-            decoration: 'bg-indigo-400'
+            bg: 'bg-[#EFF4FA]',
+            border: 'border-[#DCE6F2]',
+            iconBg: 'bg-white shadow-xs text-[#1E3A5F]',
+            title: 'text-[#0F2137]',
+            text: 'text-[#1E3A5F]',
+            highlightTag: 'text-[#1E3A5F] bg-white border-[#DCE6F2]',
+            decoration: 'bg-[#336599]'
         }
     };
 
     const style = themeStyles[theme];
 
     return (
-        <div className={`${style.bg} border ${style.border} rounded-2xl p-5 relative overflow-hidden group hover:shadow-md transition-all duration-300`}>
-            {/* Decorative background blob */}
-            <div className={`absolute -right-6 -top-6 w-24 h-24 rounded-full ${style.decoration} opacity-10 blur-2xl group-hover:scale-150 transition-transform duration-700`} />
-
-            <div className="flex items-start gap-4 relative z-10">
-                <div className={`p-2.5 rounded-xl ${style.iconBg} shrink-0`}>
+        <div className={`${style.bg} border ${style.border} rounded-xl p-5 relative overflow-hidden transition-colors`}>
+            <div className="flex items-start gap-3.5 relative z-10">
+                <div className={`p-2.5 rounded-lg ${style.iconBg} shrink-0 border border-slate-200/60`}>
                     {icon}
                 </div>
                 <div>
                     <h3 className={`font-bold ${style.title} flex items-center gap-2 text-base`}>
                         {title}
                         {highlight && (
-                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wide border ${style.highlightTag}`}>
+                            <span className={`text-xs px-2 py-0.5 rounded font-semibold border ${style.highlightTag}`}>
                                 {highlight}
                             </span>
                         )}
                     </h3>
-                    <p className={`text-sm ${style.text} mt-1.5 leading-relaxed opacity-90`}>
+                    <p className={`text-sm ${style.text} mt-1.5 leading-relaxed`}>
                         {description}
                     </p>
                 </div>

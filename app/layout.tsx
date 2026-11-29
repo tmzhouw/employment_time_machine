@@ -1,26 +1,9 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Serif_SC } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const notoSerif = Noto_Serif_SC({
-  variable: "--font-noto-serif",
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-});
-
 export const metadata: Metadata = {
-  title: "2026 Enterprise Employment Time-Machine",
-  description: "Tianmen City Employment Analysis Report System",
+  title: "天门市企业用工时序监测平台",
+  description: "天门市劳动就业管理局 · 重点工业企业用工运行监测与决策支持系统",
 };
 
 export default function RootLayout({
@@ -29,11 +12,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-CN" suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} ${notoSerif.variable} antialiased`}
-        suppressHydrationWarning
-      >
+    <html lang="zh-CN" className="light" style={{ colorScheme: "light" }} suppressHydrationWarning>
+      <body className="antialiased bg-[#F8FAFC] text-slate-900 selection:bg-blue-600/15 selection:text-blue-900" suppressHydrationWarning>
         {children}
       </body>
     </html>

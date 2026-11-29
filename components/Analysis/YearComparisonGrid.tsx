@@ -20,9 +20,10 @@ interface YearComparisonGridProps {
 
 // Color palette for each year
 const YEAR_COLORS: Record<string, { bg: string; bar: string; text: string; ring: string }> = {
-    '2023': { bg: 'bg-blue-50', bar: 'bg-blue-500', text: 'text-blue-700', ring: 'ring-blue-200' },
-    '2024': { bg: 'bg-violet-50', bar: 'bg-violet-500', text: 'text-violet-700', ring: 'ring-violet-200' },
-    '2025': { bg: 'bg-amber-50', bar: 'bg-amber-500', text: 'text-amber-700', ring: 'ring-amber-200' },
+    '2023': { bg: 'bg-sky-50', bar: 'bg-sky-500', text: 'text-sky-700', ring: 'ring-sky-200' },
+    '2024': { bg: 'bg-blue-50', bar: 'bg-blue-600', text: 'text-blue-700', ring: 'ring-blue-200' },
+    '2025': { bg: 'bg-emerald-50', bar: 'bg-emerald-500', text: 'text-emerald-700', ring: 'ring-emerald-200' },
+    '2026': { bg: 'bg-amber-50', bar: 'bg-amber-500', text: 'text-amber-700', ring: 'ring-amber-200' },
 };
 
 const DEFAULT_COLOR = { bg: 'bg-slate-50', bar: 'bg-slate-500', text: 'text-slate-700', ring: 'ring-slate-200' };

@@ -1,6 +1,7 @@
 import { getSession, logout } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import { LayoutDashboard, LogOut } from 'lucide-react';
+import { Landmark, LogOut, ExternalLink } from 'lucide-react';
+import Link from 'next/link';
 import AdminNav from './AdminNav';
 import MobileSidebar from './MobileSidebar';
 
@@ -16,47 +17,65 @@ export default async function AdminLayout({
     }
 
     return (
-        <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">
-            {/* Mobile Header */}
+        <div className="min-h-screen bg-[#F8FAFC] flex flex-col md:flex-row">
             <MobileSidebar username={session.user.username} role={session.user.role} />
 
-            {/* Desktop Sidebar */}
-            <aside className="hidden md:flex w-64 bg-[#0B1120] text-slate-300 flex-col flex-shrink-0 sticky top-0 h-screen border-r border-[#1E293B]/50">
-                <div className="p-6 border-b border-[#1E293B]/50">
-                    <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-                        <LayoutDashboard className="w-6 h-6 text-blue-500" />
-                        政府管理后台
-                    </h1>
-                    <p className="mt-1 text-sm text-slate-500">运行监测系统</p>
+            {/* Desktop Sidebar — 明快皇家蓝 */}
+            <aside className="hidden md:flex w-64 bg-blue-900 text-blue-100 flex-col flex-shrink-0 sticky top-0 h-screen border-r border-blue-800 shadow-lg">
+                <div className="p-5 border-b border-blue-800 bg-blue-950/30">
+                    <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-blue-950 shrink-0 shadow-xs">
+                            <Landmark className="w-5 h-5 stroke-[2.2]" />
+                        </div>
+                        <div>
+                            <h1 className="text-base font-bold text-white tracking-tight">政府管理后台</h1>
+                            <p className="text-xs text-blue-200 mt-0.5">运行监测调度端</p>
+                        </div>
+                    </div>
                 </div>
 
                 <AdminNav />
 
-                <div className="p-4 border-t border-[#1E293B]/50">
-                    <div className="flex items-center gap-3 px-3 py-2 mb-2">
-                        <div className="w-8 h-8 rounded-full bg-slate-800/80 flex items-center justify-center text-sm font-bold text-slate-300">
+                <div className="p-4 border-t border-blue-800 bg-blue-950/30 space-y-2">
+                    <Link
+                        href="/"
+                        className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-amber-300 transition-colors"
+                    >
+                        <span>查看前台监测大盘</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                    </Link>
+
+                    <div className="flex items-center gap-3 px-3 py-2">
+                        <div className="w-8 h-8 rounded-full bg-blue-800 border border-blue-700 flex items-center justify-center text-sm font-bold text-amber-300">
                             {session.user.username.slice(0, 1).toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-white truncate">{session.user.username}</p>
-                            <p className="text-xs text-slate-500 truncate">{session.user.role === 'SUPER_ADMIN' ? '超级管理员' : '乡镇管理员'}</p>
+                            <p className="text-sm font-semibold text-white truncate">{session.user.username}</p>
+                            <p className="text-xs text-blue-200/80 truncate">
+                                {session.user.role === 'SUPER_ADMIN' ? '超级管理员' : '乡镇管理员'}
+                            </p>
                         </div>
                     </div>
-                    <form action={async () => {
-                        'use server';
-                        await logout();
-                        redirect('/login');
-                    }}>
-                        <button type="submit" className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800/60 text-slate-400 hover:text-white transition-colors">
-                            <LogOut className="w-5 h-5" />
+
+                    <form
+                        action={async () => {
+                            'use server';
+                            await logout();
+                            redirect('/login');
+                        }}
+                    >
+                        <button
+                            type="submit"
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-blue-200 hover:text-white text-sm transition-colors cursor-pointer"
+                        >
+                            <LogOut className="w-4 h-4" />
                             退出登录
                         </button>
                     </form>
                 </div>
             </aside>
 
-            {/* Main Content Area */}
-            <main className="flex-1 overflow-x-hidden overflow-y-auto pb-16 md:pb-0">
+            <main className="flex-1 overflow-x-hidden overflow-y-auto pb-16 md:pb-6">
                 {children}
             </main>
         </div>

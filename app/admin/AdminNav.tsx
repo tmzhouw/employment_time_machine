@@ -15,8 +15,8 @@ export default function AdminNav() {
     const pathname = usePathname();
 
     return (
-        <nav className="p-4 flex-1">
-            <ul className="space-y-1">
+        <nav className="p-3.5 flex-1">
+            <ul className="space-y-1.5">
                 {navItems.map(item => {
                     const isActive = item.exact
                         ? pathname === item.href
@@ -27,16 +27,17 @@ export default function AdminNav() {
                         <li key={item.href}>
                             <Link
                                 href={item.href}
-                                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium transition-colors relative ${isActive
-                                    ? 'bg-blue-900/40 text-blue-400'
-                                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                                    }`}
+                                className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all relative ${
+                                    isActive
+                                        ? 'bg-blue-800/85 text-white shadow-xs border border-blue-700/60'
+                                        : 'text-blue-100/80 hover:bg-blue-800/40 hover:text-white border border-transparent'
+                                }`}
                             >
                                 {isActive && (
-                                    <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-blue-400 rounded-r-full" />
+                                    <span className="absolute left-0 top-2 bottom-2 w-1 bg-amber-500 rounded-r" />
                                 )}
-                                <Icon className={`w-5 h-5 ${isActive ? 'text-blue-400' : ''}`} />
-                                {item.label}
+                                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-amber-400' : 'text-blue-300/80'}`} />
+                                <span>{item.label}</span>
                             </Link>
                         </li>
                     );
