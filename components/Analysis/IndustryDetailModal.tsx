@@ -67,7 +67,7 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
             >
                 {loading ? (
                     <div className="p-12 text-center">
-                        <div className="animate-spin w-8 h-8 border-4 border-slate-200 border-t-[#1E3A5F] rounded-full mx-auto mb-4"></div>
+                        <div className="animate-spin w-8 h-8 border-4 border-blue-100 border-t-blue-600 rounded-full mx-auto mb-4"></div>
                         <p className="text-slate-600">正在加载行业监测数据…</p>
                     </div>
                 ) : data ? (
@@ -76,10 +76,10 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
                         <div className="flex items-start justify-between mb-4 md:mb-6">
                             <div className="min-w-0 flex-1">
                                 <h2 className="text-lg md:text-2xl font-bold text-slate-900 flex items-center gap-2 md:gap-3">
-                                    <Factory className="w-5 h-5 md:w-6 md:h-6 text-[#1E3A5F] shrink-0" />
+                                    <Factory className="w-5 h-5 md:w-6 md:h-6 text-blue-600 shrink-0" />
                                     <span className="truncate">{data.name}</span>
                                 </h2>
-                                <span className="inline-block mt-1.5 md:mt-2 px-2.5 py-0.5 bg-[#EFF4FA] text-[#1E3A5F] border border-[#DCE6F2] text-xs md:text-sm font-semibold rounded">
+                                <span className="inline-block mt-1.5 md:mt-2 px-3 py-0.5 bg-blue-50 text-blue-700 border border-blue-100 text-xs md:text-sm font-semibold rounded-full">
                                     监测企业 {data.companyCount} 家
                                 </span>
                             </div>

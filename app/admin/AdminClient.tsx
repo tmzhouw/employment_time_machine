@@ -173,7 +173,7 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                 {!isCurrentMonth() && (
                     <button
                         onClick={() => router.push('/admin')}
-                        className="text-xs text-[#1E3A5F] hover:text-[#274C77] font-semibold ml-2 underline underline-offset-2"
+                        className="text-xs text-blue-600 hover:text-blue-800 font-semibold ml-2 underline underline-offset-2"
                     >
                         回到当前月份
                     </button>
@@ -241,7 +241,7 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                             <input
                                 type="text"
                                 placeholder="搜索企业、乡镇，或输入“未报”“预警”“驳回”…"
-                                className="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#1E3A5F]/20 focus:border-[#1E3A5F] outline-none transition-shadow bg-white"
+                                className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-shadow bg-white"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />

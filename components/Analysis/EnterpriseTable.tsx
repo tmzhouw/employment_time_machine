@@ -172,7 +172,7 @@ export default function EnterpriseTable({ companies }: EnterpriseTableProps) {
                             type="checkbox"
                             checked={selectedCompanies.size === companies.length && companies.length > 0}
                             onChange={toggleSelectAll}
-                            className="rounded border-slate-300 text-[#1E3A5F] focus:ring-[#1E3A5F]"
+                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                         />
                         <span className="text-sm text-slate-700 font-medium">全选（{companies.length}家）</span>
                     </div>
@@ -193,12 +193,12 @@ export default function EnterpriseTable({ companies }: EnterpriseTableProps) {
                                     type="checkbox"
                                     checked={selectedCompanies.has(company.name)}
                                     onChange={() => toggleSelectCompany(company.name)}
-                                    className="mt-1 rounded border-slate-300 text-[#1E3A5F] focus:ring-[#1E3A5F]"
+                                    className="mt-1 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                                 />
                                 <div className="flex-1 min-w-0">
                                     <button
                                         onClick={() => handleViewDetail(company.name)}
-                                        className="text-base font-bold text-[#1E3A5F] hover:underline text-left truncate block w-full leading-snug"
+                                        className="text-base font-bold text-blue-600 hover:underline text-left truncate block w-full leading-snug"
                                     >
                                         {company.name}
                                     </button>
@@ -253,7 +253,7 @@ export default function EnterpriseTable({ companies }: EnterpriseTableProps) {
                                     type="checkbox"
                                     checked={selectedCompanies.size === companies.length && companies.length > 0}
                                     onChange={toggleSelectAll}
-                                    className="rounded border-slate-300 text-[#1E3A5F] focus:ring-[#1E3A5F]"
+                                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                                 />
                             </th>
                             <th className="px-4 py-3.5 text-left font-semibold text-slate-700">

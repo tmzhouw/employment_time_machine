@@ -85,7 +85,7 @@ export default function PortalForm({
                 </p>
                 <button
                     onClick={() => window.location.reload()}
-                    className="px-5 py-2.5 rounded-lg bg-[#1E3A5F] text-white text-sm font-semibold hover:bg-[#274C77] transition-colors cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors cursor-pointer"
                 >
                     查看已报送回执
                 </button>
@@ -142,7 +142,7 @@ export default function PortalForm({
                     {/* Section 1: Auto Calculate */}
                     <div className="p-4 md:p-5 bg-slate-50/80 rounded-xl border border-slate-200">
                         <div className="flex items-center gap-2.5 mb-4 pb-2.5 border-b border-slate-200/80">
-                            <span className="px-2 py-0.5 rounded bg-[#1E3A5F] text-white font-serif text-xs font-bold">
+                            <span className="px-2 py-0.5 rounded bg-blue-600 text-white font-sans text-xs font-bold">
                                 一
                             </span>
                             <h3 className="text-base font-bold text-slate-900">在岗人员规模核算（系统自动平衡校验）</h3>
@@ -164,7 +164,7 @@ export default function PortalForm({
                                             className={inputClass}
                                             placeholder="录入初始在岗基数"
                                         />
-                                        <p className="text-xs text-[#1E3A5F] mt-1.5 font-medium flex items-center gap-1">
+                                        <p className="text-xs text-blue-600 mt-1.5 font-medium flex items-center gap-1">
                                             <Info className="w-3.5 h-3.5 shrink-0" />
                                             首次填报需录入上月末基数
                                         </p>
@@ -223,7 +223,7 @@ export default function PortalForm({
                                 核算本月末实有在岗人数
                                 <span className="text-xs text-slate-500 ml-1">（= 上月末 + 本月新招 − 本月流失）</span>
                             </div>
-                            <div className="gov-num text-2xl md:text-3xl font-bold text-[#1E3A5F]">
+                            <div className="gov-num text-2xl md:text-3xl font-bold text-blue-600">
                                 {currentTotal.toLocaleString()}
                                 <span className="text-sm font-medium text-slate-600 ml-1">人</span>
                             </div>
@@ -233,7 +233,7 @@ export default function PortalForm({
                     {/* Section 2: Shortage & Recruitment Plan */}
                     <div className="p-4 md:p-5 bg-slate-50/80 rounded-xl border border-slate-200">
                         <div className="flex items-center gap-2.5 mb-4 pb-2.5 border-b border-slate-200/80">
-                            <span className="px-2 py-0.5 rounded bg-[#1E3A5F] text-white font-serif text-xs font-bold">
+                            <span className="px-2 py-0.5 rounded bg-blue-600 text-white font-sans text-xs font-bold">
                                 二
                             </span>
                             <h3 className="text-base font-bold text-slate-900">当前紧缺工种与招聘需求计划</h3>
@@ -332,7 +332,7 @@ export default function PortalForm({
                     {/* Section 3: Salary */}
                     <div className="p-4 md:p-5 bg-slate-50/80 rounded-xl border border-slate-200">
                         <div className="flex items-center gap-2.5 mb-4 pb-2.5 border-b border-slate-200/80">
-                            <span className="px-2 py-0.5 rounded bg-[#1E3A5F] text-white font-serif text-xs font-bold">
+                            <span className="px-2 py-0.5 rounded bg-blue-600 text-white font-sans text-xs font-bold">
                                 三
                             </span>
                             <h3 className="text-base font-bold text-slate-900">重点岗位月均综合实发薪资（抽样参考）</h3>

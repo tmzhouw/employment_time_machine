@@ -62,7 +62,7 @@ export function ComparisonSelector({
                 <button
                     onClick={() => onModeChange('industry')}
                     className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold transition-all ${mode === 'industry'
-                            ? 'bg-white text-[#1E3A5F] shadow-xs'
+                            ? 'bg-white text-blue-600 shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                 >
@@ -72,7 +72,7 @@ export function ComparisonSelector({
                 <button
                     onClick={() => onModeChange('town')}
                     className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold transition-all ${mode === 'town'
-                            ? 'bg-white text-teal-800 shadow-xs'
+                            ? 'bg-white text-emerald-600 shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                 >
@@ -84,19 +84,19 @@ export function ComparisonSelector({
             {/* Multi-Select Dropdown */}
             <div className="relative flex-1 w-full md:max-w-xl" ref={containerRef}>
                 <div
-                    className="flex flex-wrap gap-2 items-center min-h-[42px] px-3 py-2 bg-white border border-slate-300 rounded-lg cursor-text focus-within:ring-2 focus-within:ring-[#1E3A5F]/20 focus-within:border-[#1E3A5F] transition-all"
+                    className="flex flex-wrap gap-2 items-center min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-lg cursor-text focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all"
                     onClick={() => setOpen(true)}
                 >
                     {selectedItems.length === 0 && !open && (
-                        <span className="text-slate-400 text-sm">请选择{mode === 'industry' ? '行业' : '乡镇'}...</span>
+                        <span className="text-slate-500 text-sm">请选择{mode === 'industry' ? '行业' : '乡镇'}...</span>
                     )}
 
                     {selectedItems.map(item => (
                         <span
                             key={item}
                             className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold ${mode === 'industry'
-                                    ? 'bg-[#EFF4FA] text-[#1E3A5F] border border-[#DCE6F2]'
-                                    : 'bg-teal-50 text-teal-800 border border-teal-200'
+                                    ? 'bg-blue-50 text-blue-700 border border-blue-100'
+                                    : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
                                 }`}
                         >
                             {item}

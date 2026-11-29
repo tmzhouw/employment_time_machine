@@ -48,7 +48,7 @@ export default async function TrendsAnalysisPage() {
             {/* 3. Temporal Insights */}
             <section className="pt-4 md:pt-6 border-t border-slate-200 space-y-5">
                 <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-lg bg-[#EFF4FA] text-[#1E3A5F]">
+                    <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
                         <Clock className="w-5 h-5" />
                     </div>
                     <div>

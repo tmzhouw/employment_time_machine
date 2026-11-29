@@ -9,23 +9,20 @@ import {
     Tooltip,
     ResponsiveContainer,
 } from 'recharts';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
 import { ChartLoadingSkeleton, PolicyBadge } from '@/components/ui/GovPrimitives';
 
 interface BarChartSectionProps {
     data: any[];
     color?: string;
-    /** Color for shortage segment */
     shortageColor?: string;
-    /** Whether to show stacked shortage bars */
     showShortage?: boolean;
 }
 
 export function BarChartSection({
     data,
     color = GOV_CHART_COLORS.employment,
-    shortageColor = GOV_CHART_COLORS.shortage,
     showShortage = false,
 }: BarChartSectionProps) {
     const [isMounted, setIsMounted] = useState(false);
@@ -34,123 +31,83 @@ export function BarChartSection({
         setIsMounted(true);
     }, []);
 
-    // Compute chart data with amplified shortage for visibility
-    const { chartData } = useMemo(() => {
-        if (!data || data.length === 0 || !showShortage) {
-            return { chartData: data };
-        }
-
-        const maxValue = Math.max(...data.map(d => d.value || 0));
-        const maxShortage = Math.max(...data.map(d => d.shortage || 0));
-        const factor = maxShortage > 0 ? (maxValue * 0.2) / maxShortage : 1;
-
-        const scaled = data.map(d => ({
-            ...d,
-            shortage_scaled: Math.round((d.shortage || 0) * factor),
-            shortage_real: d.shortage || 0,
-        }));
-
-        return { chartData: scaled };
-    }, [data, showShortage]);
-
     if (!data || data.length === 0) return <ChartLoadingSkeleton message="暂无分布统计数据" />;
+
+    // 当同时展示在岗与缺工时，采用「真实比例条形 + 右侧双指标对齐直显」，杜绝人为放大缺工段造成的比例误导
+    if (showShortage) {
+        const maxVal = Math.max(...data.map(d => Number(d.value) || 0), 1);
+
+        return (
+            <div className="w-full h-full flex flex-col justify-between gap-2.5 py-1">
+                {data.map((item, idx) => {
+                    const emp = Number(item.value) || 0;
+                    const short = Number(item.shortage) || 0;
+                    const widthPct = Math.max(4, Math.round((emp / maxVal) * 100));
+
+                    return (
+                        <div key={item.name || idx} className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2 text-xs md:text-sm">
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <span className="gov-num w-5 h-5 rounded bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">
+                                        {idx + 1}
+                                    </span>
+                                    <span className="font-semibold text-slate-800 truncate">{item.name}</span>
+                                    <PolicyBadge industry={item.name} />
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+                                    <span className="gov-num font-bold text-slate-900">
+                                        {emp.toLocaleString()}
+                                        <span className="text-xs font-normal text-slate-500 ml-0.5">人</span>
+                                    </span>
+                                    <span
+                                        className={`gov-num inline-flex items-center justify-center min-w-[66px] px-2 py-0.5 rounded-full text-xs font-semibold border ${
+                                            short > 0
+                                                ? 'bg-orange-50 text-orange-700 border-orange-200/80'
+                                                : 'bg-slate-50 text-slate-500 border-slate-200/70'
+                                        }`}
+                                    >
+                                        {short > 0 ? `缺 ${short.toLocaleString()} 人` : '无缺口'}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div
+                                    className="h-full rounded-full transition-all duration-500"
+                                    style={{ width: `${widthPct}%`, backgroundColor: color }}
+                                />
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+        );
+    }
+
     if (!isMounted) return <ChartLoadingSkeleton />;
 
-    const CustomTooltip = ({ active, payload, label }: any) => {
-        if (active && payload && payload.length) {
-            const employmentPayload = payload.find((p: any) => p.dataKey === 'value');
-            const shortagePayload = payload.find((p: any) => p.dataKey === 'shortage_scaled');
-
-            return (
-                <div style={GOV_TOOLTIP_STYLE} className="min-w-[172px]">
-                    <div className="flex items-center gap-2 pb-1.5 mb-2 border-b border-slate-200">
-                        <span className="font-bold text-slate-900 text-sm">{label}</span>
-                        <PolicyBadge industry={label} />
-                    </div>
-                    {employmentPayload && (
-                        <div className="flex items-center justify-between gap-4 mb-1 text-xs">
-                            <span className="flex items-center gap-1.5 text-slate-600">
-                                <span className="w-2.5 h-2.5 rounded-xs flex-shrink-0" style={{ backgroundColor: color }} />
-                                在岗用工
-                            </span>
-                            <span className="gov-num font-bold text-slate-900">
-                                {(employmentPayload.value || 0).toLocaleString()} 人
-                            </span>
-                        </div>
-                    )}
-                    {showShortage && shortagePayload && (
-                        <div className="flex items-center justify-between gap-4 text-xs">
-                            <span className="flex items-center gap-1.5 text-slate-600">
-                                <span className="w-2.5 h-2.5 rounded-xs flex-shrink-0" style={{ backgroundColor: shortageColor }} />
-                                缺工人数
-                            </span>
-                            <span className="gov-num font-bold" style={{ color: shortageColor }}>
-                                {(payload[0]?.payload?.shortage_real || 0).toLocaleString()} 人
-                            </span>
-                        </div>
-                    )}
-                </div>
-            );
-        }
-        return null;
-    };
-
     return (
-        <div className="w-full h-full flex flex-col">
-            <div className="flex-1 min-h-0">
-                <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                        data={chartData}
-                        layout="vertical"
-                        margin={{ top: 4, right: 24, left: 28, bottom: 4 }}
-                        barCategoryGap="24%"
-                    >
-                        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={GOV_AXIS_STYLE.gridStroke} />
-                        <XAxis type="number" hide />
-                        <YAxis
-                            dataKey="name"
-                            type="category"
-                            tickLine={false}
-                            axisLine={false}
-                            width={98}
-                            tick={{ fontSize: 12, fill: '#1E293B', fontWeight: 600 }}
-                        />
-                        <Tooltip cursor={{ fill: GOV_AXIS_STYLE.cursorFill }} content={<CustomTooltip />} />
-                        <Bar
-                            dataKey="value"
-                            name="在岗人数"
-                            fill={color}
-                            stackId={showShortage ? 'stack' : undefined}
-                            radius={showShortage ? [0, 0, 0, 0] : [0, 4, 4, 0]}
-                            barSize={showShortage ? 20 : 18}
-                        />
-                        {showShortage && (
-                            <Bar
-                                dataKey="shortage_scaled"
-                                name="缺工人数"
-                                fill={shortageColor}
-                                stackId="stack"
-                                radius={[0, 4, 4, 0]}
-                                barSize={20}
-                            />
-                        )}
-                    </BarChart>
-                </ResponsiveContainer>
-            </div>
-            {showShortage && (
-                <div className="flex items-center justify-center gap-5 text-xs mt-1.5 pt-1 border-t border-slate-100">
-                    <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: color }} />
-                        <span className="text-slate-700 font-medium">在岗用工规模</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: shortageColor }} />
-                        <span className="text-slate-700 font-medium">
-                            紧缺人数 <span className="text-slate-500 font-normal">（示意图例已按比例增强）</span>
-                        </span>
-                    </div>
-                </div>
-            )}
-        </div>
+        <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+                data={data}
+                layout="vertical"
+                margin={{ top: 4, right: 24, left: 24, bottom: 4 }}
+                barCategoryGap="24%"
+            >
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={GOV_AXIS_STYLE.gridStroke} />
+                <XAxis type="number" hide />
+                <YAxis
+                    dataKey="name"
+                    type="category"
+                    tickLine={false}
+                    axisLine={false}
+                    width={96}
+                    tick={{ fontSize: 12, fill: '#334155', fontWeight: 600 }}
+                />
+                <Tooltip cursor={{ fill: GOV_AXIS_STYLE.cursorFill }} contentStyle={GOV_TOOLTIP_STYLE} />
+                <Bar dataKey="value" name="在岗人数" fill={color} radius={[0, 4, 4, 0]} barSize={18} />
+            </BarChart>
+        </ResponsiveContainer>
     );
 }

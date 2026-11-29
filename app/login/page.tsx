@@ -100,7 +100,7 @@ export default function LoginPage() {
                         </button>
                     </form>
 
-                    <div className="mt-6 pt-5 border-t border-slate-100 text-center text-xs text-slate-400 leading-relaxed">
+                    <div className="mt-6 pt-5 border-t border-slate-100 text-center text-xs text-slate-500 leading-relaxed">
                         如遗忘直报账号密码或需变更企业联络员，请联系辖区就业服务机构或管理员重置。
                     </div>
                 </div>

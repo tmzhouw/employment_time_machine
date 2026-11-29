@@ -67,6 +67,14 @@ export default async function DashboardPage(props: PageProps) {
     const growthRateNum = startOfYear > 0 ? (summary.net_growth / startOfYear) * 100 : null;
     const growthRate = growthRateNum !== null ? `${growthRateNum > 0 ? '+' : ''}${growthRateNum.toFixed(2)}%` : '—';
 
+    const isFullYear = summary.latestMonthStr === '12月';
+    const periodLabel = isFullYear
+        ? `${summary.dataYear}全年`
+        : summary.latestMonthStr === '1月'
+          ? `${summary.dataYear}年1月`
+          : `${summary.dataYear}年1–${summary.latestMonthStr}`;
+    const cumulativePrefix = isFullYear ? '全年' : '年内累计';
+
     return (
         <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans pb-20 overflow-x-hidden">
             <NavBar />
@@ -76,8 +84,8 @@ export default async function DashboardPage(props: PageProps) {
                 <section className="space-y-4">
                     <GovSectionHeader
                         number="一"
-                        title={`全市用工概览（${summary.dataYear}全年）`}
-                        subtitle="数据来源：全市重点企业直报数据（已校准）"
+                        title={`全市用工概览（${periodLabel}）`}
+                        subtitle="数据来源：全市重点工业企业月度直报数据（已校准）"
                         unitNote={`数据已更新至 ${summary.latestMonthStr}`}
                         statusPill
                     />
@@ -132,33 +140,33 @@ export default async function DashboardPage(props: PageProps) {
                         <MetricCard
                             tier="secondary"
                             accent="teal"
-                            title="全年新招人数"
+                            title={`${cumulativePrefix}新招`}
                             value={summary.cumulative_recruited.toLocaleString()}
                             unit="人"
-                            subLabel="年度累计新入职"
+                            subLabel={`截至${summary.latestMonthStr}累计新入职`}
                         />
                         <MetricCard
                             tier="secondary"
                             accent="amber"
-                            title="全年流失人数"
+                            title={`${cumulativePrefix}流失`}
                             value={summary.cumulative_resigned.toLocaleString()}
                             unit="人"
-                            subLabel="年度累计离职"
+                            subLabel={`截至${summary.latestMonthStr}累计离职`}
                         />
                         <MetricCard
                             tier="secondary"
                             accent={summary.net_growth >= 0 ? 'brand' : 'rose'}
-                            title="全年净增长"
+                            title={isFullYear ? '全年净增长' : '年内净增长'}
                             value={(summary.net_growth > 0 ? '+' : '') + summary.net_growth.toLocaleString()}
                             unit="人"
-                            subLabel="新招减流失净增量"
+                            subLabel="累计新招减流失净增量"
                         />
                         <MetricCard
                             tier="secondary"
                             accent="slate"
-                            title="年流动率"
+                            title={isFullYear ? '年流动率' : '累计流动率'}
                             value={summary.turnover_rate}
-                            subLabel="累计流失 / 现员"
+                            subLabel="累计流失 / 当期在岗"
                         />
                     </div>
                 </section>
@@ -207,7 +215,9 @@ export default async function DashboardPage(props: PageProps) {
                                     <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
                                         <Briefcase size={18} />
                                     </div>
-                                    <h3 className="text-base font-bold text-slate-800">重点行业用工缺工分布 TOP 5</h3>
+                                    <h3 className="text-sm md:text-base font-bold text-slate-800">
+                                        重点行业用工缺工分布 <span className="whitespace-nowrap">TOP 5</span>
+                                    </h3>
                                 </div>
                                 <Link
                                     href="/analysis/industry"
@@ -232,7 +242,9 @@ export default async function DashboardPage(props: PageProps) {
                                     <div className="p-1.5 rounded-lg bg-sky-50 text-sky-600">
                                         <MapPin size={18} />
                                     </div>
-                                    <h3 className="text-base font-bold text-slate-800">重点乡镇用工缺工分布 TOP 5</h3>
+                                    <h3 className="text-sm md:text-base font-bold text-slate-800">
+                                        重点乡镇用工缺工分布 <span className="whitespace-nowrap">TOP 5</span>
+                                    </h3>
                                 </div>
                                 <Link
                                     href="/analysis/geography"
@@ -373,7 +385,7 @@ function FocusRankRow({
     primaryMetric,
     primaryColor,
     secondaryMetric,
-    secondaryColor = 'text-slate-400',
+    secondaryColor = 'text-slate-500',
 }: {
     rank: number;
     name: string;

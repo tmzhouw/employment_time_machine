@@ -38,7 +38,7 @@ export function SeasonalAnalysis({ data }: Props) {
                 <div className="flex items-center justify-between mb-6">
                     <div>
                         <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                            <Calendar className="w-5 h-5 text-[#1E3A5F]" />
+                            <Calendar className="w-5 h-5 text-blue-600" />
                             季节性用工特征研判
                         </h2>
                         <p className="text-xs md:text-sm text-slate-500 mt-1">
@@ -101,7 +101,7 @@ export function SeasonalAnalysis({ data }: Props) {
 
                 <InsightCard
                     title="调度建议"
-                    icon={<Sparkles className="w-5 h-5 text-[#1E3A5F]" />}
+                    icon={<Sparkles className="w-5 h-5 text-blue-600" />}
                     theme="indigo"
                     description="上半年招聘活跃度普遍高于下半年，建议在春节前后（一季度）集中开展春风行动专场招聘。"
                 />
@@ -139,13 +139,13 @@ function InsightCard({ title, icon, theme, highlight, description }: InsightCard
             decoration: 'bg-rose-400'
         },
         indigo: {
-            bg: 'bg-[#EFF4FA]',
-            border: 'border-[#DCE6F2]',
-            iconBg: 'bg-white shadow-xs text-[#1E3A5F]',
-            title: 'text-[#0F2137]',
-            text: 'text-[#1E3A5F]',
-            highlightTag: 'text-[#1E3A5F] bg-white border-[#DCE6F2]',
-            decoration: 'bg-[#336599]'
+            bg: 'bg-blue-50/70',
+            border: 'border-blue-100',
+            iconBg: 'bg-white shadow-xs text-blue-600',
+            title: 'text-blue-950',
+            text: 'text-blue-900',
+            highlightTag: 'text-blue-700 bg-white border-blue-200',
+            decoration: 'bg-blue-400'
         }
     };
 

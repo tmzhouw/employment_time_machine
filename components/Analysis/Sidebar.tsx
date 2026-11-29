@@ -102,14 +102,11 @@ export default function AnalysisSidebar() {
                 })}
             </nav>
 
-            {/* Footer */}
+            {/* Footer — 静态真实口径说明（替换无真实探针的假闪烁状态灯） */}
             <div className="p-4 border-t border-blue-800 bg-blue-950/30">
-                <div className="text-xs text-blue-200/70">
-                    数据系统状态
-                    <span className="text-emerald-400 font-medium flex items-center gap-1.5 mt-1">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                        运行正常
-                    </span>
+                <div className="text-xs text-blue-200/80 font-medium">数据统计口径</div>
+                <div className="text-xs text-blue-100/90 mt-1 leading-relaxed">
+                    全市重点工业企业月度直报
                 </div>
             </div>
         </div>

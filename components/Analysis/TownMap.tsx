@@ -9,12 +9,14 @@ interface TownMapProps {
     data: TownStat[];
 }
 
+const HEALTHY_BLUE_STEPS = ['#1D4ED8', '#2563EB', '#0284C7', '#3B82F6', '#0EA5E9', '#0369A1', '#38BDF8'];
+
 const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
         return (
-            <div style={GOV_TOOLTIP_STYLE} className="min-w-[180px]">
-                <h3 className="font-bold text-slate-900 pb-1.5 mb-2 border-b border-slate-200 text-sm">
+            <div style={GOV_TOOLTIP_STYLE} className="min-w-[184px]">
+                <h3 className="font-bold text-slate-900 pb-1.5 mb-2 border-b border-slate-100 text-sm">
                     {data.name}
                 </h3>
                 <div className="space-y-1 text-xs">
@@ -24,11 +26,11 @@ const CustomTooltip = ({ active, payload }: any) => {
                     </p>
                     <p className="flex justify-between gap-4 text-slate-600">
                         <span>缺工人数</span>
-                        <span className="gov-num font-bold text-rose-700">{data.shortageCount?.toLocaleString()} 人</span>
+                        <span className="gov-num font-bold text-rose-600">{data.shortageCount?.toLocaleString()} 人</span>
                     </p>
                     <p className="flex justify-between gap-4 text-slate-600">
                         <span>缺工率</span>
-                        <span className="gov-num font-bold text-amber-700">{data.shortageRate}%</span>
+                        <span className="gov-num font-bold text-amber-600">{data.shortageRate}%</span>
                     </p>
                     <p className="flex justify-between gap-4 text-slate-600">
                         <span>流失率</span>
@@ -36,7 +38,7 @@ const CustomTooltip = ({ active, payload }: any) => {
                     </p>
                     <div className="flex items-center justify-between gap-3 pt-1 border-t border-slate-100 text-slate-600">
                         <span>主导产业</span>
-                        <span className="flex items-center gap-1 font-semibold text-[#1E3A5F]">
+                        <span className="flex items-center gap-1 font-semibold text-blue-600">
                             {data.topIndustry}
                             <PolicyBadge industry={data.topIndustry} />
                         </span>
@@ -49,12 +51,11 @@ const CustomTooltip = ({ active, payload }: any) => {
 };
 
 const CustomizedContent = (props: any) => {
-    const { depth, x, y, width, height, name, shortageRate } = props;
+    const { depth, x, y, width, height, index, name, shortageRate } = props;
 
-    let fillColor: string = GOV_CHART_COLORS.severity.healthy;
+    let fillColor: string = HEALTHY_BLUE_STEPS[(index || 0) % HEALTHY_BLUE_STEPS.length];
     if (shortageRate > 15) fillColor = GOV_CHART_COLORS.severity.critical;
     else if (shortageRate > 5) fillColor = GOV_CHART_COLORS.severity.warning;
-    else if (shortageRate > 2) fillColor = GOV_CHART_COLORS.severity.normal;
 
     return (
         <g>
@@ -63,10 +64,12 @@ const CustomizedContent = (props: any) => {
                 y={y}
                 width={width}
                 height={height}
+                rx={4}
+                ry={4}
                 style={{
                     fill: fillColor,
                     stroke: '#ffffff',
-                    strokeWidth: 2 / (depth + 1e-10),
+                    strokeWidth: 2.5 / (depth + 1e-10),
                     strokeOpacity: 1,
                 }}
             />
@@ -79,7 +82,7 @@ const CustomizedContent = (props: any) => {
                     fill="#ffffff"
                     fontSize={13}
                     fontWeight="bold"
-                    style={{ pointerEvents: 'none' }}
+                    style={{ pointerEvents: 'none', textShadow: '0 1px 2px rgba(15, 23, 42, 0.25)' }}
                 >
                     {name}
                 </text>
@@ -90,9 +93,9 @@ const CustomizedContent = (props: any) => {
                     y={y + height / 2 + 12}
                     textAnchor="middle"
                     dominantBaseline="central"
-                    fill="rgba(255,255,255,0.9)"
+                    fill="rgba(255,255,255,0.92)"
                     fontSize={11}
-                    style={{ pointerEvents: 'none' }}
+                    style={{ pointerEvents: 'none', textShadow: '0 1px 2px rgba(15, 23, 42, 0.2)' }}
                 >
                     缺工率 {shortageRate}%
                 </text>
@@ -106,35 +109,32 @@ export function TownMap({ data }: TownMapProps) {
         return <div className="h-64 flex items-center justify-center text-slate-500 text-sm">暂无区域分布数据</div>;
     }
 
-    const treeData = data
+    const treeData = [...data]
         .filter(item => item.name !== '其他乡镇' && item.name !== '其他' && item.name !== '未知')
+        .sort((a, b) => b.totalEmployees - a.totalEmployees)
         .map(item => ({
             ...item,
             value: item.totalEmployees,
         }));
 
     return (
-        <div className="h-[500px] w-full bg-white rounded-xl shadow-xs border border-slate-200/90 p-5 md:p-6 flex flex-col">
+        <div className="h-[500px] w-full bg-white rounded-xl shadow-xs border border-slate-100 p-5 md:p-6 flex flex-col">
             <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                     <h3 className="text-base md:text-lg font-bold text-slate-900">各乡镇用工规模与缺口强度全景</h3>
-                    <p className="text-xs text-slate-600 mt-0.5">矩形面积代表在岗职工规模，色阶反映当期用工紧缺程度</p>
+                    <p className="text-xs text-slate-500 mt-0.5">矩形面积代表在岗职工规模，色相区分供需平稳与紧缺预警</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-700">
-                    <span className="inline-flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: GOV_CHART_COLORS.severity.healthy }} />
-                        平稳 (&le;2%)
+                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-xs bg-blue-600" />
+                        平稳 (&le;5%)
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: GOV_CHART_COLORS.severity.normal }} />
-                        轻度 (2–5%)
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: GOV_CHART_COLORS.severity.warning }} />
+                    <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-xs bg-amber-500" />
                         关注 (5–15%)
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: GOV_CHART_COLORS.severity.critical }} />
+                    <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-xs bg-rose-500" />
                         紧缺 (&gt;15%)
                     </span>
                 </div>

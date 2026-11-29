@@ -47,7 +47,7 @@ export function MetricCard({
                 {!isPrimary && accent && (
                     <span className={clsx('w-2 h-2 rounded-full shrink-0', DOT_COLOR[accent])} />
                 )}
-                <h3 className="text-slate-500 text-xs md:text-sm font-medium">{title}</h3>
+                <h3 className="text-slate-600 text-xs md:text-sm font-medium">{title}</h3>
             </div>
 
             <div className="mt-2 flex items-baseline gap-1">
@@ -59,11 +59,11 @@ export function MetricCard({
                 >
                     {value}
                 </span>
-                {unit && <span className="text-xs md:text-sm text-slate-400 font-normal">{unit}</span>}
+                {unit && <span className="text-xs md:text-sm text-slate-500 font-normal">{unit}</span>}
             </div>
 
             {(subValue || subLabel) && (
-                <div className="mt-auto pt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+                <div className="mt-auto pt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                     {subLabel && <span>{subLabel}</span>}
                     {subValue && (
                         <span

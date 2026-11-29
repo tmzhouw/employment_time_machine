@@ -276,38 +276,34 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                             label="年度用工净增"
                             value={stats.netGrowth > 0 ? `+${stats.netGrowth}` : stats.netGrowth}
                             unit="人"
-                            icon={<TrendingUp size={18} className={stats.netGrowth >= 0 ? 'text-teal-700' : 'text-rose-600'} />}
+                            icon={<TrendingUp size={18} className={stats.netGrowth >= 0 ? 'text-emerald-600' : 'text-rose-600'} />}
                             trend={stats.netGrowth >= 0 ? 'positive' : 'negative'}
                             sub="当年新招减流失"
-                            accentClass={stats.netGrowth >= 0 ? 'border-l-teal-700' : 'border-l-rose-600'}
                         />
                         <StatCard
                             label="年度缺工峰值"
                             value={stats.maxShortage}
                             unit="人"
-                            icon={<AlertCircle size={18} className="text-rose-600" />}
+                            icon={<AlertCircle size={18} className="text-rose-500" />}
                             sub="单月最高紧缺数"
-                            accentClass="border-l-rose-600"
-                            valueClass="text-rose-700"
+                            valueClass="text-rose-600"
                         />
                         <StatCard
                             label="年度累计新招"
                             value={stats.totalRecruited}
                             unit="人"
-                            icon={<ArrowUpRight size={18} className="text-[#1E3A5F]" />}
+                            icon={<ArrowUpRight size={18} className="text-blue-600" />}
                             yoy={stats.yoyRecruited}
                             compact={isMobile}
-                            accentClass="border-l-[#1E3A5F]"
                         />
                         <StatCard
                             label="年度累计流失"
                             value={stats.totalResigned}
                             unit="人"
-                            icon={<ArrowDownRight size={18} className="text-amber-600" />}
+                            icon={<ArrowDownRight size={18} className="text-amber-500" />}
                             yoy={stats.yoyResigned}
                             inverseTrend
                             compact={isMobile}
-                            accentClass="border-l-amber-600"
                         />
                     </div>
 
@@ -315,7 +311,7 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                     <div className="bg-white p-4 md:p-6 rounded-xl shadow-xs border border-slate-200/90">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
                             <h3 className="text-base md:text-lg font-bold text-slate-900 flex items-center gap-2">
-                                <Activity className="text-[#1E3A5F]" size={18} />
+                                <Activity className="text-blue-600" size={18} />
                                 <span>在岗规模与缺工月度走势（含上年同期对比）</span>
                             </h3>
                             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
@@ -402,7 +398,7 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                     <div className="bg-white p-4 md:p-6 rounded-xl shadow-xs border border-slate-200/90">
                         <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
                             <h3 className="text-base md:text-lg font-bold text-slate-900 flex items-center gap-2">
-                                <Users className="text-[#1E3A5F]" size={18} />
+                                <Users className="text-blue-600" size={18} />
                                 <span>月度新招与流失动态（{selectedYear}年）</span>
                             </h3>
                             <ChartUnitBadge text="单位：人" />
