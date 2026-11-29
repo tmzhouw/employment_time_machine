@@ -1,53 +1,37 @@
 import { createOpenAI, openai } from '@ai-sdk/openai';
 import { streamText } from 'ai';
+import { getSession, isGovOrAdminRole } from '@/lib/auth';
 
 export const maxDuration = 30;
 
-// Zero-dependency real-time web search helper (DuckDuckGo HTML scraping)
-async function searchWeb(query: string): Promise<string> {
-    try {
-        console.log(`[searchWeb] Fetching latest search results for: "${query}"`);
-        const response = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-            },
-            // Cache the results for 30 minutes in Next.js to prevent rate limiting and keep it fast
-            next: { revalidate: 1800 }
-        } as any);
-
-        if (!response.ok) throw new Error(`Search request failed with status ${response.status}`);
-        const html = await response.text();
-        
-        const matches: string[] = [];
-        const parts = html.split('class="result__snippet"');
-        for (let i = 1; i < parts.length && i <= 5; i++) {
-            const part = parts[i];
-            const endIdx = part.indexOf('</a>');
-            if (endIdx !== -1) {
-                const snippet = part.substring(part.indexOf('>') + 1, endIdx)
-                    .replace(/<[^>]*>/g, '') // Strip HTML tags
-                    .replace(/&amp;/g, '&')
-                    .replace(/&quot;/g, '"')
-                    .replace(/&apos;/g, "'")
-                    .replace(/&lt;/g, '<')
-                    .replace(/&gt;/g, '>')
-                    .trim();
-                matches.push(snippet);
-            }
-        }
-        return matches.length > 0 ? matches.join('\n\n') : '未找到相关实时政策结果，请使用预设的最新战略。';
-    } catch (error: any) {
-        console.error('[searchWeb] Web search failed:', error);
-        return '实时搜索连接失败，使用内置的最新政策数据库进行研判。';
-    }
-}
+// 天门市官方发展战略与产业政策参考库（本地结构化配置，避免境外抓取超时或引入非官方口号）
+const TIANMEN_OFFICIAL_STRATEGIES = `
+1. 现代产业体系：坚定构建“一主两新三支撑”现代产业体系，以绿色食品（农副产品深加工）和服装纺织等传统优势产业为根基，壮大新能源新材料、电子信息、装备制造及生物医药化工集群。
+2. 区域发展战略：紧扣湖北加快建成中部地区崛起重要战略支点部署，立足天门实际推动“融圈、联群、强市”，主动融入武汉都市圈与汉江生态经济带，打造武汉都市圈先进制造业核心配套基地。
+3. 侨乡与返乡创业：加快建成新时代侨乡，持续擦亮“天门衣尚”服装电商名片，深化“回归工程”与返乡创业三年行动，统筹推进就地就近就业与高技能产业工人引育留用。
+4. 产教融合与公共就业服务：围绕产业学院建设与企业新型学徒制，精准匹配园区及乡镇（如岳口、多祥、侯口、竟陵、皂市、小板等）重点企业普工与紧缺技工供给，畅通政校企用工调度与服务对接。
+`.trim();
 
 export async function POST(req: Request) {
     try {
+        const session = await getSession();
+        if (!session?.user) {
+            return new Response(JSON.stringify({ error: '未登录或会话已失效，请先登录' }), {
+                status: 401,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+        if (!isGovOrAdminRole(session.user.role)) {
+            return new Response(JSON.stringify({ error: '权限不足：企业账号无权生成全市研判报告' }), {
+                status: 403,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+
         const { type, context } = await req.json();
 
-        // 1. Run real-time web search to fetch the absolute latest slogans
-        const searchResults = await searchWeb('天门市 最新 发展战略 口号 规划');
+        // 1. 使用内置官方战略参考库
+        const policyReference = TIANMEN_OFFICIAL_STRATEGIES;
 
         // 2. Setup the AI model
         let model;
@@ -70,10 +54,10 @@ export async function POST(req: Request) {
             ? `你是一位服务于地方政府和职业教育管理机构的劳动就业与产教融合分析专家。
 你的任务是根据提供的企业用工监测数据（JSON格式），撰写一份深度、专业的“职业教育与培训专项建议”报告结论。
 
-【天门市最新官方战略口号与规划（实时联网搜索结果）】
-${searchResults}
+【天门市官方发展战略与产业政策参考】
+${policyReference}
 
-请确保你在编写主要结论与对策建议时，将上述搜索结果中体现的最新官方战略口号（例如：“加快建成新时代侨乡”、“融圈、联群、强市”、“打造武汉都市圈先进制造业核心配套基地”等）深度融入进去，使其具有极高的政治站位、实效性与现实政策对齐度。
+请确保你在编写主要结论与对策建议时，将上述官方发展战略与产业布局（“一主两新三支撑”现代产业体系、“加快建成新时代侨乡”、“融圈、联群、强市”、返乡创业与产教融合等规范表述）深度融入进去，使其具有高站位、实效性与政策契合度。
 
 【排版对称与美观要求】
 为了符合政府公文排版的严谨与对称美感，请确保：
@@ -109,10 +93,10 @@ ${searchResults}
             : `你是一位服务于政府就业局的资深劳动就业数据分析专家。
 你的任务是根据提供的企业用工监测数据（JSON格式），撰写一份专业、严谨的“结论与建议”报告内容。
 
-【天门市最新官方战略口号与规划（实时联网搜索结果）】
-${searchResults}
+【天门市官方发展战略与产业政策参考】
+${policyReference}
 
-请确保你在编写主要结论与对策建议时，将上述搜索结果中体现的最新官方战略口号（例如：“加快建成新时代侨乡”、“融圈、联群、强市”、“打造武汉都市圈先进制造业核心配套基地”等）深度融入进去，使其具有极高的政治站位、实效性与现实政策对齐度。
+请确保你在编写主要结论与对策建议时，将上述官方发展战略与产业布局（“一主两新三支撑”现代产业体系、“加快建成新时代侨乡”、“融圈、联群、强市”、返乡创业与产教融合等规范表述）深度融入进去，使其具有高站位、实效性与政策契合度。
 
 【排版对称与美观要求】
 为了符合政府公文排版的严谨与对称美感，请确保：

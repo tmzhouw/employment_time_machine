@@ -7,11 +7,15 @@ import {
     getTopTurnoverCompanies,
     getTopGrowthCompanies,
     getCompanyInfo,
+    getCockpitFilterMeta,
 } from '@/lib/data';
+import { getSession, isGovOrAdminRole, maskPhone, canViewRawPhone } from '@/lib/auth';
+import { redirect } from 'next/navigation';
 import { BarChartSection } from '@/components/TimeMachine/BarChartSection';
 import { DualAxisTrendChart } from '@/components/TimeMachine/DualAxisTrendChart';
 import { MetricCard } from '@/components/TimeMachine/MetricCard';
 import { NavBar } from '@/components/TimeMachine/NavBar';
+import { CockpitFilterBar } from '@/components/TimeMachine/CockpitFilterBar';
 import { EnterpriseDetailModal } from '@/components/TimeMachine/EnterpriseDetailModal';
 import { GovSectionHeader, ChartUnitBadge, PolicyBadge } from '@/components/ui/GovPrimitives';
 import { GOV_CHART_COLORS } from '@/lib/chart-theme';
@@ -26,8 +30,28 @@ interface PageProps {
 }
 
 export default async function DashboardPage(props: PageProps) {
+    const session = await getSession();
+    if (!session?.user) {
+        redirect('/login?redirect=/');
+    }
+    if (!isGovOrAdminRole(session.user.role)) {
+        redirect('/portal');
+    }
+
     const searchParams = await props.searchParams;
-    const filters = {};
+    const filterMeta = await getCockpitFilterMeta();
+
+    const yearParam = typeof searchParams.year === 'string' && filterMeta.years.includes(searchParams.year)
+        ? searchParams.year
+        : filterMeta.defaultYear;
+    const townParam = typeof searchParams.town === 'string' && searchParams.town.trim()
+        ? searchParams.town.trim()
+        : '全部';
+
+    const filters = {
+        year: yearParam,
+        town: townParam,
+    };
     const companyParam = typeof searchParams.company === 'string' ? searchParams.company : null;
 
     const [
@@ -38,7 +62,7 @@ export default async function DashboardPage(props: PageProps) {
         regionalDist,
         topTurnover,
         topGrowth,
-        companyHistory,
+        rawCompanyHistory,
     ] = await Promise.all([
         getTrendData(filters),
         getIndustryDistribution(filters),
@@ -50,15 +74,49 @@ export default async function DashboardPage(props: PageProps) {
         companyParam ? getCompanyInfo(companyParam) : Promise.resolve(null),
     ]);
 
+    const companyHistory = rawCompanyHistory?.info
+        ? {
+              ...rawCompanyHistory,
+              info: {
+                  ...rawCompanyHistory.info,
+                  contact_phone: maskPhone(rawCompanyHistory.info.contact_phone),
+                  canRevealPhone: canViewRawPhone(
+                      session.user,
+                      rawCompanyHistory.info.town,
+                      rawCompanyHistory.info.manager_id
+                  ),
+              },
+          }
+        : rawCompanyHistory;
+
+    const scopeLabel = townParam === '全部' ? '全市' : `${townParam}`;
+
     if (!summary) {
         return (
             <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
                 <NavBar />
-                <div className="flex-1 flex items-center justify-center p-8">
-                    <div className="bg-white rounded-xl border border-slate-100 px-8 py-6 text-slate-500 text-base font-medium shadow-xs">
-                        正在加载全市监测数据…
+                <main className="max-w-7xl w-full mx-auto px-4 py-6 md:p-6 space-y-6">
+                    <CockpitFilterBar
+                        years={filterMeta.years}
+                        towns={filterMeta.towns}
+                        selectedYear={yearParam}
+                        selectedTown={townParam}
+                        defaultYear={filterMeta.defaultYear}
+                        totalEnterprises={0}
+                        periodLabel={`${yearParam}年 · ${scopeLabel}`}
+                    />
+                    <div className="bg-white rounded-2xl border border-slate-100 p-10 text-center shadow-xs space-y-3">
+                        <p className="text-slate-700 text-base font-semibold">
+                            当前筛选条件（{yearParam}年 · {scopeLabel}）暂无已入库监测记录
+                        </p>
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors"
+                        >
+                            恢复默认全市最新视图
+                        </Link>
                     </div>
-                </div>
+                </main>
             </div>
         );
     }
@@ -80,12 +138,23 @@ export default async function DashboardPage(props: PageProps) {
             <NavBar />
 
             <main className="max-w-7xl mx-auto px-4 py-6 md:p-6 space-y-8 md:space-y-10">
+                {/* 联动控制条：统计年份 + 乡镇筛选 */}
+                <CockpitFilterBar
+                    years={filterMeta.years}
+                    towns={filterMeta.towns}
+                    selectedYear={yearParam}
+                    selectedTown={townParam}
+                    defaultYear={filterMeta.defaultYear}
+                    totalEnterprises={summary.total_enterprises}
+                    periodLabel={`${periodLabel} · ${scopeLabel}`}
+                />
+
                 {/* 一、全市用工概览 */}
                 <section className="space-y-4">
                     <GovSectionHeader
                         number="一"
-                        title={`全市用工概览（${periodLabel}）`}
-                        subtitle="数据来源：全市重点工业企业月度直报数据（已校准）"
+                        title={`${scopeLabel}用工概览（${periodLabel}）`}
+                        subtitle={`数据来源：${scopeLabel}重点工业企业月度直报数据（已校准）`}
                         unitNote={`数据已更新至 ${summary.latestMonthStr}`}
                         statusPill
                     />

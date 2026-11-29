@@ -1,13 +1,47 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Clock, Building2, Search, Download, AlertTriangle, Edit2, ChevronLeft, ChevronRight, XCircle } from 'lucide-react';
-import { approveReport, rejectReport } from './actions';
+import {
+    CheckCircle2,
+    Clock,
+    Building2,
+    Search,
+    Download,
+    AlertTriangle,
+    Edit2,
+    ChevronLeft,
+    ChevronRight,
+    XCircle,
+    Copy,
+    Upload,
+    FileSpreadsheet,
+    X,
+} from 'lucide-react';
+import { approveReport, rejectReport, matchCompaniesForImport, importExcelReports } from './actions';
+import {
+    parseMonthlyReportExcel,
+    downloadExcelTemplate,
+    type ParsedExcelReportRow,
+} from '@/lib/excel-parser';
 
-export default function AdminClient({ initialData, reportMonth }: { initialData: any[], reportMonth: string }) {
+export default function AdminClient({ initialData, reportMonth }: { initialData: any[]; reportMonth: string }) {
     const router = useRouter();
     const [searchTerm, setSearchTerm] = useState('');
+    const [selectedTown, setSelectedTown] = useState('全部');
+    const [copyTip, setCopyTip] = useState<string | null>(null);
+
+    // Excel Import Modal State
+    const [showImportModal, setShowImportModal] = useState(false);
+    const [parsedRows, setParsedRows] = useState<ParsedExcelReportRow[]>([]);
+    const [importPreview, setImportPreview] = useState<{
+        matchedCount: number;
+        unmatchedNames: string[];
+    } | null>(null);
+    const [importFileName, setImportFileName] = useState('');
+    const [isImporting, setIsImporting] = useState(false);
+    const [importMsg, setImportMsg] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+
     const [editingReport, setEditingReport] = useState<any>(null);
     const [correctedEmployees, setCorrectedEmployees] = useState<string>('');
     const [recruitedNew, setRecruitedNew] = useState<string>('');
@@ -41,24 +75,126 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
         return parseInt(yearStr) === now.getFullYear() && parseInt(monthStr) === (now.getMonth() + 1);
     };
 
-    const statusOrder: Record<string, number> = { 'SUBMITTED': 0, 'REJECTED': 1, 'PENDING': 2, 'APPROVED': 3 };
+    const townOptions = useMemo(() => {
+        const set = new Set<string>();
+        initialData.forEach((r) => {
+            if (r.town) set.add(r.town);
+        });
+        return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-CN'));
+    }, [initialData]);
 
-    const filtered = initialData.filter(r =>
-        r.name.includes(searchTerm) ||
-        (r.town && r.town.includes(searchTerm)) ||
-        (searchTerm === '预警' && r.hasWarning) ||
-        (searchTerm === '待审' && r.status === 'SUBMITTED') ||
-        (searchTerm === '未报' && r.status === 'PENDING') ||
-        (searchTerm === '驳回' && r.status === 'REJECTED')
-    ).sort((a, b) => {
-        const aOrder = statusOrder[a.status] ?? 9;
-        const bOrder = statusOrder[b.status] ?? 9;
-        if (aOrder !== bOrder) return aOrder - bOrder;
-        // Within same status, warnings first
-        if (a.hasWarning && !b.hasWarning) return -1;
-        if (!a.hasWarning && b.hasWarning) return 1;
-        return 0;
-    });
+    const statusOrder: Record<string, number> = { SUBMITTED: 0, REJECTED: 1, PENDING: 2, APPROVED: 3 };
+
+    const filtered = initialData
+        .filter((r) => {
+            if (selectedTown !== '全部' && r.town !== selectedTown) return false;
+            if (!searchTerm) return true;
+            return (
+                r.name.includes(searchTerm) ||
+                (r.town && r.town.includes(searchTerm)) ||
+                (searchTerm === '预警' && r.hasWarning) ||
+                (searchTerm === '待审' && r.status === 'SUBMITTED') ||
+                (searchTerm === '未报' && r.status === 'PENDING') ||
+                (searchTerm === '驳回' && r.status === 'REJECTED')
+            );
+        })
+        .sort((a, b) => {
+            const aOrder = statusOrder[a.status] ?? 9;
+            const bOrder = statusOrder[b.status] ?? 9;
+            if (aOrder !== bOrder) return aOrder - bOrder;
+            if (a.hasWarning && !b.hasWarning) return -1;
+            if (!a.hasWarning && b.hasWarning) return 1;
+            return 0;
+        });
+
+    const handleCopyUrgeNotice = async () => {
+        const urgeList = filtered.filter((r) => r.status === 'PENDING' || r.status === 'REJECTED');
+        if (urgeList.length === 0) {
+            setCopyTip('当前筛选范围内企业已全部完成填报，无需催报');
+            setTimeout(() => setCopyTip(null), 3500);
+            return;
+        }
+
+        const grouped = new Map<string, string[]>();
+        urgeList.forEach((item) => {
+            const townName = item.town || '未划分乡镇';
+            const label = item.status === 'REJECTED' ? `${item.name}（已驳回需重报）` : item.name;
+            const arr = grouped.get(townName) || [];
+            arr.push(label);
+            grouped.set(townName, arr);
+        });
+
+        const lines: string[] = [
+            `【天门市重点企业用工月报催报通知】`,
+            `各乡镇专干、有关企业联络员：`,
+            `截至目前，${displayYear}年${displayMonth}月用工监测尚有 ${urgeList.length} 家企业待完成填报（含退回修改），请及时登录直报端核实提交：`,
+            '',
+        ];
+
+        Array.from(grouped.entries()).forEach(([townName, names]) => {
+            lines.push(`📍 ${townName}（${names.length}家）：`);
+            names.forEach((n, idx) => {
+                lines.push(`${idx + 1}. ${n}`);
+            });
+            lines.push('');
+        });
+
+        const finalText = lines.join('\n').trim();
+        try {
+            await navigator.clipboard.writeText(finalText);
+            setCopyTip(`已复制 ${urgeList.length} 家待报企业分组催报通知到剪贴板`);
+        } catch {
+            setCopyTip('浏览器剪贴板受限，请手动允许剪贴板权限后重试');
+        }
+        setTimeout(() => setCopyTip(null), 4000);
+    };
+
+    const handleExcelFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setImportMsg(null);
+        setImportFileName(file.name);
+        try {
+            const buf = await file.arrayBuffer();
+            const rows = parseMonthlyReportExcel(buf);
+            if (rows.length === 0) {
+                setParsedRows([]);
+                setImportPreview(null);
+                setImportMsg({ type: 'error', text: '未能从表格中解析到有效企业行，请核对表头或下载标准模板' });
+                return;
+            }
+            setParsedRows(rows);
+            const preview = await matchCompaniesForImport(rows.map((r) => r.companyName));
+            setImportPreview(preview);
+        } catch (err: any) {
+            setImportMsg({ type: 'error', text: '解析 Excel 失败: ' + (err?.message || '文件格式异常') });
+        }
+    };
+
+    const handleConfirmImport = async () => {
+        if (parsedRows.length === 0) return;
+        setIsImporting(true);
+        setImportMsg(null);
+        try {
+            const res = await importExcelReports(reportMonth, parsedRows);
+            setImportMsg({
+                type: 'success',
+                text: `成功导入并更新 ${res.importedCount} 家企业 ${displayYear}年${displayMonth}月 报表数据！`,
+            });
+            setParsedRows([]);
+            setImportPreview(null);
+            router.refresh();
+            setTimeout(() => {
+                setShowImportModal(false);
+                setImportMsg(null);
+                setImportFileName('');
+            }, 1400);
+        } catch (err: any) {
+            setImportMsg({ type: 'error', text: err?.message || '批量导入失败' });
+        } finally {
+            setIsImporting(false);
+        }
+    };
 
     const metrics = {
         total: initialData.length,
@@ -234,10 +370,30 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
 
             {/* Table */}
             <div className="bg-white rounded-xl shadow-xs border border-slate-200/90 overflow-hidden mt-6">
-                <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-50/80 gap-4">
-                    <h3 className="font-bold text-slate-900">月度数据报送监测名单</h3>
-                    <div className="flex items-center gap-3 w-full sm:w-auto">
-                        <div className="relative w-full sm:w-72">
+                <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row justify-between items-start lg:items-center bg-slate-50/80 gap-3">
+                    <div className="flex items-center gap-3 flex-wrap">
+                        <h3 className="font-bold text-slate-900">月度数据报送监测名单</h3>
+                        {copyTip && (
+                            <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                                {copyTip}
+                            </span>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2.5 w-full lg:w-auto flex-wrap">
+                        <select
+                            aria-label="按乡镇筛选"
+                            value={selectedTown}
+                            onChange={(e) => setSelectedTown(e.target.value)}
+                            className="px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white text-slate-700 font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none cursor-pointer"
+                        >
+                            <option value="全部">全部乡镇</option>
+                            {townOptions.map((t) => (
+                                <option key={t} value={t}>
+                                    {t}
+                                </option>
+                            ))}
+                        </select>
+                        <div className="relative flex-1 min-w-[200px] sm:w-64">
                             <input
                                 type="text"
                                 placeholder="搜索企业、乡镇，或输入“未报”“预警”“驳回”…"
@@ -248,8 +404,26 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
                         </div>
                         <button
+                            type="button"
+                            onClick={handleCopyUrgeNotice}
+                            className="flex items-center gap-1.5 px-3 py-2 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg hover:bg-amber-100 text-sm font-semibold transition-colors shrink-0 whitespace-nowrap cursor-pointer"
+                        >
+                            <Copy className="w-4 h-4" /> 一键复制催报通知
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowImportModal(true);
+                                setImportMsg(null);
+                            }}
+                            className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 border border-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-semibold transition-colors shrink-0 whitespace-nowrap shadow-xs cursor-pointer"
+                        >
+                            <Upload className="w-4 h-4" /> Excel 月报导入
+                        </button>
+                        <button
+                            type="button"
                             onClick={handleExport}
-                            className="flex items-center gap-2 px-3 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 text-sm font-medium transition-colors shrink-0 whitespace-nowrap shadow-sm"
+                            className="flex items-center gap-1.5 px-3 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 text-sm font-medium transition-colors shrink-0 whitespace-nowrap shadow-xs cursor-pointer"
                         >
                             <Download className="w-4 h-4" /> 导出本页
                         </button>
@@ -552,6 +726,150 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                                     </button>
                                 )}
                             </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Excel 月报批量导入 Modal */}
+            {showImportModal && (
+                <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+                    <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-100 overflow-hidden">
+                        <div className="bg-blue-900 text-white px-6 py-4 border-b-4 border-amber-500 flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                                <FileSpreadsheet className="w-5 h-5 text-amber-400" />
+                                <div>
+                                    <h3 className="text-lg font-bold">Excel 月报批量导入</h3>
+                                    <p className="text-xs text-blue-200">
+                                        目标归档月份：<span className="font-bold text-white">{displayYear}年{displayMonth}月</span>（自动匹配并批量覆盖入库）
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowImportModal(false)}
+                                className="p-1.5 rounded-full hover:bg-white/10 text-blue-200 hover:text-white transition-colors cursor-pointer"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-blue-50/70 border border-blue-100 rounded-xl p-4">
+                                <div className="text-xs text-slate-600 leading-relaxed">
+                                    支持标准 Excel 导入模板及天门市重点工业企业月度用工详表，导入后状态默认标记为「已通过」并记录审计日志。
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => downloadExcelTemplate()}
+                                    className="px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-semibold shrink-0 cursor-pointer"
+                                >
+                                    下载标准模板 (.xlsx)
+                                </button>
+                            </div>
+
+                            <label className="block border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl p-6 text-center cursor-pointer transition-colors bg-slate-50/60">
+                                <Upload className="w-8 h-8 text-blue-600 mx-auto mb-2" />
+                                <p className="text-sm font-semibold text-slate-800">
+                                    {importFileName ? `已选择文件：${importFileName}` : '点击选择本地 .xlsx / .xls 月报表格'}
+                                </p>
+                                <p className="text-xs text-slate-400 mt-1">系统将在浏览器内先行解析校验企业名单，确认后再写入数据库</p>
+                                <input
+                                    type="file"
+                                    accept=".xlsx,.xls"
+                                    onChange={handleExcelFileSelect}
+                                    className="hidden"
+                                />
+                            </label>
+
+                            {importPreview && (
+                                <div className="space-y-3">
+                                    <div className="grid grid-cols-3 gap-3 text-center">
+                                        <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
+                                            <div className="text-xs text-slate-500">解析有效行</div>
+                                            <div className="gov-num text-xl font-bold text-slate-900 mt-0.5">{parsedRows.length}</div>
+                                        </div>
+                                        <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+                                            <div className="text-xs text-emerald-700">匹配成功企业</div>
+                                            <div className="gov-num text-xl font-bold text-emerald-700 mt-0.5">{importPreview.matchedCount}</div>
+                                        </div>
+                                        <div className="bg-amber-50 border border-amber-100 rounded-xl p-3">
+                                            <div className="text-xs text-amber-700">未匹配跳过</div>
+                                            <div className="gov-num text-xl font-bold text-amber-700 mt-0.5">{importPreview.unmatchedNames.length}</div>
+                                        </div>
+                                    </div>
+
+                                    {importPreview.unmatchedNames.length > 0 && (
+                                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+                                            <p className="font-semibold mb-1">以下企业名称未在当前账号权限库中匹配到（导入时将自动跳过）：</p>
+                                            <p className="text-amber-800 leading-relaxed">
+                                                {importPreview.unmatchedNames.slice(0, 12).join('、')}
+                                                {importPreview.unmatchedNames.length > 12 ? ` 等共 ${importPreview.unmatchedNames.length} 家` : ''}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    <div className="border border-slate-200 rounded-xl overflow-hidden">
+                                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                                            解析数据预览（前 5 条）
+                                        </div>
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-xs text-left whitespace-nowrap">
+                                                <thead className="bg-slate-50/70 text-slate-500 border-b border-slate-100">
+                                                    <tr>
+                                                        <th className="px-3 py-2">企业名称</th>
+                                                        <th className="px-3 py-2 text-right">在岗</th>
+                                                        <th className="px-3 py-2 text-right">新招</th>
+                                                        <th className="px-3 py-2 text-right">流失</th>
+                                                        <th className="px-3 py-2 text-right">计划招募</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-100">
+                                                    {parsedRows.slice(0, 5).map((r, i) => (
+                                                        <tr key={i}>
+                                                            <td className="px-3 py-2 font-medium text-slate-800">{r.companyName}</td>
+                                                            <td className="gov-num px-3 py-2 text-right">{r.employeesTotal}</td>
+                                                            <td className="gov-num px-3 py-2 text-right text-emerald-600">{r.recruitedNew}</td>
+                                                            <td className="gov-num px-3 py-2 text-right text-rose-600">{r.resignedTotal}</td>
+                                                            <td className="gov-num px-3 py-2 text-right text-amber-600">{r.plannedRecruitment}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {importMsg && (
+                                <div
+                                    className={`p-3 rounded-xl text-sm font-medium ${
+                                        importMsg.type === 'error'
+                                            ? 'bg-rose-50 text-rose-700 border border-rose-100'
+                                            : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                                    }`}
+                                >
+                                    {importMsg.text}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setShowImportModal(false)}
+                                className="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                            >
+                                取消
+                            </button>
+                            <button
+                                type="button"
+                                disabled={isImporting || !importPreview || importPreview.matchedCount === 0}
+                                onClick={handleConfirmImport}
+                                className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50 transition-colors cursor-pointer"
+                            >
+                                {isImporting ? '正在写入数据库…' : `确认导入 (${importPreview?.matchedCount || 0} 家)`}
+                            </button>
                         </div>
                     </div>
                 </div>

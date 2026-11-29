@@ -1,11 +1,18 @@
-import { getSession } from '@/lib/auth';
+import { getSession, getDefaultHomeForRole } from '@/lib/auth';
+import { redirect } from 'next/navigation';
 import { getPgPool } from '@/lib/db';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import PortalForm from './PortalForm';
 
 export default async function PortalPage() {
     const session = await getSession();
-    if (!session || !session.user.companyId) {
+    if (!session?.user) {
+        redirect('/login?redirect=/portal');
+    }
+    if (session.user.role !== 'ENTERPRISE') {
+        redirect(session.user.role === 'GOV_VIEWER' ? getDefaultHomeForRole('GOV_VIEWER') : '/admin');
+    }
+    if (!session.user.companyId) {
         return (
             <div className="bg-red-50 text-red-600 p-6 rounded-lg border border-red-100 mt-8 text-center">
                 无法获取企业绑定信息，请联系管理员核对账号设置。

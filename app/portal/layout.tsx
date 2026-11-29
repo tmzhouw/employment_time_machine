@@ -15,14 +15,18 @@ export default async function PortalLayout({
         redirect('/login');
     }
 
-    if (session.user.role === 'SUPER_ADMIN' || session.user.role === 'TOWN_ADMIN') {
-        redirect('/admin');
-    }
-
     const headersList = await headers();
     const pathname = headersList.get('x-invoke-path') || '';
 
-    if (session.user.mustChangePassword && pathname !== '/portal/profile') {
+    if (session.user.role === 'GOV_VIEWER' && pathname !== '/portal/profile') {
+        redirect('/');
+    }
+
+    if ((session.user.role === 'SUPER_ADMIN' || session.user.role === 'TOWN_ADMIN') && pathname !== '/portal/profile') {
+        redirect('/admin');
+    }
+
+    if (session.user.role === 'ENTERPRISE' && session.user.mustChangePassword && pathname !== '/portal/profile') {
         redirect('/portal/profile');
     }
 

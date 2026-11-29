@@ -1,5 +1,7 @@
 
 import React from 'react';
+import { redirect } from 'next/navigation';
+import { getSession, isGovOrAdminRole } from '@/lib/auth';
 import { ReportSummary } from '@/components/TimeMachine/Report/ReportSummary';
 import { ReportOverview } from '@/components/TimeMachine/Report/ReportOverview';
 import { TrendAnalysis } from '@/components/TimeMachine/Report/TrendAnalysis';
@@ -29,6 +31,9 @@ import {
 export const dynamic = 'force-dynamic';
 
 export default async function DeanReportPage() {
+    const session = await getSession();
+    if (!session?.user) redirect('/login?redirect=/report/dean');
+    if (!isGovOrAdminRole(session.user.role)) redirect('/portal');
     const [
         summaryData,
         industryData,

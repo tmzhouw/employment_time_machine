@@ -11,7 +11,9 @@ import { TalentAnalysis } from '@/components/TimeMachine/Report/TalentAnalysis';
 import { ReportConclusion } from '@/components/TimeMachine/Report/ReportConclusion';
 import { PrintButton } from '@/components/TimeMachine/Report/PrintButton';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
+import { getSession, isGovOrAdminRole } from '@/lib/auth';
 
 import {
     getReportSummary,
@@ -25,6 +27,9 @@ import {
 export const dynamic = 'force-dynamic';
 
 export default async function ReportPage() {
+    const session = await getSession();
+    if (!session?.user) redirect('/login?redirect=/report');
+    if (!isGovOrAdminRole(session.user.role)) redirect('/portal');
     const [
         summaryData,
         industryData,

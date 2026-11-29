@@ -3,6 +3,7 @@
 import { getSession } from '@/lib/auth';
 import { getPgPool } from '@/lib/db';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { invalidateDataCache } from '@/lib/data';
 import { revalidatePath } from 'next/cache';
 
 export async function submitReport(prevState: any, formData: FormData) {
@@ -99,6 +100,10 @@ export async function submitReport(prevState: any, formData: FormData) {
             if (error) throw error;
         }
 
+        invalidateDataCache();
+        revalidatePath('/');
+        revalidatePath('/analysis', 'layout');
+        revalidatePath('/report', 'layout');
         revalidatePath('/portal');
         revalidatePath('/admin');
         return { success: true };

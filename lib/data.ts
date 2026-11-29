@@ -8,12 +8,28 @@ export { INDUSTRY_POLICY_ORDER, sortByIndustryPolicy };
 
 
 // Reusable filter helper
-function applyFilters(data: any[], filters?: { industry?: string, town?: string, companyName?: string }) {
-    if (!data || !filters) return data;
+export interface ReportFilters {
+    industry?: string;
+    town?: string;
+    companyName?: string;
+    year?: string;
+}
+
+function isTestCompanyRow(row: any): boolean {
+    const comp = Array.isArray(row?.companies) ? row.companies[0] : row?.companies;
+    const name = comp?.name || row?.name || '';
+    return /^security test corp/i.test(name);
+}
+
+function applyFilters(data: any[], filters?: ReportFilters) {
+    if (!data) return data;
     return data.filter(row => {
+        if (isTestCompanyRow(row)) return false;
+        if (!filters) return true;
         if (filters.industry && filters.industry !== '全部' && row.companies?.industry !== filters.industry) return false;
         if (filters.town && filters.town !== '全部' && row.companies?.town !== filters.town) return false;
         if (filters.companyName && !row.companies?.name.includes(filters.companyName)) return false;
+        if (filters.year && filters.year !== '全部' && !(row.report_month || '').startsWith(filters.year)) return false;
         return true;
     });
 }
@@ -36,28 +52,23 @@ async function _fetchViaPostgres(): Promise<any[]> {
             ) as companies
         FROM monthly_reports mr
         JOIN companies c ON mr.company_id = c.id
-        WHERE mr.status != 'PENDING' OR mr.status IS NULL
+        WHERE (mr.status != 'PENDING' OR mr.status IS NULL)
+          AND c.name NOT ILIKE 'Security Test Corp%'
         ORDER BY mr.id ASC
     `);
     console.log(`[PG] Fetched ${result.rows.length} records from PostgreSQL`);
 
-    // Normalize Date objects to strings to match Supabase response format
-    // Supabase returns 'YYYY-MM-DD' string for DATE columns
+    // Normalize Date objects and NUMERIC strings to match Supabase response format
     return result.rows.map(row => {
         if (row.report_month instanceof Date) {
-            // Adjust for timezone offset if necessary, but usually simple ISO split is enough for DATE types 
-            // if we assume they were stored as UTC midnight or we just want the date part.
-            // For report_month (DATE type), we want YYYY-MM-DD.
-            const d = new Date(row.report_month);
-            // This ensures we get the YYYY-MM-DD part. 
-            // Note: Date.toISOString() uses UTC. Ensure DB DATE is interpreted correctly.
-            // PG 'DATE' is usually just a date. JS Date will be 00:00:00 local or UTC depending on driver.
-            // Safe bet for 'YYYY-MM-DD':
             row.report_month = row.report_month.toISOString().split('T')[0];
         }
-        // created_at / updated_at are timestamps, Supabase returns ISO strings
         if (row.created_at instanceof Date) row.created_at = row.created_at.toISOString();
         if (row.updated_at instanceof Date) row.updated_at = row.updated_at.toISOString();
+        row.salary_general = Number(row.salary_general) || 0;
+        row.salary_tech = Number(row.salary_tech) || 0;
+        row.salary_mgmt = Number(row.salary_mgmt) || 0;
+        row.planned_recruitment = Number(row.planned_recruitment) || 0;
 
         return row;
     });
@@ -103,10 +114,10 @@ async function _fetchViaSupabase(): Promise<any[]> {
 // Core fetcher: auto-selects based on environment
 async function _fetchAllRawDataFromDB(): Promise<any[]> {
     try {
-        if (process.env.DATABASE_URL) {
-            return await _fetchViaPostgres();
-        }
-        return await _fetchViaSupabase();
+        const rows = process.env.DATABASE_URL
+            ? await _fetchViaPostgres()
+            : await _fetchViaSupabase();
+        return rows.filter(row => !isTestCompanyRow(row));
     } catch (error) {
         // During Docker build, database is not available - return empty array
         console.warn('[Data] Database not available (build-time?), returning empty data:', (error as Error).message);
@@ -117,6 +128,11 @@ async function _fetchAllRawDataFromDB(): Promise<any[]> {
 // In-memory cache with 5-minute TTL
 let _memoryCache: { data: any[] | null; timestamp: number } = { data: null, timestamp: 0 };
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+export function invalidateDataCache() {
+    _memoryCache = { data: null, timestamp: 0 };
+    console.log('[Cache INVALIDATED] 内存监测缓存已清空');
+}
 
 async function _cachedFetch(): Promise<any[]> {
     const now = Date.now();
@@ -133,7 +149,28 @@ async function _cachedFetch(): Promise<any[]> {
 // Per-request deduplication
 const fetchAllRawData = cache(_cachedFetch);
 
-export async function getTrendData(filters?: { industry?: string, town?: string }) {
+export async function getCockpitFilterMeta() {
+    const allData = await fetchAllRawData();
+    const cleanData = applyFilters(allData);
+    const uniqueCompanyIds = new Set(cleanData.map(d => d.company_id));
+    const validMonthInfo = getValidatedLatestMonth(cleanData, cleanData, uniqueCompanyIds.size);
+    const defaultYear = validMonthInfo?.month
+        ? new Date(validMonthInfo.month).getFullYear().toString()
+        : new Date().getFullYear().toString();
+
+    const years = Array.from(
+        new Set(
+            cleanData
+                .map(d => (d.report_month || '').slice(0, 4))
+                .filter(y => /^\d{4}$/.test(y))
+        )
+    ).sort((a, b) => Number(b) - Number(a));
+
+    const { towns } = await getFilterOptions();
+    return { years, towns, defaultYear };
+}
+
+export async function getTrendData(filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -179,7 +216,7 @@ export async function getTrendData(filters?: { industry?: string, town?: string 
         .map(({ month, total, shortage, newHires, attrition }) => ({ month, total, shortage, newHires, attrition }));
 }
 
-export async function getTopShortageCompanies(limit = 10, filters?: { industry?: string, town?: string }) {
+export async function getTopShortageCompanies(limit = 10, filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredGlobal = applyFilters(allData, filters);
 
@@ -210,7 +247,7 @@ export async function getTopShortageCompanies(limit = 10, filters?: { industry?:
         }));
 }
 
-export async function getTopRecruitingCompanies(limit = 10, filters?: { industry?: string, town?: string }) {
+export async function getTopRecruitingCompanies(limit = 10, filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -247,7 +284,7 @@ export async function getTopRecruitingCompanies(limit = 10, filters?: { industry
         .slice(0, limit);
 }
 
-export async function getTopTurnoverCompanies(limit = 10, filters?: { industry?: string, town?: string }) {
+export async function getTopTurnoverCompanies(limit = 10, filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -286,7 +323,7 @@ export async function getTopTurnoverCompanies(limit = 10, filters?: { industry?:
         .slice(0, limit);
 }
 
-export async function getTopGrowthCompanies(limit = 10, filters?: { industry?: string, town?: string }) {
+export async function getTopGrowthCompanies(limit = 10, filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -395,7 +432,7 @@ function getValidatedLatestMonth(allData: any[], filteredData: any[], totalEnter
     return null;
 }
 
-export async function getReportSummary(filters?: { industry?: string, town?: string }) {
+export async function getReportSummary(filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -603,7 +640,7 @@ export async function getReportSummary(filters?: { industry?: string, town?: str
     };
 }
 
-export async function getIndustryDistribution(filters?: { industry?: string, town?: string }) {
+export async function getIndustryDistribution(filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     // For Industry Distribution, if we select "Textile", we technically check "Is Textile Distribution within Textile?" -> It's 100%. 
     // But maybe we select Town, then we see Industry Dist within that Town. 
@@ -661,7 +698,7 @@ export async function getIndustryDistribution(filters?: { industry?: string, tow
         });
 }
 
-export async function getRegionalDistribution(filters?: { industry?: string, town?: string }) {
+export async function getRegionalDistribution(filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -1090,6 +1127,11 @@ export interface IndustryStat {
         tech: number;
         mgmt: number;
     };
+    plannedRecruitment: number;
+    salaryGeneralAvg: number;
+    salaryTechAvg: number;
+    salaryMgmtAvg: number;
+    salarySampleCount: number;
 }
 
 export async function getIndustryStats(filters?: { town?: string }): Promise<IndustryStat[]> {
@@ -1109,6 +1151,14 @@ export async function getIndustryStats(filters?: { town?: string }): Promise<Ind
         shortage: number;
         recruited: number;
         resigned: number;
+        plannedRecruitment: number;
+        salaryGeneralSum: number;
+        salaryGeneralCount: number;
+        salaryTechSum: number;
+        salaryTechCount: number;
+        salaryMgmtSum: number;
+        salaryMgmtCount: number;
+        salarySampleCount: number;
         companies: any[];
         talent: { general: number; tech: number; mgmt: number; };
     }>();
@@ -1123,6 +1173,14 @@ export async function getIndustryStats(filters?: { town?: string }): Promise<Ind
                 shortage: 0,
                 recruited: 0,
                 resigned: 0,
+                plannedRecruitment: 0,
+                salaryGeneralSum: 0,
+                salaryGeneralCount: 0,
+                salaryTechSum: 0,
+                salaryTechCount: 0,
+                salaryMgmtSum: 0,
+                salaryMgmtCount: 0,
+                salarySampleCount: 0,
                 companies: [],
                 talent: { general: 0, tech: 0, mgmt: 0 }
             });
@@ -1133,6 +1191,27 @@ export async function getIndustryStats(filters?: { town?: string }): Promise<Ind
         group.shortage += (row.shortage_total || 0);
         group.recruited += (row.recruited_new || 0);
         group.resigned += (row.resigned_total || 0);
+        group.plannedRecruitment += (Number(row.planned_recruitment) || 0);
+
+        // 严格剔除 <= 0 或未填样本，避免拉低真实市场均价
+        const sGeneral = Number(row.salary_general) || 0;
+        const sTech = Number(row.salary_tech) || 0;
+        const sMgmt = Number(row.salary_mgmt) || 0;
+        if (sGeneral > 0) {
+            group.salaryGeneralSum += sGeneral;
+            group.salaryGeneralCount += 1;
+        }
+        if (sTech > 0) {
+            group.salaryTechSum += sTech;
+            group.salaryTechCount += 1;
+        }
+        if (sMgmt > 0) {
+            group.salaryMgmtSum += sMgmt;
+            group.salaryMgmtCount += 1;
+        }
+        if (sGeneral > 0 || sTech > 0 || sMgmt > 0) {
+            group.salarySampleCount += 1;
+        }
 
         // Aggregate talent structure
         const detail = typeof row.shortage_detail === 'string'
@@ -1177,7 +1256,12 @@ export async function getIndustryStats(filters?: { town?: string }): Promise<Ind
             turnoverRate: parseFloat(turnoverRate.toFixed(2)),
             companyCount: group.companies.length,
             avgEmployeesPerCompany: parseFloat(avgEmployees.toFixed(0)),
-            talentStructure: group.talent
+            talentStructure: group.talent,
+            plannedRecruitment: group.plannedRecruitment,
+            salaryGeneralAvg: group.salaryGeneralCount > 0 ? Math.round(group.salaryGeneralSum / group.salaryGeneralCount) : 0,
+            salaryTechAvg: group.salaryTechCount > 0 ? Math.round(group.salaryTechSum / group.salaryTechCount) : 0,
+            salaryMgmtAvg: group.salaryMgmtCount > 0 ? Math.round(group.salaryMgmtSum / group.salaryMgmtCount) : 0,
+            salarySampleCount: group.salarySampleCount,
         });
     });
 
@@ -1582,6 +1666,8 @@ export interface CompanyHistoryResponse {
         town: string;
         contact_person: string | null;
         contact_phone: string | null;
+        manager_id?: string | null;
+        canRevealPhone?: boolean;
     } | null;
     history: CompanyHistoryRecord[];
 }
@@ -1594,7 +1680,7 @@ async function _fetchCompanyHistoryViaPostgres(companyName: string): Promise<Com
 
     // 1. Get Company Info
     const companyRes = await pool.query(
-        'SELECT id, name, industry, town, contact_person, contact_phone FROM companies WHERE name = $1 LIMIT 1',
+        'SELECT id, name, industry, town, contact_person, contact_phone, manager_id FROM companies WHERE name = $1 LIMIT 1',
         [companyName]
     );
 
@@ -1632,7 +1718,8 @@ async function _fetchCompanyHistoryViaPostgres(companyName: string): Promise<Com
             industry: company.industry || '未知',
             town: company.town || '未知',
             contact_person: company.contact_person,
-            contact_phone: company.contact_phone
+            contact_phone: company.contact_phone,
+            manager_id: company.manager_id ?? null
         },
         history
     };
@@ -1663,7 +1750,7 @@ export async function getCompanyHistory(companyName: string): Promise<CompanyHis
     // 1. Get Company Info
     const { data: companies, error: companyError } = await supabase
         .from('companies')
-        .select('id, name, industry, town, contact_person, contact_phone')
+        .select('id, name, industry, town, contact_person, contact_phone, manager_id')
         .eq('name', companyName)
         .limit(1);
 
@@ -1692,7 +1779,8 @@ export async function getCompanyHistory(companyName: string): Promise<CompanyHis
         industry: company.industry || '未知',
         town: company.town || '未知',
         contact_person: company.contact_person,
-        contact_phone: company.contact_phone
+        contact_phone: company.contact_phone,
+        manager_id: company.manager_id ?? null
     };
 
     const history = (reports || [])
@@ -1714,9 +1802,24 @@ export async function getCompanyHistory(companyName: string): Promise<CompanyHis
  * This returns minimal data - the Modal will fetch full history itself
  */
 export async function getCompanyInfo(companyName: string) {
+    if (process.env.DATABASE_URL) {
+        const pool = getPgPool();
+        if (!pool) return null;
+        const res = await pool.query(
+            'SELECT id, name, industry, town, contact_person, contact_phone, manager_id FROM companies WHERE name = $1 LIMIT 1',
+            [companyName]
+        );
+        if (res.rows.length === 0) return null;
+        return {
+            info: res.rows[0],
+            history: [],
+            stats: undefined,
+        };
+    }
+
     const { data: companies } = await supabase
         .from('companies')
-        .select('id, name, industry, town, contact_person, contact_phone')
+        .select('id, name, industry, town, contact_person, contact_phone, manager_id')
         .eq('name', companyName)
         .limit(1);
 

@@ -1,6 +1,7 @@
 'use server';
 
 import { getSession, login } from '@/lib/auth';
+import { getPgPool } from '@/lib/db';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import bcrypt from 'bcryptjs';
 
@@ -24,21 +25,30 @@ export async function changePassword(prevState: any, formData: FormData) {
 
     try {
         const passwordHash = await bcrypt.hash(newPassword, 10);
+        const pool = getPgPool();
 
-        const { error } = await supabaseAdmin.from('auth_users').update({
-            password_hash: passwordHash,
-            must_change_password: false // Clear the flag!
-        }).eq('id', session.user.id);
+        if (pool) {
+            await pool.query(
+                'UPDATE auth_users SET password_hash = $1, must_change_password = false WHERE id = $2',
+                [passwordHash, session.user.id]
+            );
+        } else {
+            // Supabase 线上表结构无 must_change_password 字段，仅更新 password_hash
+            const { error } = await supabaseAdmin
+                .from('auth_users')
+                .update({ password_hash: passwordHash })
+                .eq('id', session.user.id);
 
-        if (error) {
-            console.error('Change password DB error:', error);
-            return { error: '由于系统原因修改失败，请稍后重试。' };
+            if (error) {
+                console.error('Change password DB error:', error);
+                return { error: '由于系统原因修改失败，请稍后重试。' };
+            }
         }
 
-        // Extremely important: update the JWT session cookie so the layout block is lifted immediately
         await login({
             ...session.user,
-            mustChangePassword: false
+            mustChangePassword: false,
+            must_change_password: false,
         });
 
         return { success: true };

@@ -1,13 +1,21 @@
 import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
 import { getLatestCompaniesWithTrends, getCompanyHistory, getFilterOptions } from '@/lib/data';
+import { getSession, isGovOrAdminRole, maskPhone, canViewRawPhone } from '@/lib/auth';
 import EnterpriseLibraryClient from '@/components/Analysis/EnterpriseLibraryClient';
 import { EnterpriseDetailModal } from '@/components/TimeMachine/EnterpriseDetailModal';
+
+export const dynamic = 'force-dynamic';
 
 interface Props {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
 export default async function EnterpriseLibraryPage({ searchParams }: Props) {
+    const session = await getSession();
+    if (!session?.user) redirect('/login?redirect=/analysis/enterprise');
+    if (!isGovOrAdminRole(session.user.role)) redirect('/portal');
+
     // Fetch data on server
     const companies = await getLatestCompaniesWithTrends();
     const filterOptions = await getFilterOptions();
@@ -17,7 +25,19 @@ export default async function EnterpriseLibraryPage({ searchParams }: Props) {
     let selectedCompanyData = null;
 
     if (selectedCompanyName) {
-        selectedCompanyData = await getCompanyHistory(selectedCompanyName);
+        const raw = await getCompanyHistory(selectedCompanyName);
+        if (raw.info) {
+            selectedCompanyData = {
+                ...raw,
+                info: {
+                    ...raw.info,
+                    contact_phone: maskPhone(raw.info.contact_phone),
+                    canRevealPhone: canViewRawPhone(session.user, raw.info.town, raw.info.manager_id),
+                },
+            };
+        } else {
+            selectedCompanyData = raw;
+        }
     }
 
     return (

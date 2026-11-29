@@ -3,8 +3,9 @@
 import { useActionState, useEffect, useState } from 'react';
 import { changePassword } from './actions';
 import { KeyRound, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 
-export default function ProfileClient() {
+export default function ProfileClient({ homeHref = '/portal' }: { homeHref?: string }) {
     const [state, formAction, isPending] = useActionState(changePassword, null);
     const [successMessage, setSuccessMessage] = useState('');
 
@@ -19,10 +20,10 @@ export default function ProfileClient() {
     return (
         <div className="max-w-md mx-auto mt-12">
             <div className="mb-6">
-                <a href="/portal" className="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors">
+                <Link href={homeHref} className="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors">
                     <ArrowLeft className="w-4 h-4 mr-1" />
-                    返回我的主页
-                </a>
+                    返回工作主页
+                </Link>
             </div>
 
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">

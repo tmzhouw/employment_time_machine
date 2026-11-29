@@ -1,9 +1,24 @@
 import { createOpenAI, openai } from '@ai-sdk/openai';
 import { streamText } from 'ai';
+import { getSession, isGovOrAdminRole } from '@/lib/auth';
 
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
+    const session = await getSession();
+    if (!session?.user) {
+        return new Response(JSON.stringify({ error: '未登录或会话已失效，请先登录' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    }
+    if (!isGovOrAdminRole(session.user.role)) {
+        return new Response(JSON.stringify({ error: '权限不足：企业账号无权调用AI研判助手' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    }
+
     const { messages } = await req.json();
 
     let model;

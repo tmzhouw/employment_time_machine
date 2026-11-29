@@ -1,52 +1,107 @@
 import 'server-only';
-import { SignJWT, jwtVerify } from 'jose';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import {
+    signSessionToken,
+    verifySessionToken,
+    isGovOrAdminRole,
+    isAdminRole,
+    getDefaultHomeForRole,
+    maskPhone,
+    canViewRawPhone,
+    ROLE_LABELS,
+    type UserRole,
+    type SessionUser,
+    type SessionPayload,
+} from './session-utils';
 
-const secretKey = process.env.SESSION_SECRET || 'secret-key-fallback-for-dev';
-const key = new TextEncoder().encode(secretKey);
+export {
+    isGovOrAdminRole,
+    isAdminRole,
+    getDefaultHomeForRole,
+    maskPhone,
+    canViewRawPhone,
+    ROLE_LABELS,
+    type UserRole,
+    type SessionUser,
+    type SessionPayload,
+};
 
-export async function encrypt(payload: any) {
-    return await new SignJWT(payload)
-        .setProtectedHeader({ alg: 'HS256' })
-        .setIssuedAt()
-        .setExpirationTime('10h')
-        .sign(key);
+export async function encrypt(payload: any, durationSeconds = 12 * 60 * 60) {
+    return signSessionToken(payload, durationSeconds);
 }
 
-export async function decrypt(input: string): Promise<any> {
-    const { payload } = await jwtVerify(input, key, {
-        algorithms: ['HS256'],
-    });
-    return payload;
+export async function decrypt(input: string): Promise<SessionPayload | null> {
+    return verifySessionToken(input);
 }
 
-export async function getSession() {
+export async function getSession(): Promise<SessionPayload | null> {
     const cookieStore = await cookies();
     const session = cookieStore.get('session')?.value;
     if (!session) return null;
-    try {
-        return await decrypt(session);
-    } catch (e) {
-        return null;
-    }
+    return await verifySessionToken(session);
 }
 
-export async function login(user: any) {
-    const expires = new Date(Date.now() + 10 * 60 * 60 * 1000); // 10h
-    const session = await encrypt({ user, expires });
+export async function requireGovViewerOrAdmin(): Promise<SessionUser> {
+    const session = await getSession();
+    if (!session?.user) {
+        throw new Error('未登录或会话已失效');
+    }
+    if (!isGovOrAdminRole(session.user.role)) {
+        throw new Error('无权访问全市监测数据');
+    }
+    return session.user;
+}
 
-    const isProd = process.env.NODE_ENV === 'production';
+export async function requireAdminUser(): Promise<SessionUser> {
+    const session = await getSession();
+    if (!session?.user) {
+        throw new Error('未登录或会话已失效');
+    }
+    if (!isAdminRole(session.user.role)) {
+        throw new Error('仅管理员可执行该操作');
+    }
+    return session.user;
+}
+
+export async function requireSuperAdmin(): Promise<SessionUser> {
+    const session = await getSession();
+    if (!session?.user) {
+        throw new Error('未登录或会话已失效');
+    }
+    if (session.user.role !== 'SUPER_ADMIN') {
+        throw new Error('仅市级总管可执行该操作');
+    }
+    return session.user;
+}
+
+export async function login(user: SessionUser, rememberMe = false) {
+    // 非企业账号勾选「本设备 30 天内保持登录」时签发 30 天会话，否则统一保持 12 小时
+    const canRemember30Days = rememberMe && isGovOrAdminRole(user.role);
+    const durationSeconds = canRemember30Days ? 30 * 24 * 60 * 60 : 12 * 60 * 60;
+    const expires = new Date(Date.now() + durationSeconds * 1000);
+    const session = await signSessionToken({ user, expires: expires.toISOString() }, durationSeconds);
+
+    const headerStore = await headers();
+    const isHttps =
+        headerStore.get('x-forwarded-proto') === 'https' ||
+        process.env.COOKIE_SECURE === 'true';
+
     const cookieStore = await cookies();
-    cookieStore.set('session', session, { 
-        expires, 
-        httpOnly: true, 
-        sameSite: 'lax', 
+    cookieStore.set('session', session, {
+        expires,
+        httpOnly: true,
+        sameSite: 'lax',
         path: '/',
-        secure: isProd // 本地HTTP时为false，云端HTTPS时自动为true
+        secure: isHttps,
     });
 }
 
 export async function logout() {
     const cookieStore = await cookies();
-    cookieStore.set('session', '', { expires: new Date(0), httpOnly: true, path: '/' });
+    cookieStore.set('session', '', {
+        expires: new Date(0),
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+    });
 }

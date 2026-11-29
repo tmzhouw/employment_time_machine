@@ -28,7 +28,7 @@ import {
     Legend,
 } from 'recharts';
 import { useEffect, useRef, useState, useMemo } from 'react';
-import { fetchCompanyHistoryAction } from '@/app/actions';
+import { fetchCompanyHistoryAction, revealCompanyPhoneAction } from '@/app/actions';
 import { CompanyHistoryRecord, CompanyHistoryResponse } from '@/lib/data';
 import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
 import { PolicyBadge, ChartUnitBadge } from '@/components/ui/GovPrimitives';
@@ -40,6 +40,8 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
     const [selectedYear, setSelectedYear] = useState<string>('');
     const [, setIsLoadingHistory] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
+    const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
+    const [revealingPhone, setRevealingPhone] = useState(false);
 
     useEffect(() => {
         const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -60,6 +62,8 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
     const modalRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
+        setRevealedPhone(null);
+        setRevealingPhone(false);
         if (isOpen && companyName) {
             setIsLoadingHistory(true);
             fetchCompanyHistoryAction(companyName)
@@ -226,15 +230,46 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                     <Phone size={14} className="text-amber-400" />
-                                    {companyInfo.contact_phone ? (
-                                        <a
-                                            href={`tel:${companyInfo.contact_phone}`}
-                                            className="gov-num hover:text-white underline decoration-white/40 underline-offset-4"
-                                        >
-                                            {companyInfo.contact_phone}
-                                        </a>
+                                    {revealedPhone ? (
+                                        <span className="inline-flex items-center gap-2">
+                                            <a
+                                                href={`tel:${revealedPhone}`}
+                                                className="gov-num text-white hover:underline underline-offset-4 font-semibold"
+                                            >
+                                                {revealedPhone}
+                                            </a>
+                                            <button
+                                                type="button"
+                                                onClick={() => setRevealedPhone(null)}
+                                                className="text-[11px] px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-blue-100 transition-colors cursor-pointer"
+                                            >
+                                                隐藏
+                                            </button>
+                                        </span>
+                                    ) : companyInfo.contact_phone && companyInfo.contact_phone !== '未登记' ? (
+                                        <span className="inline-flex items-center gap-2">
+                                            <span className="gov-num text-blue-100">{companyInfo.contact_phone}</span>
+                                            {companyInfo.canRevealPhone && (
+                                                <button
+                                                    type="button"
+                                                    disabled={revealingPhone}
+                                                    onClick={async () => {
+                                                        setRevealingPhone(true);
+                                                        try {
+                                                            const res = await revealCompanyPhoneAction(companyInfo.name);
+                                                            if (res.phone) setRevealedPhone(res.phone);
+                                                        } finally {
+                                                            setRevealingPhone(false);
+                                                        }
+                                                    }}
+                                                    className="text-[11px] px-2 py-0.5 rounded bg-amber-500/90 hover:bg-amber-400 text-blue-950 font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                                                >
+                                                    {revealingPhone ? '读取中…' : '查看完整号码'}
+                                                </button>
+                                            )}
+                                        </span>
                                     ) : (
-                                        <span>—</span>
+                                        <span>未登记</span>
                                     )}
                                 </div>
                             </div>
