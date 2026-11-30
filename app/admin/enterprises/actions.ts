@@ -42,28 +42,6 @@ export async function getEnterprises(
         }
 
         const baseWhere = `WHERE ${baseConditions.join(' AND ')}`;
-        const [townAggRes, indAggRes, managersRes] = await Promise.all([
-            pool.query(
-                `SELECT c.town, COUNT(*)::int AS cnt FROM companies c ${baseWhere} GROUP BY c.town ORDER BY cnt DESC`,
-                baseParams
-            ),
-            pool.query(
-                `SELECT c.industry, COUNT(*)::int AS cnt FROM companies c ${baseWhere} GROUP BY c.industry ORDER BY cnt DESC`,
-                baseParams
-            ),
-            pool.query(
-                `SELECT id, username FROM auth_users WHERE role = 'TOWN_ADMIN' AND is_active = true ORDER BY username ASC`
-            ),
-        ]);
-
-        const townCounts: Record<string, number> = {};
-        townAggRes.rows.forEach((r: any) => {
-            if (r.town) townCounts[r.town] = r.cnt;
-        });
-        const industryCounts: Record<string, number> = {};
-        indAggRes.rows.forEach((r: any) => {
-            if (r.industry) industryCounts[r.industry] = r.cnt;
-        });
 
         const conditions = [...baseConditions];
         const params = [...baseParams];
@@ -82,51 +60,87 @@ export async function getEnterprises(
         }
 
         const whereClause = `WHERE ${conditions.join(' AND ')}`;
-        const countRes = await pool.query(`SELECT COUNT(*)::int AS total FROM companies c ${whereClause}`, params);
-        const totalCount = countRes.rows[0]?.total || 0;
+        const listParams = [...params, pageSize, offset];
 
-        if (totalCount === 0) {
-            return {
-                companies: [],
-                managers: managersRes.rows,
-                totalCount: 0,
-                townCounts,
-                industryCounts,
-            };
+        // Single parallel round-trip: meta aggregations + managers + paginated list with total_count & enterprise auth account
+        const [townAggRes, indAggRes, managersRes, compRes] = await Promise.all([
+            pool.query(
+                `SELECT c.town, COUNT(*)::int AS cnt FROM companies c ${baseWhere} GROUP BY c.town ORDER BY cnt DESC`,
+                baseParams
+            ),
+            pool.query(
+                `SELECT c.industry, COUNT(*)::int AS cnt FROM companies c ${baseWhere} GROUP BY c.industry ORDER BY cnt DESC`,
+                baseParams
+            ),
+            pool.query(
+                `SELECT id, username FROM auth_users WHERE role = 'TOWN_ADMIN' AND is_active = true ORDER BY username ASC`
+            ),
+            pool.query(
+                `SELECT
+                    c.*,
+                    COUNT(*) OVER()::int AS total_count,
+                    m.username AS manager_username,
+                    eu.id AS auth_id,
+                    eu.username AS auth_username,
+                    eu.is_active AS auth_is_active,
+                    eu.last_login AS auth_last_login
+                 FROM companies c
+                 LEFT JOIN auth_users m ON c.manager_id = m.id
+                 LEFT JOIN LATERAL (
+                    SELECT id, username, is_active, last_login
+                    FROM auth_users
+                    WHERE role = 'ENTERPRISE' AND company_id = c.id
+                    LIMIT 1
+                 ) eu ON true
+                 ${whereClause}
+                 ORDER BY c.created_at DESC
+                 LIMIT $${listParams.length - 1} OFFSET $${listParams.length}`,
+                listParams
+            ),
+        ]);
+
+        const townCounts: Record<string, number> = {};
+        townAggRes.rows.forEach((r: any) => {
+            if (r.town) townCounts[r.town] = r.cnt;
+        });
+        const industryCounts: Record<string, number> = {};
+        indAggRes.rows.forEach((r: any) => {
+            if (r.industry) industryCounts[r.industry] = r.cnt;
+        });
+
+        const rows = compRes.rows;
+        let totalCount = rows.length > 0 ? Number(rows[0].total_count) || 0 : 0;
+        // Edge case: requested offset past last page
+        if (rows.length === 0 && offset > 0) {
+            const countRes = await pool.query(`SELECT COUNT(*)::int AS total FROM companies c ${whereClause}`, params);
+            totalCount = countRes.rows[0]?.total || 0;
         }
 
-        const listParams = [...params, pageSize, offset];
-        const compRes = await pool.query(
-            `SELECT c.*, m.username AS manager_username
-             FROM companies c
-             LEFT JOIN auth_users m ON c.manager_id = m.id
-             ${whereClause}
-             ORDER BY c.created_at DESC
-             LIMIT $${listParams.length - 1} OFFSET $${listParams.length}`,
-            listParams
-        );
-
-        const companies = compRes.rows;
-        const companyIds = companies.map((c: any) => c.id);
-
-        const usersRes =
-            companyIds.length > 0
-                ? await pool.query(
-                      `SELECT id, company_id, username, is_active, last_login
-                       FROM auth_users
-                       WHERE role = 'ENTERPRISE' AND company_id = ANY($1::uuid[])`,
-                      [companyIds]
-                  )
-                : { rows: [] };
-
-        const userMap = new Map(usersRes.rows.map((u: any) => [u.company_id, u]));
         return {
-            companies: companies.map((c: any) => ({
-                ...c,
-                created_at: c.created_at instanceof Date ? c.created_at.toISOString() : c.created_at,
-                manager_username: c.manager_username || '未分配',
-                auth: userMap.get(c.id) || null,
-            })),
+            companies: rows.map((c: any) => {
+                const {
+                    total_count: _tc,
+                    auth_id,
+                    auth_username,
+                    auth_is_active,
+                    auth_last_login,
+                    ...rest
+                } = c;
+                return {
+                    ...rest,
+                    created_at: c.created_at instanceof Date ? c.created_at.toISOString() : c.created_at,
+                    manager_username: c.manager_username || '未分配',
+                    auth: auth_id
+                        ? {
+                              id: auth_id,
+                              company_id: c.id,
+                              username: auth_username,
+                              is_active: auth_is_active,
+                              last_login: auth_last_login instanceof Date ? auth_last_login.toISOString() : auth_last_login,
+                          }
+                        : null,
+                };
+            }),
             managers: managersRes.rows,
             totalCount,
             townCounts,

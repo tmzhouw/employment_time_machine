@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
     CheckCircle2,
@@ -26,10 +26,46 @@ import {
 } from '@/lib/excel-parser';
 import { GovSelect, GovSelectOption } from '@/components/ui/GovSelect';
 
-export default function AdminClient({ initialData, reportMonth }: { initialData: any[]; reportMonth: string }) {
+const STATUS_ORDER: Record<string, number> = { SUBMITTED: 0, REJECTED: 1, PENDING: 2, APPROVED: 3 };
+
+const PAGE_SIZE_OPTIONS: GovSelectOption[] = [
+    { value: '20', label: '每页 20 条' },
+    { value: '50', label: '每页 50 条' },
+    { value: '100', label: '每页 100 条' },
+];
+
+const shanghaiDateTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+});
+
+function formatUpdatedAt(val: string | null | undefined): string {
+    if (!val) return '-';
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return '-';
+    return shanghaiDateTimeFormatter.format(d);
+}
+
+export default function AdminClient({
+    initialData,
+    reportMonth,
+    currentMonth,
+}: {
+    initialData: any[];
+    reportMonth: string;
+    currentMonth: string;
+}) {
     const router = useRouter();
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedTown, setSelectedTown] = useState('全部');
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(20);
     const [copyTip, setCopyTip] = useState<string | null>(null);
 
     // Excel Import Modal State
@@ -71,10 +107,7 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
         router.push(`/admin?month=${newMonth}`);
     };
 
-    const isCurrentMonth = () => {
-        const now = new Date();
-        return parseInt(yearStr) === now.getFullYear() && parseInt(monthStr) === (now.getMonth() + 1);
-    };
+    const isCurrentMonth = () => reportMonth === currentMonth;
 
     const townSelectOptions = useMemo<GovSelectOption[]>(() => {
         const countMap = new Map<string, number>();
@@ -90,29 +123,41 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
         ];
     }, [initialData]);
 
-    const statusOrder: Record<string, number> = { SUBMITTED: 0, REJECTED: 1, PENDING: 2, APPROVED: 3 };
+    useEffect(() => {
+        setPage(1);
+    }, [reportMonth]);
 
-    const filtered = initialData
-        .filter((r) => {
-            if (selectedTown !== '全部' && r.town !== selectedTown) return false;
-            if (!searchTerm) return true;
-            return (
-                r.name.includes(searchTerm) ||
-                (r.town && r.town.includes(searchTerm)) ||
-                (searchTerm === '预警' && r.hasWarning) ||
-                (searchTerm === '待审' && r.status === 'SUBMITTED') ||
-                (searchTerm === '未报' && r.status === 'PENDING') ||
-                (searchTerm === '驳回' && r.status === 'REJECTED')
-            );
-        })
-        .sort((a, b) => {
-            const aOrder = statusOrder[a.status] ?? 9;
-            const bOrder = statusOrder[b.status] ?? 9;
-            if (aOrder !== bOrder) return aOrder - bOrder;
-            if (a.hasWarning && !b.hasWarning) return -1;
-            if (!a.hasWarning && b.hasWarning) return 1;
-            return 0;
-        });
+    const filtered = useMemo(() => {
+        const keyword = searchTerm.trim();
+        return initialData
+            .filter((r) => {
+                if (selectedTown !== '全部' && r.town !== selectedTown) return false;
+                if (!keyword) return true;
+                return (
+                    r.name.includes(keyword) ||
+                    (r.town && r.town.includes(keyword)) ||
+                    (keyword === '预警' && r.hasWarning) ||
+                    (keyword === '待审' && r.status === 'SUBMITTED') ||
+                    (keyword === '未报' && r.status === 'PENDING') ||
+                    (keyword === '驳回' && r.status === 'REJECTED')
+                );
+            })
+            .sort((a, b) => {
+                const aOrder = STATUS_ORDER[a.status] ?? 9;
+                const bOrder = STATUS_ORDER[b.status] ?? 9;
+                if (aOrder !== bOrder) return aOrder - bOrder;
+                if (a.hasWarning && !b.hasWarning) return -1;
+                if (!a.hasWarning && b.hasWarning) return 1;
+                return 0;
+            });
+    }, [initialData, selectedTown, searchTerm]);
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const safePage = Math.min(page, totalPages);
+    const paginatedRows = useMemo(() => {
+        const start = (safePage - 1) * pageSize;
+        return filtered.slice(start, start + pageSize);
+    }, [filtered, safePage, pageSize]);
 
     const handleCopyUrgeNotice = async () => {
         const urgeList = filtered.filter((r) => r.status === 'PENDING' || r.status === 'REJECTED');
@@ -163,7 +208,7 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
         setImportFileName(file.name);
         try {
             const buf = await file.arrayBuffer();
-            const rows = parseMonthlyReportExcel(buf);
+            const rows = await parseMonthlyReportExcel(buf);
             if (rows.length === 0) {
                 setParsedRows([]);
                 setImportPreview(null);
@@ -203,13 +248,25 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
         }
     };
 
-    const metrics = {
-        total: initialData.length,
-        submitted: initialData.filter(r => r.status === 'APPROVED' || r.status === 'SUBMITTED').length,
-        pending: initialData.filter(r => r.status === 'PENDING').length,
-        warnings: initialData.filter(r => r.hasWarning && r.status === 'SUBMITTED').length,
-        rejected: initialData.filter(r => r.status === 'REJECTED').length
-    };
+    const metrics = useMemo(() => {
+        let submitted = 0;
+        let pending = 0;
+        let warnings = 0;
+        let rejected = 0;
+        for (const r of initialData) {
+            if (r.status === 'APPROVED' || r.status === 'SUBMITTED') submitted++;
+            else if (r.status === 'PENDING') pending++;
+            else if (r.status === 'REJECTED') rejected++;
+            if (r.hasWarning && r.status === 'SUBMITTED') warnings++;
+        }
+        return {
+            total: initialData.length,
+            submitted,
+            pending,
+            warnings,
+            rejected,
+        };
+    }, [initialData]);
     const completionRate = metrics.total > 0 ? ((metrics.submitted / metrics.total) * 100).toFixed(1) : 0;
 
     const handleApprove = async () => {
@@ -390,7 +447,10 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                         <GovSelect
                             ariaLabel="按乡镇筛选"
                             value={selectedTown}
-                            onChange={(val) => setSelectedTown(val)}
+                            onChange={(val) => {
+                                setSelectedTown(val);
+                                setPage(1);
+                            }}
                             options={townSelectOptions}
                             highlightActive
                             searchPlaceholder="搜索乡镇…"
@@ -403,7 +463,10 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                                 placeholder="搜索企业、乡镇，或输入“未报”“预警”“驳回”…"
                                 className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-shadow bg-white"
                                 value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
+                                onChange={(e) => {
+                                    setSearchTerm(e.target.value);
+                                    setPage(1);
+                                }}
                             />
                             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
                         </div>
@@ -446,7 +509,7 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                            {filtered.map((r) => (
+                            {paginatedRows.map((r) => (
                                 <tr key={r.id} className={`transition-colors ${r.hasWarning && r.status === 'SUBMITTED' ? 'bg-red-50/30 hover:bg-red-50/60' : r.status === 'REJECTED' ? 'bg-orange-50/30 hover:bg-orange-50/60' : 'hover:bg-slate-50'}`}>
                                     <td className="px-6 py-4 font-medium text-gray-900">{r.name}</td>
                                     <td className="px-6 py-4 text-gray-600">{r.town || '无'}</td>
@@ -481,7 +544,7 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                                         </div>
                                     </td>
                                     <td className="px-6 py-4 text-gray-500 text-xs" suppressHydrationWarning>
-                                        {r.updatedAt ? new Date(r.updatedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '-'}
+                                        {formatUpdatedAt(r.updatedAt)}
                                     </td>
                                     <td className="px-6 py-4">
                                         {parseInt(yearStr) >= 2026 && (r.status === 'SUBMITTED' || r.status === 'APPROVED' || r.status === 'REJECTED') && (
@@ -516,6 +579,53 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                         </tbody>
                     </table>
                 </div>
+                {filtered.length > 0 && (
+                    <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+                        <div className="flex items-center gap-3 flex-wrap">
+                            <span>
+                                共 <span className="font-bold text-slate-900">{filtered.length}</span> 家企业，当前显示第{' '}
+                                <span className="font-semibold text-slate-800">
+                                    {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filtered.length)}
+                                </span>{' '}
+                                条
+                            </span>
+                            <GovSelect
+                                ariaLabel="每页条数"
+                                value={String(pageSize)}
+                                onChange={(val) => {
+                                    setPageSize(Number(val) || 20);
+                                    setPage(1);
+                                }}
+                                options={PAGE_SIZE_OPTIONS}
+                                size="sm"
+                                searchable={false}
+                                minMenuWidth={132}
+                                className="w-[132px]"
+                            />
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                disabled={safePage <= 1}
+                                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-medium"
+                            >
+                                <ChevronLeft className="w-3.5 h-3.5" /> 上一页
+                            </button>
+                            <span className="px-2.5 py-1 font-semibold text-slate-700 tabular-nums">
+                                {safePage} / {totalPages}
+                            </span>
+                            <button
+                                type="button"
+                                disabled={safePage >= totalPages}
+                                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-medium"
+                            >
+                                下一页 <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Audit & Edit Modal */}
@@ -765,7 +875,9 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                                 </div>
                                 <button
                                     type="button"
-                                    onClick={() => downloadExcelTemplate()}
+                                    onClick={() => {
+                                        void downloadExcelTemplate();
+                                    }}
                                     className="px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-semibold shrink-0 cursor-pointer"
                                 >
                                     下载标准模板 (.xlsx)

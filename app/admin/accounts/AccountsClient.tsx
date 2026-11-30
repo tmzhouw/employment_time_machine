@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { UserPlus, KeyRound, Building2, ShieldCheck, Search, Users, Eye } from 'lucide-react';
+import { UserPlus, KeyRound, Building2, ShieldCheck, Search, Users, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
     resetManagerPassword,
     resetViewerPassword,
@@ -12,6 +12,26 @@ import {
     resetAdminPassword,
     toggleUserActive,
 } from './actions';
+
+const ENT_PAGE_SIZE = 20;
+
+const shanghaiDateTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+});
+
+function formatLoginTime(val: string | null | undefined, emptyLabel = '从未登录'): string {
+    if (!val) return emptyLabel;
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return emptyLabel;
+    return shanghaiDateTimeFormatter.format(d);
+}
 
 function SubmitButton({ label = '生成账号', pendingLabel = '创建中...' }: { label?: string; pendingLabel?: string }) {
     const { pending } = useFormStatus();
@@ -63,6 +83,7 @@ export default function AccountsClient({
     const [adminActionMsg, setAdminActionMsg] = useState({ type: '', text: '' });
     const [pwdMsg, setPwdMsg] = useState({ type: '', text: '' });
     const [entSearch, setEntSearch] = useState('');
+    const [entPage, setEntPage] = useState(1);
 
     const tabCounts: Record<string, number> = {
         viewers: viewers?.length || 0,
@@ -137,9 +158,20 @@ export default function AccountsClient({
         }
     };
 
-    const filteredEnterprises = (enterprises || []).filter(
-        (e: any) => e.companyName.includes(entSearch) || e.username.includes(entSearch)
-    );
+    const filteredEnterprises = useMemo(() => {
+        const kw = entSearch.trim();
+        if (!kw) return enterprises || [];
+        return (enterprises || []).filter(
+            (e: any) => e.companyName.includes(kw) || e.username.includes(kw)
+        );
+    }, [enterprises, entSearch]);
+
+    const entTotalPages = Math.max(1, Math.ceil(filteredEnterprises.length / ENT_PAGE_SIZE));
+    const safeEntPage = Math.min(entPage, entTotalPages);
+    const paginatedEnterprises = useMemo(() => {
+        const start = (safeEntPage - 1) * ENT_PAGE_SIZE;
+        return filteredEnterprises.slice(start, start + ENT_PAGE_SIZE);
+    }, [filteredEnterprises, safeEntPage]);
 
     return (
         <div className="space-y-6">
@@ -256,7 +288,7 @@ export default function AccountsClient({
                                         </p>
                                         <p className="text-xs text-slate-500 mt-1" suppressHydrationWarning>
                                             {v.last_login
-                                                ? `最后登录: ${new Date(v.last_login).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}`
+                                                ? `最后登录: ${formatLoginTime(v.last_login, '尚未登录')}`
                                                 : '尚未登录'}
                                         </p>
                                     </div>
@@ -366,7 +398,7 @@ export default function AccountsClient({
                                         </p>
                                         <p className="text-xs text-slate-500 mt-1" suppressHydrationWarning>
                                             {m.last_login
-                                                ? `最后登录: ${new Date(m.last_login).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}`
+                                                ? `最后登录: ${formatLoginTime(m.last_login, '尚未登录')}`
                                                 : '尚未登录'}
                                         </p>
                                     </div>
@@ -420,7 +452,10 @@ export default function AccountsClient({
                                 placeholder="搜索企业名称或账号..."
                                 className="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none bg-white"
                                 value={entSearch}
-                                onChange={(e) => setEntSearch(e.target.value)}
+                                onChange={(e) => {
+                                    setEntSearch(e.target.value);
+                                    setEntPage(1);
+                                }}
                             />
                             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                         </div>
@@ -437,7 +472,7 @@ export default function AccountsClient({
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {filteredEnterprises.map((e: any) => (
+                                {paginatedEnterprises.map((e: any) => (
                                     <tr key={e.id} className="hover:bg-slate-50 transition-colors">
                                         <td className="px-6 py-4 font-medium text-slate-900">{e.companyName}</td>
                                         <td className="px-6 py-4 text-slate-600 font-mono text-xs">{e.username}</td>
@@ -453,9 +488,7 @@ export default function AccountsClient({
                                             )}
                                         </td>
                                         <td className="px-6 py-4 text-slate-500 text-xs" suppressHydrationWarning>
-                                            {e.last_login
-                                                ? new Date(e.last_login).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
-                                                : '从未登录'}
+                                            {formatLoginTime(e.last_login, '从未登录')}
                                         </td>
                                         <td className="px-6 py-4">
                                             <button
@@ -487,8 +520,38 @@ export default function AccountsClient({
                             </tbody>
                         </table>
                     </div>
-                    <div className="p-3 border-t border-slate-100 bg-slate-50 text-xs text-slate-500">
-                        共 {enterprises?.length || 0} 个企业账号，当前显示 {filteredEnterprises.length} 条
+                    <div className="px-4 py-3 border-t border-slate-100 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+                        <span>
+                            共 {enterprises?.length || 0} 个企业账号，匹配 {filteredEnterprises.length} 条
+                            {filteredEnterprises.length > 0 &&
+                                `（当前第 ${(safeEntPage - 1) * ENT_PAGE_SIZE + 1}–${Math.min(
+                                    safeEntPage * ENT_PAGE_SIZE,
+                                    filteredEnterprises.length
+                                )} 条）`}
+                        </span>
+                        {entTotalPages > 1 && (
+                            <div className="flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    disabled={safeEntPage <= 1}
+                                    onClick={() => setEntPage((p) => Math.max(1, p - 1))}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-medium"
+                                >
+                                    <ChevronLeft className="w-3.5 h-3.5" /> 上一页
+                                </button>
+                                <span className="px-2 font-semibold text-slate-700 tabular-nums">
+                                    {safeEntPage} / {entTotalPages}
+                                </span>
+                                <button
+                                    type="button"
+                                    disabled={safeEntPage >= entTotalPages}
+                                    onClick={() => setEntPage((p) => Math.min(entTotalPages, p + 1))}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-medium"
+                                >
+                                    下一页 <ChevronRight className="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
@@ -559,7 +622,7 @@ export default function AccountsClient({
                                             </p>
                                             <p className="text-xs text-slate-500 mt-0.5" suppressHydrationWarning>
                                                 {a.last_login
-                                                    ? `最后登录: ${new Date(a.last_login).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}`
+                                                    ? `最后登录: ${formatLoginTime(a.last_login, '从未登录')}`
                                                     : '从未登录'}
                                             </p>
                                         </div>

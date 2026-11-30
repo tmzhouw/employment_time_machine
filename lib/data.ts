@@ -130,22 +130,55 @@ async function _fetchAllRawDataFromDB(): Promise<any[]> {
 
 // In-memory cache with 5-minute TTL
 let _memoryCache: { data: any[] | null; timestamp: number } = { data: null, timestamp: 0 };
+const _derivedCache = new Map<string, { value: any; timestamp: number }>();
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+const MAX_DERIVED_CACHE_ENTRIES = 200;
+
+function compareMonthAsc(a: { report_month?: string }, b: { report_month?: string }): number {
+    const am = a.report_month || '';
+    const bm = b.report_month || '';
+    return am < bm ? -1 : am > bm ? 1 : 0;
+}
+
+function compareMonthDesc(a: { report_month?: string }, b: { report_month?: string }): number {
+    const am = a.report_month || '';
+    const bm = b.report_month || '';
+    return am > bm ? -1 : am < bm ? 1 : 0;
+}
 
 export function invalidateDataCache() {
     _memoryCache = { data: null, timestamp: 0 };
-    console.log('[Cache INVALIDATED] 内存监测缓存已清空');
+    _derivedCache.clear();
+    console.log('[Cache INVALIDATED] 内存监测缓存及派生结果缓存已清空');
+}
+
+export async function withDerivedCache<T>(key: string, compute: () => Promise<T>): Promise<T> {
+    const now = Date.now();
+    if (_memoryCache.data && (now - _memoryCache.timestamp) >= CACHE_TTL) {
+        _derivedCache.clear();
+    }
+    const hit = _derivedCache.get(key);
+    if (hit && (now - hit.timestamp) < CACHE_TTL) {
+        return hit.value as T;
+    }
+    const value = await compute();
+    if (_derivedCache.size >= MAX_DERIVED_CACHE_ENTRIES) {
+        const firstKey = _derivedCache.keys().next().value;
+        if (firstKey !== undefined) _derivedCache.delete(firstKey);
+    }
+    _derivedCache.set(key, { value, timestamp: Date.now() });
+    return value;
 }
 
 async function _cachedFetch(): Promise<any[]> {
     const now = Date.now();
     if (_memoryCache.data && (now - _memoryCache.timestamp) < CACHE_TTL) {
-        console.log(`[Cache HIT] ${_memoryCache.data.length} records (age: ${Math.round((now - _memoryCache.timestamp) / 1000)}s)`);
         return _memoryCache.data;
     }
     console.log('[Cache MISS] Fetching from database...');
     const data = await _fetchAllRawDataFromDB();
     _memoryCache = { data, timestamp: now };
+    _derivedCache.clear();
     return data;
 }
 
@@ -159,6 +192,10 @@ export async function getRawMonitoringRows() {
 }
 
 export async function getCockpitFilterMeta(selectedYear?: string) {
+    return withDerivedCache(`cockpitMeta:${selectedYear || 'default'}`, () => _getCockpitFilterMeta(selectedYear));
+}
+
+async function _getCockpitFilterMeta(selectedYear?: string) {
     const allData = await fetchAllRawData();
     const cleanData = applyFilters(allData);
     const uniqueCompanyIds = new Set(cleanData.map(d => d.company_id));
@@ -212,11 +249,15 @@ export async function getCockpitFilterMeta(selectedYear?: string) {
 }
 
 export async function getTrendData(filters?: ReportFilters) {
+    return withDerivedCache(`trendData:${JSON.stringify(filters || {})}`, () => _getTrendData(filters));
+}
+
+async function _getTrendData(filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
-    // Sort logic needs date objects
-    filteredData.sort((a, b) => new Date(a.report_month).getTime() - new Date(b.report_month).getTime());
+    // Fast lexicographical sort for ISO YYYY-MM-DD strings
+    filteredData.sort(compareMonthAsc);
 
     // Distinct companies count
     const uniqueCompanyIds = new Set(filteredData.map(d => d.company_id));
@@ -258,6 +299,12 @@ export async function getTrendData(filters?: ReportFilters) {
 }
 
 export async function getTopShortageCompanies(limit = 10, filters?: ReportFilters) {
+    return withDerivedCache(`topShortage:${limit}:${JSON.stringify(filters || {})}`, () =>
+        _getTopShortageCompanies(limit, filters)
+    );
+}
+
+async function _getTopShortageCompanies(limit = 10, filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredGlobal = applyFilters(allData, filters);
 
@@ -289,6 +336,12 @@ export async function getTopShortageCompanies(limit = 10, filters?: ReportFilter
 }
 
 export async function getTopRecruitingCompanies(limit = 10, filters?: ReportFilters) {
+    return withDerivedCache(`topRecruiting:${limit}:${JSON.stringify(filters || {})}`, () =>
+        _getTopRecruitingCompanies(limit, filters)
+    );
+}
+
+async function _getTopRecruitingCompanies(limit = 10, filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -326,6 +379,12 @@ export async function getTopRecruitingCompanies(limit = 10, filters?: ReportFilt
 }
 
 export async function getTopTurnoverCompanies(limit = 10, filters?: ReportFilters) {
+    return withDerivedCache(`topTurnover:${limit}:${JSON.stringify(filters || {})}`, () =>
+        _getTopTurnoverCompanies(limit, filters)
+    );
+}
+
+async function _getTopTurnoverCompanies(limit = 10, filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -365,6 +424,12 @@ export async function getTopTurnoverCompanies(limit = 10, filters?: ReportFilter
 }
 
 export async function getTopGrowthCompanies(limit = 10, filters?: ReportFilters) {
+    return withDerivedCache(`topGrowth:${limit}:${JSON.stringify(filters || {})}`, () =>
+        _getTopGrowthCompanies(limit, filters)
+    );
+}
+
+async function _getTopGrowthCompanies(limit = 10, filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -474,6 +539,10 @@ function getValidatedLatestMonth(allData: any[], filteredData: any[], totalEnter
 }
 
 export async function getReportSummary(filters?: ReportFilters) {
+    return withDerivedCache(`reportSummary:${JSON.stringify(filters || {})}`, () => _getReportSummary(filters));
+}
+
+async function _getReportSummary(filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -682,6 +751,12 @@ export async function getReportSummary(filters?: ReportFilters) {
 }
 
 export async function getIndustryDistribution(filters?: ReportFilters) {
+    return withDerivedCache(`industryDist:${JSON.stringify(filters || {})}`, () =>
+        _getIndustryDistribution(filters)
+    );
+}
+
+async function _getIndustryDistribution(filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     // For Industry Distribution, if we select "Textile", we technically check "Is Textile Distribution within Textile?" -> It's 100%. 
     // But maybe we select Town, then we see Industry Dist within that Town. 
@@ -740,6 +815,12 @@ export async function getIndustryDistribution(filters?: ReportFilters) {
 }
 
 export async function getRegionalDistribution(filters?: ReportFilters) {
+    return withDerivedCache(`regionalDist:${JSON.stringify(filters || {})}`, () =>
+        _getRegionalDistribution(filters)
+    );
+}
+
+async function _getRegionalDistribution(filters?: ReportFilters) {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -904,6 +985,10 @@ export async function getEnterpriseList(page = 1, pageSize = 20, filters?: { ind
 }
 
 export async function getLatestCompaniesWithTrends() {
+    return withDerivedCache('latestCompaniesWithTrends', () => _getLatestCompaniesWithTrends());
+}
+
+async function _getLatestCompaniesWithTrends() {
     const allData = await fetchAllRawData();
     const cleanData = applyFilters(allData);
     if (cleanData.length === 0) return [];
@@ -1071,6 +1156,10 @@ export interface TownStat {
 }
 
 export async function getTownStats(filters?: { industry?: string }): Promise<TownStat[]> {
+    return withDerivedCache(`townStats:${JSON.stringify(filters || {})}`, () => _getTownStats(filters));
+}
+
+async function _getTownStats(filters?: { industry?: string }): Promise<TownStat[]> {
     const allData = await fetchAllRawData();
     // Filter by industry if provided (ignoring town filter as we want to see all towns)
     const filteredData = applyFilters(allData, filters);
@@ -1078,7 +1167,7 @@ export async function getTownStats(filters?: { industry?: string }): Promise<Tow
     if (filteredData.length === 0) return [];
 
     // Latest month snapshot
-    filteredData.sort((a, b) => new Date(b.report_month).getTime() - new Date(a.report_month).getTime());
+    filteredData.sort(compareMonthDesc);
     const latestMonth = filteredData[0].report_month;
     const currentData = filteredData.filter(d => d.report_month === latestMonth);
 
@@ -1213,13 +1302,17 @@ export interface IndustryStat {
 }
 
 export async function getIndustryStats(filters?: { town?: string }): Promise<IndustryStat[]> {
+    return withDerivedCache(`industryStats:${JSON.stringify(filters || {})}`, () => _getIndustryStats(filters));
+}
+
+async function _getIndustryStats(filters?: { town?: string }): Promise<IndustryStat[]> {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
     if (filteredData.length === 0) return [];
 
     // Latest month snapshot
-    filteredData.sort((a, b) => new Date(b.report_month).getTime() - new Date(a.report_month).getTime());
+    filteredData.sort(compareMonthDesc);
     const latestMonth = filteredData[0].report_month;
     const currentData = filteredData.filter(d => d.report_month === latestMonth);
 

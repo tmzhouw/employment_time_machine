@@ -1,5 +1,5 @@
 import 'server-only';
-import { getRawMonitoringRows } from './data';
+import { getRawMonitoringRows, withDerivedCache } from './data';
 import { INDUSTRY_POLICY_ORDER } from './constants';
 
 export type ReportPeriodKey = 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'annual';
@@ -202,6 +202,13 @@ export async function getReportPeriodNavigation(requestedYear?: string, requeste
 }
 
 export async function getPeriodReportBundle(requestedYear?: string, requestedPeriod?: string) {
+    return withDerivedCache(
+        `periodReportBundle:${requestedYear || 'latest'}:${requestedPeriod || 'latest'}`,
+        () => _getPeriodReportBundle(requestedYear, requestedPeriod)
+    );
+}
+
+async function _getPeriodReportBundle(requestedYear?: string, requestedPeriod?: string) {
     const cleanData = await getRawMonitoringRows();
     if (cleanData.length === 0) return null;
 

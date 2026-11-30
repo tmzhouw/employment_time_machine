@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import {
     signSessionToken,
@@ -34,11 +35,15 @@ export async function decrypt(input: string): Promise<SessionPayload | null> {
     return verifySessionToken(input);
 }
 
-export async function getSession(): Promise<SessionPayload | null> {
+const getCachedSession = cache(async (): Promise<SessionPayload | null> => {
     const cookieStore = await cookies();
     const session = cookieStore.get('session')?.value;
     if (!session) return null;
     return await verifySessionToken(session);
+});
+
+export async function getSession(): Promise<SessionPayload | null> {
+    return getCachedSession();
 }
 
 export async function requireGovViewerOrAdmin(): Promise<SessionUser> {

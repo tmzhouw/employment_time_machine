@@ -1,5 +1,3 @@
-import * as XLSX from 'xlsx';
-
 export interface ParsedExcelReportRow {
     companyName: string;
     employeesTotal: number;
@@ -40,7 +38,8 @@ function findColumnIndex(headers: string[], keywords: string[], fallback = -1): 
  * 1. 自动识别标准单行表头模板（推荐模板）
  * 2. 兼容天门市传统多级表头格式（如 Row 0/1 含「重点工业企业」「现有员工数」「新招」「流失人数」「现急缺员工人数」）
  */
-export function parseMonthlyReportExcel(buffer: ArrayBuffer): ParsedExcelReportRow[] {
+export async function parseMonthlyReportExcel(buffer: ArrayBuffer): Promise<ParsedExcelReportRow[]> {
+    const XLSX = await import('xlsx');
     const workbook = XLSX.read(buffer, { type: 'array' });
     const firstSheetName = workbook.SheetNames[0];
     if (!firstSheetName) return [];
@@ -144,7 +143,8 @@ export function parseMonthlyReportExcel(buffer: ArrayBuffer): ParsedExcelReportR
     return parsed;
 }
 
-export function downloadExcelTemplate() {
+export async function downloadExcelTemplate(): Promise<void> {
+    const XLSX = await import('xlsx');
     const sampleRows = [
         [
             '企业名称',

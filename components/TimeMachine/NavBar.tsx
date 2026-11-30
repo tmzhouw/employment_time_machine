@@ -30,30 +30,58 @@ const NAV_TABS = [
     { href: '/report', label: '分析报告', icon: FileText, exact: false },
 ];
 
+// 客户端会话内存缓存：避免每次切换导航栏都重复请求 /api/auth/session
+let _cachedNavSession: NavSessionUser | null | undefined = undefined;
+let _inflightSessionPromise: Promise<NavSessionUser | null> | null = null;
+
+function fetchNavSessionOnce(): Promise<NavSessionUser | null> {
+    if (_cachedNavSession !== undefined) {
+        return Promise.resolve(_cachedNavSession);
+    }
+    if (!_inflightSessionPromise) {
+        const req: Promise<NavSessionUser | null> = fetch('/api/auth/session', { cache: 'no-store' })
+            .then((res) => res.json())
+            .then((data): NavSessionUser | null => {
+                const user: NavSessionUser | null = data?.authenticated && data.user ? data.user : null;
+                _cachedNavSession = user;
+                return user;
+            })
+            .catch(() => null)
+            .finally(() => {
+                _inflightSessionPromise = null;
+            });
+        _inflightSessionPromise = req;
+        return req;
+    }
+    return _inflightSessionPromise;
+}
+
 export function NavBar() {
     const pathname = usePathname();
     const [isMenuOpen, setIsMenuOpen] = React.useState(false);
     const [isUserMenuOpen, setIsUserMenuOpen] = React.useState(false);
-    const [sessionUser, setSessionUser] = React.useState<NavSessionUser | null>(null);
+    const [sessionUser, setSessionUser] = React.useState<NavSessionUser | null>(
+        _cachedNavSession ?? null
+    );
     const [loggingOut, setLoggingOut] = React.useState(false);
     const userMenuRef = React.useRef<HTMLDivElement>(null);
 
     React.useEffect(() => {
         setIsUserMenuOpen(false);
         setIsMenuOpen(false);
+    }, [pathname]);
+
+    React.useEffect(() => {
         let active = true;
-        fetch('/api/auth/session', { cache: 'no-store' })
-            .then((res) => res.json())
-            .then((data) => {
-                if (active && data?.authenticated && data.user) {
-                    setSessionUser(data.user);
-                }
-            })
-            .catch(() => {});
+        fetchNavSessionOnce().then((user) => {
+            if (active && user) {
+                setSessionUser(user);
+            }
+        });
         return () => {
             active = false;
         };
-    }, [pathname]);
+    }, []);
 
     React.useEffect(() => {
         if (!isUserMenuOpen) return;
@@ -78,6 +106,7 @@ export function NavBar() {
     const handleLogout = async () => {
         if (loggingOut) return;
         setLoggingOut(true);
+        _cachedNavSession = undefined;
         try {
             await fetch('/api/logout', { method: 'POST' });
         } finally {

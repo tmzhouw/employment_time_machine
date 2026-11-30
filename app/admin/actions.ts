@@ -78,10 +78,99 @@ export async function getReportingStatus(reportMonth: string) {
     }
     const prevMonthStr = `${prevYearNum}-${String(prevMonthNum).padStart(2, '0')}-01`;
 
-    const now = new Date();
-    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const shParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric',
+        month: '2-digit',
+    }).formatToParts(new Date());
+    const shYear = shParts.find((p) => p.type === 'year')?.value || String(new Date().getFullYear());
+    const shMonth = shParts.find((p) => p.type === 'month')?.value || String(new Date().getMonth() + 1).padStart(2, '0');
+    const currentMonthKey = `${shYear}-${shMonth}`;
     const selectedMonthKey = `${yearStr}-${monthStr}`;
     const isCurrentMonth = currentMonthKey === selectedMonthKey;
+
+    const pool = getPgPool();
+
+    if (pool) {
+        const params: any[] = [reportMonth, prevMonthStr];
+        const whereParts: string[] = ["c.name NOT ILIKE 'Security Test Corp%'"];
+
+        if (session.user.role === 'TOWN_ADMIN') {
+            if (session.user.town) {
+                params.push(session.user.id, session.user.town);
+                whereParts.push(`(c.manager_id = $${params.length - 1} OR c.town = $${params.length})`);
+            } else {
+                params.push(session.user.id);
+                whereParts.push(`c.manager_id = $${params.length}`);
+            }
+        }
+
+        const joinType = isCurrentMonth ? 'LEFT JOIN' : 'INNER JOIN';
+        const res = await pool.query(
+            `SELECT
+                c.id,
+                c.name,
+                c.town,
+                cur.status,
+                cur.employees_total,
+                cur.recruited_new,
+                cur.resigned_total,
+                cur.shortage_total,
+                cur.shortage_detail,
+                cur.planned_recruitment,
+                cur.updated_at,
+                cur.reject_reason,
+                (cur.company_id IS NOT NULL) AS has_current_report,
+                prev.employees_total AS prev_employees_total
+             FROM companies c
+             ${joinType} monthly_reports cur
+               ON cur.company_id = c.id AND cur.report_month = $1::date
+             LEFT JOIN monthly_reports prev
+               ON prev.company_id = c.id AND prev.report_month = $2::date AND prev.employees_total IS NOT NULL
+             WHERE ${whereParts.join(' AND ')}`,
+            params
+        );
+
+        return res.rows.map((row: any) => {
+            const hasReport = Boolean(row.has_current_report);
+            const currentEmployees = hasReport ? Number(row.employees_total) || 0 : 0;
+            const hasPrev = row.prev_employees_total !== null && row.prev_employees_total !== undefined;
+            const prevEmployeesVal = hasPrev ? Number(row.prev_employees_total) : undefined;
+
+            let hasWarning = false;
+            let warningDetails = '';
+
+            if (hasReport && row.employees_total !== null && row.employees_total !== undefined && hasPrev && (prevEmployeesVal || 0) > 0) {
+                const changePercent = Math.abs((currentEmployees - prevEmployeesVal!) / prevEmployeesVal!);
+                if (changePercent >= 0.3) {
+                    hasWarning = true;
+                    warningDetails = `总人数上月 ${prevEmployeesVal} 人，本月 ${currentEmployees} 人，波动达 ${(changePercent * 100).toFixed(0)}%`;
+                }
+            }
+
+            return {
+                id: row.id,
+                name: row.name,
+                town: row.town,
+                status: hasReport ? row.status || 'SUBMITTED' : 'PENDING',
+                updatedAt: hasReport ? normalizePgDate(row.updated_at) : null,
+                hasWarning,
+                warningDetails,
+                currentEmployees,
+                prevEmployees:
+                    prevEmployeesVal !== undefined
+                        ? prevEmployeesVal
+                        : hasReport
+                        ? currentEmployees - (Number(row.recruited_new) || 0) + (Number(row.resigned_total) || 0)
+                        : 0,
+                recruitedNew: hasReport ? Number(row.recruited_new) || 0 : 0,
+                resignedTotal: hasReport ? Number(row.resigned_total) || 0 : 0,
+                shortageDetail: (hasReport && row.shortage_detail) || { general: 0, tech: 0, management: 0 },
+                plannedRecruitment: hasReport ? Number(row.planned_recruitment) || 0 : 0,
+                rejectReason: hasReport ? row.reject_reason || null : null,
+            };
+        });
+    }
 
     const filteredCompanies = await fetchAuthorizedCompanies(session.user);
     const companyIds = filteredCompanies.map((c) => c.id);
@@ -90,30 +179,8 @@ export async function getReportingStatus(reportMonth: string) {
 
     let currentReports: any[] = [];
     let prevReports: any[] = [];
-    const pool = getPgPool();
 
-    if (pool) {
-        const [curRes, prevRes] = await Promise.all([
-            pool.query(
-                `SELECT company_id, status, employees_total, recruited_new, resigned_total,
-                        shortage_total, shortage_detail, planned_recruitment, updated_at, reject_reason
-                 FROM monthly_reports
-                 WHERE report_month = $1::date AND company_id = ANY($2::uuid[])`,
-                [reportMonth, companyIds]
-            ),
-            pool.query(
-                `SELECT company_id, employees_total
-                 FROM monthly_reports
-                 WHERE report_month = $1::date AND company_id = ANY($2::uuid[]) AND employees_total IS NOT NULL`,
-                [prevMonthStr, companyIds]
-            ),
-        ]);
-        currentReports = curRes.rows.map((r: any) => ({
-            ...r,
-            updated_at: normalizePgDate(r.updated_at),
-        }));
-        prevReports = prevRes.rows;
-    } else {
+    {
         const [currentReportsResp, prevReportsResp] = await Promise.all([
             supabaseAdmin
                 .from('monthly_reports')

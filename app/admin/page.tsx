@@ -11,20 +11,27 @@ export const metadata = {
 export const dynamic = 'force-dynamic';
 export const revalidate = 0; // Disable cache
 
-async function DashboardOverview({ reportMonth }: { reportMonth: string }) {
+function getShanghaiCurrentMonth(): string {
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric',
+        month: '2-digit',
+    }).formatToParts(new Date());
+    const y = parts.find((p) => p.type === 'year')?.value || String(new Date().getFullYear());
+    const m = parts.find((p) => p.type === 'month')?.value || String(new Date().getMonth() + 1).padStart(2, '0');
+    return `${y}-${m}-01`;
+}
+
+async function DashboardOverview({ reportMonth, currentMonth }: { reportMonth: string; currentMonth: string }) {
     const reports = await getReportingStatus(reportMonth);
     return (
-        <AdminClient initialData={reports} reportMonth={reportMonth} />
+        <AdminClient initialData={reports} reportMonth={reportMonth} currentMonth={currentMonth} />
     );
 }
 
 export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
     const params = await searchParams;
-
-    const d = new Date();
-    const currentYear = d.getFullYear();
-    const currentMonth = String(d.getMonth() + 1).padStart(2, '0');
-    const defaultMonth = `${currentYear}-${currentMonth}-01`;
+    const defaultMonth = getShanghaiCurrentMonth();
 
     // Use month from URL or default to current month
     const reportMonth = params.month || defaultMonth;
@@ -53,7 +60,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
                     <div className="h-96 bg-gray-100 rounded-xl"></div>
                 </div>
             }>
-                <DashboardOverview reportMonth={reportMonth} />
+                <DashboardOverview reportMonth={reportMonth} currentMonth={defaultMonth} />
             </Suspense>
         </div>
     );
