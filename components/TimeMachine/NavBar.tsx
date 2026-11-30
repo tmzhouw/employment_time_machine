@@ -95,7 +95,7 @@ export function NavBar() {
 
     return (
         <nav className="bg-blue-900 text-white shadow-lg sticky top-0 z-50 border-b-4 border-amber-500">
-            <div className="max-w-7xl mx-auto px-4 md:px-6 min-h-[64px] flex items-center justify-between gap-3">
+            <div className="max-w-7xl mx-auto px-4 md:px-6 min-h-[68px] py-2.5 flex items-center justify-between gap-3">
                 {/* 左侧：局徽 + 平台完整名称 */}
                 <div className="flex items-center gap-3 min-w-0">
                     <Link
@@ -117,9 +117,9 @@ export function NavBar() {
                     </Link>
                 </div>
 
-                {/* 桌面端：中间三项纯文字页签 + 右侧管理后台 & 账号下拉菜单 */}
-                <div className="hidden md:flex items-center gap-4 lg:gap-6 shrink-0">
-                    <div className="flex items-center gap-3 lg:gap-5">
+                {/* 桌面端：当前页磨砂胶囊导航 + 右侧低调辅助区 & 账号下拉菜单 */}
+                <div className="hidden md:flex items-center gap-3 lg:gap-5 shrink-0">
+                    <div className="flex items-center gap-1.5 lg:gap-2">
                         {NAV_TABS.map((tab) => {
                             const Icon = tab.icon;
                             const active = isActive(tab.href, tab.exact);
@@ -128,20 +128,17 @@ export function NavBar() {
                                     key={tab.href}
                                     href={tab.href}
                                     className={clsx(
-                                        'relative flex items-center gap-1.5 text-sm px-2 py-4 transition-colors whitespace-nowrap',
+                                        'flex items-center gap-1.5 text-sm px-3.5 lg:px-4 py-1.5 lg:py-2 rounded-full transition-all border whitespace-nowrap',
                                         active
-                                            ? 'text-white font-bold'
-                                            : 'text-blue-100/85 hover:text-white font-medium'
+                                            ? 'bg-white/20 border-white/40 text-white font-bold shadow-xs'
+                                            : 'bg-transparent border-transparent text-blue-100/90 hover:bg-white/10 hover:text-white font-medium'
                                     )}
                                 >
                                     <Icon
                                         size={16}
-                                        className={clsx(active ? 'text-amber-300' : 'text-blue-200/80')}
+                                        className={clsx(active ? 'text-white' : 'text-blue-200/85')}
                                     />
                                     <span>{tab.label}</span>
-                                    {active && (
-                                        <span className="absolute left-1 right-1 bottom-1.5 h-[3px] bg-amber-400 rounded-full" />
-                                    )}
                                 </Link>
                             );
                         })}
@@ -149,13 +146,13 @@ export function NavBar() {
 
                     <div className="h-4 w-px bg-white/20 shrink-0" />
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0">
                         {canAccessAdmin && (
                             <Link
                                 href="/admin"
-                                className="flex items-center gap-1.5 text-xs lg:text-sm px-3 py-1.5 rounded-lg text-blue-100 hover:text-white hover:bg-white/10 font-medium transition-colors whitespace-nowrap"
+                                className="flex items-center gap-1.5 text-xs lg:text-sm px-2.5 lg:px-3 py-1.5 rounded-lg text-blue-100/90 hover:text-white hover:bg-white/10 font-medium transition-colors whitespace-nowrap"
                             >
-                                <ShieldCheck size={15} className="text-amber-300 shrink-0" />
+                                <ShieldCheck size={15} className="text-blue-200 shrink-0" />
                                 <span>管理后台</span>
                             </Link>
                         )}
@@ -167,14 +164,14 @@ export function NavBar() {
                                     aria-haspopup="menu"
                                     aria-expanded={isUserMenuOpen}
                                     onClick={() => setIsUserMenuOpen((prev) => !prev)}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs lg:text-sm font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/15 border border-white/[0.14] text-xs lg:text-sm font-medium text-blue-50 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                                 >
-                                    <UserCircle2 size={16} className="text-amber-300 shrink-0" />
+                                    <UserCircle2 size={16} className="text-blue-200 shrink-0" />
                                     <span>{sessionUser.roleLabel}</span>
                                     <ChevronDown
                                         size={14}
                                         className={clsx(
-                                            'text-blue-200 transition-transform duration-150',
+                                            'text-blue-200/90 transition-transform duration-150',
                                             isUserMenuOpen && 'rotate-180'
                                         )}
                                     />
