@@ -11,6 +11,8 @@ import {
     ShieldCheck,
     LogOut,
     UserCircle2,
+    ChevronDown,
+    KeyRound,
 } from 'lucide-react';
 import clsx from 'clsx';
 import React from 'react';
@@ -22,13 +24,23 @@ interface NavSessionUser {
     roleLabel: string;
 }
 
+const NAV_TABS = [
+    { href: '/', label: '总体概况', icon: Home, exact: true },
+    { href: '/analysis', label: '全景分析', icon: BarChart2, exact: false },
+    { href: '/report', label: '分析报告', icon: FileText, exact: false },
+];
+
 export function NavBar() {
     const pathname = usePathname();
     const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+    const [isUserMenuOpen, setIsUserMenuOpen] = React.useState(false);
     const [sessionUser, setSessionUser] = React.useState<NavSessionUser | null>(null);
     const [loggingOut, setLoggingOut] = React.useState(false);
+    const userMenuRef = React.useRef<HTMLDivElement>(null);
 
     React.useEffect(() => {
+        setIsUserMenuOpen(false);
+        setIsMenuOpen(false);
         let active = true;
         fetch('/api/auth/session', { cache: 'no-store' })
             .then((res) => res.json())
@@ -43,6 +55,26 @@ export function NavBar() {
         };
     }, [pathname]);
 
+    React.useEffect(() => {
+        if (!isUserMenuOpen) return;
+        const handleMouseDown = (e: MouseEvent) => {
+            if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+                setIsUserMenuOpen(false);
+            }
+        };
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setIsUserMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleMouseDown);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handleMouseDown);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isUserMenuOpen]);
+
     const handleLogout = async () => {
         if (loggingOut) return;
         setLoggingOut(true);
@@ -53,10 +85,9 @@ export function NavBar() {
         }
     };
 
-    const isActive = (path: string) => {
-        if (path === '/' && pathname === '/') return true;
-        if (path !== '/' && pathname?.startsWith(path)) return true;
-        return false;
+    const isActive = (path: string, exact = false) => {
+        if (exact) return pathname === path;
+        return Boolean(pathname?.startsWith(path));
     };
 
     const canAccessAdmin =
@@ -64,7 +95,8 @@ export function NavBar() {
 
     return (
         <nav className="bg-blue-900 text-white shadow-lg sticky top-0 z-50 border-b-4 border-amber-500">
-            <div className="max-w-7xl mx-auto px-4 md:px-6 min-h-[68px] py-3 flex items-center justify-between gap-3">
+            <div className="max-w-7xl mx-auto px-4 md:px-6 min-h-[64px] flex items-center justify-between gap-3">
+                {/* 左侧：局徽 + 平台完整名称 */}
                 <div className="flex items-center gap-3 min-w-0">
                     <Link
                         href="/"
@@ -78,98 +110,128 @@ export function NavBar() {
                             />
                         </div>
                         <div className="min-w-0">
-                            <div className="text-base md:text-xl font-bold tracking-tight text-white leading-snug truncate">
+                            <div className="text-base md:text-lg lg:text-xl font-bold tracking-tight text-white leading-snug truncate">
                                 天门市企业用工时序监测平台
                             </div>
                         </div>
                     </Link>
                 </div>
 
-                {/* Desktop Navigation */}
-                <div className="hidden md:flex items-center gap-2.5 shrink-0">
-                    <Link
-                        href="/"
-                        className={clsx(
-                            'flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-full transition-all border',
-                            isActive('/')
-                                ? 'bg-white/20 border-white/40 text-white font-bold'
-                                : 'bg-transparent border-transparent text-blue-100 hover:bg-white/10 hover:text-white'
-                        )}
-                    >
-                        <Home size={16} />
-                        <span>总体概况</span>
-                    </Link>
+                {/* 桌面端：中间三项纯文字页签 + 右侧管理后台 & 账号下拉菜单 */}
+                <div className="hidden md:flex items-center gap-4 lg:gap-6 shrink-0">
+                    <div className="flex items-center gap-3 lg:gap-5">
+                        {NAV_TABS.map((tab) => {
+                            const Icon = tab.icon;
+                            const active = isActive(tab.href, tab.exact);
+                            return (
+                                <Link
+                                    key={tab.href}
+                                    href={tab.href}
+                                    className={clsx(
+                                        'relative flex items-center gap-1.5 text-sm px-2 py-4 transition-colors whitespace-nowrap',
+                                        active
+                                            ? 'text-white font-bold'
+                                            : 'text-blue-100/85 hover:text-white font-medium'
+                                    )}
+                                >
+                                    <Icon
+                                        size={16}
+                                        className={clsx(active ? 'text-amber-300' : 'text-blue-200/80')}
+                                    />
+                                    <span>{tab.label}</span>
+                                    {active && (
+                                        <span className="absolute left-1 right-1 bottom-1.5 h-[3px] bg-amber-400 rounded-full" />
+                                    )}
+                                </Link>
+                            );
+                        })}
+                    </div>
 
-                    <Link
-                        href="/analysis"
-                        className={clsx(
-                            'flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-full transition-all border',
-                            isActive('/analysis')
-                                ? 'bg-white/20 border-white/40 text-white font-bold'
-                                : 'bg-transparent border-transparent text-blue-100 hover:bg-white/10 hover:text-white'
-                        )}
-                    >
-                        <BarChart2 size={16} />
-                        <span>全景分析</span>
-                    </Link>
+                    <div className="h-4 w-px bg-white/20 shrink-0" />
 
-                    <Link
-                        href="/report"
-                        className={clsx(
-                            'flex items-center gap-1.5 text-sm font-bold border px-3.5 py-2 rounded-full transition-all shadow-sm',
-                            isActive('/report')
-                                ? 'bg-amber-400 border-amber-300 text-blue-950'
-                                : 'bg-amber-500 hover:bg-amber-400 text-blue-950 border-amber-400'
-                        )}
-                    >
-                        <FileText size={16} />
-                        <span>生成分析报告</span>
-                    </Link>
-
-                    {canAccessAdmin && (
-                        <Link
-                            href="/admin"
-                            className="flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-medium transition-all"
-                        >
-                            <ShieldCheck size={16} className="text-amber-300" />
-                            <span>进入后台</span>
-                        </Link>
-                    )}
-
-                    <div className="h-5 w-px bg-white/20 mx-0.5" />
-
-                    {sessionUser ? (
-                        <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5 shrink-0">
+                        {canAccessAdmin && (
                             <Link
-                                href="/portal/profile"
-                                title="点击修改登录密码"
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-950/60 border border-blue-700/80 text-xs text-blue-100 hover:text-white transition-colors"
+                                href="/admin"
+                                className="flex items-center gap-1.5 text-xs lg:text-sm px-3 py-1.5 rounded-lg text-blue-100 hover:text-white hover:bg-white/10 font-medium transition-colors whitespace-nowrap"
                             >
-                                <UserCircle2 size={15} className="text-amber-400 shrink-0" />
-                                <span className="font-semibold text-white">{sessionUser.username}</span>
-                                <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold">
-                                    {sessionUser.roleLabel}
-                                </span>
+                                <ShieldCheck size={15} className="text-amber-300 shrink-0" />
+                                <span>管理后台</span>
                             </Link>
-                            <button
-                                type="button"
-                                onClick={handleLogout}
-                                disabled={loggingOut}
-                                className="flex items-center gap-1 text-xs px-3 py-2 rounded-full bg-white/10 hover:bg-rose-500/80 text-blue-100 hover:text-white transition-all cursor-pointer disabled:opacity-60"
+                        )}
+
+                        {sessionUser ? (
+                            <div className="relative" ref={userMenuRef}>
+                                <button
+                                    type="button"
+                                    aria-haspopup="menu"
+                                    aria-expanded={isUserMenuOpen}
+                                    onClick={() => setIsUserMenuOpen((prev) => !prev)}
+                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs lg:text-sm font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                    <UserCircle2 size={16} className="text-amber-300 shrink-0" />
+                                    <span>{sessionUser.roleLabel}</span>
+                                    <ChevronDown
+                                        size={14}
+                                        className={clsx(
+                                            'text-blue-200 transition-transform duration-150',
+                                            isUserMenuOpen && 'rotate-180'
+                                        )}
+                                    />
+                                </button>
+
+                                {isUserMenuOpen && (
+                                    <div
+                                        role="menu"
+                                        className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-xl border border-slate-100 py-1.5 z-50 text-slate-700"
+                                    >
+                                        <div className="px-3.5 py-2.5 border-b border-slate-100">
+                                            <div className="text-[11px] text-slate-400">当前登录账号</div>
+                                            <div className="mt-1 flex items-center justify-between gap-2">
+                                                <span className="font-mono text-sm font-bold text-slate-900 truncate">
+                                                    {sessionUser.username}
+                                                </span>
+                                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold shrink-0">
+                                                    {sessionUser.roleLabel}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div className="py-1">
+                                            <Link
+                                                href="/portal/profile"
+                                                role="menuitem"
+                                                onClick={() => setIsUserMenuOpen(false)}
+                                                className="flex items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-blue-700 transition-colors"
+                                            >
+                                                <KeyRound size={15} className="text-blue-600 shrink-0" />
+                                                <span>修改登录密码</span>
+                                            </Link>
+
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={handleLogout}
+                                                disabled={loggingOut}
+                                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer disabled:opacity-60"
+                                            >
+                                                <LogOut size={15} className="shrink-0" />
+                                                <span>{loggingOut ? '正在退出…' : '退出登录'}</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <Link
+                                href="/login"
+                                className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg text-blue-100 hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap"
                             >
-                                <LogOut size={14} />
-                                <span>退出登录</span>
-                            </button>
-                        </div>
-                    ) : (
-                        <Link
-                            href="/login"
-                            className="flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-full text-blue-100 hover:bg-white/10 hover:text-white transition-all"
-                        >
-                            <ShieldCheck size={16} />
-                            <span>登录系统</span>
-                        </Link>
-                    )}
+                                <ShieldCheck size={16} />
+                                <span>登录系统</span>
+                            </Link>
+                        )}
+                    </div>
                 </div>
 
                 {/* Mobile Menu Button */}
@@ -198,36 +260,26 @@ export function NavBar() {
                             </div>
                         )}
 
-                        <Link
-                            href="/"
-                            onClick={() => setIsMenuOpen(false)}
-                            className={clsx(
-                                'flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition-colors',
-                                isActive('/') ? 'bg-white/15 text-white font-bold' : 'text-blue-100 hover:bg-white/5'
-                            )}
-                        >
-                            <Home size={18} />
-                            <span>总体概况</span>
-                        </Link>
-                        <Link
-                            href="/analysis"
-                            onClick={() => setIsMenuOpen(false)}
-                            className={clsx(
-                                'flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition-colors',
-                                isActive('/analysis') ? 'bg-white/15 text-white font-bold' : 'text-blue-100 hover:bg-white/5'
-                            )}
-                        >
-                            <BarChart2 size={18} />
-                            <span>全景分析</span>
-                        </Link>
-                        <Link
-                            href="/report"
-                            onClick={() => setIsMenuOpen(false)}
-                            className="flex items-center justify-center gap-2 px-4 py-3 rounded-full text-sm bg-amber-500 text-blue-950 font-bold"
-                        >
-                            <FileText size={18} />
-                            <span>生成分析报告</span>
-                        </Link>
+                        {NAV_TABS.map((tab) => {
+                            const Icon = tab.icon;
+                            const active = isActive(tab.href, tab.exact);
+                            return (
+                                <Link
+                                    key={tab.href}
+                                    href={tab.href}
+                                    onClick={() => setIsMenuOpen(false)}
+                                    className={clsx(
+                                        'flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition-colors',
+                                        active
+                                            ? 'bg-white/15 text-white font-bold border-l-4 border-amber-400'
+                                            : 'text-blue-100 hover:bg-white/5'
+                                    )}
+                                >
+                                    <Icon size={18} className={active ? 'text-amber-300' : undefined} />
+                                    <span>{tab.label}</span>
+                                </Link>
+                            );
+                        })}
 
                         {canAccessAdmin && (
                             <Link
@@ -236,7 +288,7 @@ export function NavBar() {
                                 className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm bg-white/10 text-white font-medium"
                             >
                                 <ShieldCheck size={18} className="text-amber-300" />
-                                <span>进入后台</span>
+                                <span>管理后台</span>
                             </Link>
                         )}
 
