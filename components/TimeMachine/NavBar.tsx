@@ -94,7 +94,7 @@ export function NavBar() {
         sessionUser?.role === 'SUPER_ADMIN' || sessionUser?.role === 'TOWN_ADMIN';
 
     return (
-        <nav className="bg-blue-900 text-white shadow-lg sticky top-0 z-50 border-b-4 border-amber-500">
+        <nav className="bg-blue-900 text-white shadow-lg sticky top-0 z-50 border-b-4 border-amber-500 print:hidden no-print">
             <div className="max-w-7xl mx-auto px-4 md:px-6 min-h-[68px] py-2.5 flex items-center justify-between gap-3">
                 {/* 左侧：局徽 + 平台完整名称 */}
                 <div className="flex items-center gap-3 min-w-0">
@@ -241,75 +241,82 @@ export function NavBar() {
                 </button>
             </div>
 
-            {/* Mobile Menu Dropdown */}
+            {/* Mobile Menu Dropdown + Tap-Outside Backdrop */}
             {isMenuOpen && (
-                <div className="md:hidden bg-blue-950 border-t border-blue-800 absolute w-full left-0 shadow-xl">
-                    <div className="p-4 space-y-2">
-                        {sessionUser && (
-                            <div className="flex items-center justify-between px-4 py-2.5 rounded-lg bg-blue-900/70 border border-blue-800 text-xs text-blue-100 mb-2">
-                                <div className="flex items-center gap-2 min-w-0">
-                                    <UserCircle2 size={16} className="text-amber-400 shrink-0" />
-                                    <span className="font-semibold text-white truncate">{sessionUser.username}</span>
+                <>
+                    <div
+                        className="md:hidden fixed inset-0 top-[72px] bg-slate-950/40 backdrop-blur-[1px] z-40"
+                        onClick={() => setIsMenuOpen(false)}
+                        aria-hidden="true"
+                    />
+                    <div className="md:hidden bg-blue-950 border-t border-blue-800 absolute w-full left-0 shadow-2xl z-50">
+                        <div className="p-4 space-y-2">
+                            {sessionUser && (
+                                <div className="flex items-center justify-between px-4 py-2.5 rounded-lg bg-blue-900/70 border border-blue-800 text-xs text-blue-100 mb-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <UserCircle2 size={16} className="text-amber-400 shrink-0" />
+                                        <span className="font-semibold text-white truncate">{sessionUser.username}</span>
+                                    </div>
+                                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold shrink-0">
+                                        {sessionUser.roleLabel}
+                                    </span>
                                 </div>
-                                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold shrink-0">
-                                    {sessionUser.roleLabel}
-                                </span>
-                            </div>
-                        )}
+                            )}
 
-                        {NAV_TABS.map((tab) => {
-                            const Icon = tab.icon;
-                            const active = isActive(tab.href, tab.exact);
-                            return (
+                            {NAV_TABS.map((tab) => {
+                                const Icon = tab.icon;
+                                const active = isActive(tab.href, tab.exact);
+                                return (
+                                    <Link
+                                        key={tab.href}
+                                        href={tab.href}
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className={clsx(
+                                            'flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition-colors',
+                                            active
+                                                ? 'bg-white/15 text-white font-bold border-l-4 border-amber-400'
+                                                : 'text-blue-100 hover:bg-white/5'
+                                        )}
+                                    >
+                                        <Icon size={18} className={active ? 'text-amber-300' : undefined} />
+                                        <span>{tab.label}</span>
+                                    </Link>
+                                );
+                            })}
+
+                            {canAccessAdmin && (
                                 <Link
-                                    key={tab.href}
-                                    href={tab.href}
+                                    href="/admin"
                                     onClick={() => setIsMenuOpen(false)}
-                                    className={clsx(
-                                        'flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition-colors',
-                                        active
-                                            ? 'bg-white/15 text-white font-bold border-l-4 border-amber-400'
-                                            : 'text-blue-100 hover:bg-white/5'
-                                    )}
+                                    className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm bg-white/10 text-white font-medium"
                                 >
-                                    <Icon size={18} className={active ? 'text-amber-300' : undefined} />
-                                    <span>{tab.label}</span>
+                                    <ShieldCheck size={18} className="text-amber-300" />
+                                    <span>管理后台</span>
                                 </Link>
-                            );
-                        })}
+                            )}
 
-                        {canAccessAdmin && (
-                            <Link
-                                href="/admin"
-                                onClick={() => setIsMenuOpen(false)}
-                                className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm bg-white/10 text-white font-medium"
-                            >
-                                <ShieldCheck size={18} className="text-amber-300" />
-                                <span>管理后台</span>
-                            </Link>
-                        )}
-
-                        {sessionUser && (
-                            <div className="pt-2 mt-2 border-t border-blue-800/60 flex items-center gap-2">
-                                <Link
-                                    href="/portal/profile"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="flex-1 text-center px-3 py-2.5 rounded-lg text-xs text-blue-100 bg-white/5 hover:bg-white/10"
-                                >
-                                    修改密码
-                                </Link>
-                                <button
-                                    type="button"
-                                    onClick={handleLogout}
-                                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-xs bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
-                                >
-                                    <LogOut size={14} />
-                                    <span>退出登录</span>
-                                </button>
-                            </div>
-                        )}
+                            {sessionUser && (
+                                <div className="pt-2 mt-2 border-t border-blue-800/60 flex items-center gap-2">
+                                    <Link
+                                        href="/portal/profile"
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex-1 text-center px-3 py-2.5 rounded-lg text-xs text-blue-100 bg-white/5 hover:bg-white/10"
+                                    >
+                                        修改密码
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        onClick={handleLogout}
+                                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-xs bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
+                                    >
+                                        <LogOut size={14} />
+                                        <span>退出登录</span>
+                                    </button>
+                                </div>
+                            )}
+                        </div>
                     </div>
-                </div>
+                </>
             )}
         </nav>
     );

@@ -214,7 +214,7 @@ body {
   z-index: 0;
 }
 
-.report-bg > *:not(.fixed) {
+.report-bg > *:not(.fixed):not(nav) {
   position: relative;
   z-index: 1;
 }

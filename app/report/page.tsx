@@ -34,9 +34,7 @@ export default async function ReportPage(props: ReportPageProps) {
     if (!bundle) {
         return (
             <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
-                <div className="print:hidden no-print">
-                    <NavBar />
-                </div>
+                <NavBar />
                 <div className="flex-1 flex items-center justify-center text-slate-500">
                     暂无可用监测数据生成报告
                 </div>
@@ -61,12 +59,10 @@ export default async function ReportPage(props: ReportPageProps) {
 
     return (
         <div className="min-h-screen report-bg print:bg-white font-sans text-slate-800 flex flex-col">
-            {/* 全局统一顶栏（打印时自动隐藏） */}
-            <div className="print:hidden no-print">
-                <NavBar />
-            </div>
+            {/* 全局统一顶栏（直接作为顶层子节点保持 sticky 与 z-50 层级，打印自动隐藏） */}
+            <NavBar />
 
-            <div className="py-5 sm:py-7 print:py-0 flex-1">
+            <div className="py-3 sm:py-7 print:py-0 flex-1">
                 {/* 季度 + 年度报告期次切换控制台与 PDF 打印工具条 */}
                 <ReportPeriodBar
                     years={years}
