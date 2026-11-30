@@ -2,148 +2,158 @@
 
 import React, { useState } from 'react';
 import { FileText, Loader2 } from 'lucide-react';
+import clsx from 'clsx';
 
-export function WordExportButton() {
+export async function exportReportDomToWord(filenameBase = '天门市用工情况分析报告') {
+    const reportElement = document.getElementById('report-content');
+    if (!reportElement) {
+        throw new Error('未找到报告正文区域');
+    }
+
+    const clone = reportElement.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('.no-print').forEach((el) => el.remove());
+
+    const originalSvgs = reportElement.querySelectorAll('svg');
+    const clonedSvgs = clone.querySelectorAll('svg');
+
+    for (let i = 0; i < originalSvgs.length; i++) {
+        const originalSvg = originalSvgs[i];
+        const clonedSvg = clonedSvgs[i];
+        if (!originalSvg || !clonedSvg) continue;
+
+        const { width, height } = originalSvg.getBoundingClientRect();
+        if (width <= 0 || height <= 0) continue;
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const svgData = new XMLSerializer().serializeToString(originalSvg);
+        const scale = 2;
+        canvas.width = width * scale;
+        canvas.height = height * scale;
+
+        const img = new Image();
+        const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(svgBlob);
+
+        await new Promise((resolve) => {
+            img.onload = () => {
+                if (ctx) {
+                    ctx.fillStyle = 'white';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                }
+                resolve(null);
+            };
+            img.onerror = () => resolve(null);
+            img.src = url;
+        });
+
+        try {
+            const pngData = canvas.toDataURL('image/png');
+            const imgElement = document.createElement('img');
+            imgElement.src = pngData;
+            imgElement.width = Math.round(width);
+            imgElement.style.maxWidth = '100%';
+            clonedSvg.parentNode?.replaceChild(imgElement, clonedSvg);
+        } catch {
+            // Ignore tainted SVG fallback
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+
+    const styles = `
+        <style>
+            body { font-family: 'FangSong', 'SimSun', '宋体', serif; font-size: 12pt; color: #1e293b; }
+            table { border-collapse: collapse; width: 100%; margin-bottom: 18px; }
+            th, td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; font-size: 10.5pt; }
+            th { background-color: #1e3a5f; color: #ffffff; font-weight: bold; }
+            h1 { font-size: 20pt; text-align: center; font-weight: bold; color: #1e3a5f; margin-bottom: 14px; }
+            h2 { font-size: 14.5pt; font-weight: bold; color: #1e3a5f; margin-top: 22px; margin-bottom: 12px; border-bottom: 2px solid #1e3a5f; padding-bottom: 4px; }
+            h3 { font-size: 12pt; font-weight: bold; margin-top: 14px; margin-bottom: 8px; color: #2c5282; }
+            p { text-indent: 2em; line-height: 1.65; margin-bottom: 8px; }
+            .text-center { text-align: center; text-indent: 0; }
+            .text-right { text-align: right; }
+            .data-highlight { color: #8a6a00; font-weight: bold; }
+        </style>
+    `;
+
+    const htmlContent = `
+        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+        <head>
+            <meta charset='utf-8'>
+            <title>${filenameBase}</title>
+            ${styles}
+        </head>
+        <body>
+            ${clone.innerHTML}
+        </body>
+        </html>
+    `;
+
+    const blob = new Blob([htmlContent], { type: 'application/msword;charset=utf-8' });
+    const downloadLink = document.createElement('a');
+    downloadLink.href = URL.createObjectURL(blob);
+    downloadLink.download = `${filenameBase}.doc`;
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    document.body.removeChild(downloadLink);
+    setTimeout(() => URL.revokeObjectURL(downloadLink.href), 500);
+}
+
+export function WordExportButton({
+    filenameBase = `天门市就业报告_${new Date().toISOString().split('T')[0]}`,
+    inline = false,
+}: {
+    filenameBase?: string;
+    inline?: boolean;
+}) {
     const [isExporting, setIsExporting] = useState(false);
 
     const handleExport = async () => {
+        if (isExporting) return;
         try {
             setIsExporting(true);
-            const reportElement = document.getElementById('report-content');
-            if (!reportElement) {
-                alert('未找到报告内容');
-                return;
-            }
-
-            // Clone the report element to modify it for export without affecting the display
-            const clone = reportElement.cloneNode(true) as HTMLElement;
-
-            // Remove non-print elements from clone
-            const noPrintElements = clone.querySelectorAll('.no-print');
-            noPrintElements.forEach(el => el.remove());
-
-            // Handle SVGs (Charts) - Convert to Images
-            const originalSvgs = reportElement.querySelectorAll('svg');
-            const clonedSvgs = clone.querySelectorAll('svg');
-
-            // We need to iterate over original SVGs to capture their current state/style
-            // and replace the cloned SVGs with the resulting images.
-            for (let i = 0; i < originalSvgs.length; i++) {
-                const originalSvg = originalSvgs[i];
-                const clonedSvg = clonedSvgs[i];
-
-                if (!originalSvg || !clonedSvg) continue;
-
-                // Create a canvas to draw the SVG
-                const canvas = document.createElement('canvas');
-                const ctx = canvas.getContext('2d');
-                const svgData = new XMLSerializer().serializeToString(originalSvg);
-
-                // Get dimensions
-                const { width, height } = originalSvg.getBoundingClientRect();
-
-                // Scale up for better quality
-                const scale = 2;
-                canvas.width = width * scale;
-                canvas.height = height * scale;
-
-                // SVG Image
-                const img = new Image();
-                // Create Blob from SVG data
-                const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-                const url = URL.createObjectURL(svgBlob);
-
-                await new Promise((resolve, reject) => {
-                    img.onload = () => {
-                        if (ctx) {
-                            ctx.fillStyle = 'white'; // White background for charts
-                            ctx.fillRect(0, 0, canvas.width, canvas.height);
-                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                        }
-                        resolve(null);
-                    };
-                    img.onerror = reject;
-                    img.src = url;
-                });
-
-                // Convert canvas to png data URL
-                const pngData = canvas.toDataURL('image/png');
-
-                // Create img element to replace svg in clone
-                const imgElement = document.createElement('img');
-                imgElement.src = pngData;
-                imgElement.width = width; // Display width
-                imgElement.style.maxWidth = '100%';
-
-                // Replace SVG in clone
-                clonedSvg.parentNode?.replaceChild(imgElement, clonedSvg);
-
-                URL.revokeObjectURL(url);
-            }
-
-            // Construct Word HTML
-            // Add basic styles for Word
-            const styles = `
-                <style>
-                    body { font-family: 'SimSun', '宋体', serif; font-size: 12pt; }
-                    table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
-                    th, td { border: 1px solid #000; padding: 8px; text-align: left; }
-                    th { background-color: #f0f0f0; font-weight: bold; }
-                    h1 { font-size: 24pt; text-align: center; font-weight: bold; margin-bottom: 20px; }
-                    h2 { font-size: 18pt; font-weight: bold; margin-top: 20px; margin-bottom: 15px; border-bottom: 1px solid #000; padding-bottom: 5px; }
-                    h3 { font-size: 14pt; font-weight: bold; margin-top: 15px; margin-bottom: 10px; color: #2c5282; }
-                    p { text-indent: 2em; line-height: 1.5; margin-bottom: 10px; }
-                    .text-center { text-align: center; text-indent: 0; }
-                    .text-right { text-align: right; }
-                    /* Highlight colors */
-                    .text-red-600 { color: red; }
-                    .text-emerald-600 { color: green; }
-                </style>
-            `;
-
-            const htmlContent = `
-                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-                <head>
-                    <meta charset='utf-8'>
-                    <title>Report</title>
-                    ${styles}
-                </head>
-                <body>
-                    ${clone.innerHTML}
-                </body>
-                </html>
-            `;
-
-            // Create Blob
-            const blob = new Blob([htmlContent], { type: 'application/msword;charset=utf-8' });
-
-            // Trigger Download
-            const downloadLink = document.createElement('a');
-            downloadLink.href = URL.createObjectURL(blob);
-            downloadLink.download = `天门市就业报告_${new Date().toISOString().split('T')[0]}.doc`;
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-
+            await exportReportDomToWord(filenameBase);
         } catch (error) {
             console.error('Export failed:', error);
-            alert('导出Word失败，请重试');
         } finally {
             setIsExporting(false);
         }
     };
 
+    if (inline) {
+        return (
+            <button
+                type="button"
+                onClick={handleExport}
+                disabled={isExporting}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 text-xs sm:text-sm font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            >
+                {isExporting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                    <FileText className="w-4 h-4" />
+                )}
+                <span>{isExporting ? '生成中…' : '导出 Word 公文'}</span>
+            </button>
+        );
+    }
+
     return (
         <button
+            type="button"
             onClick={handleExport}
             disabled={isExporting}
-            className="fixed bottom-24 right-8 bg-green-600 hover:bg-green-700 text-white p-4 rounded-full shadow-lg transition-all duration-200 z-50 no-print flex items-center justify-center group disabled:opacity-70 disabled:cursor-not-allowed"
-            title="导出Word"
-            aria-label="Export to Word"
+            className={clsx(
+                'fixed bottom-24 right-8 bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-full shadow-lg transition-all duration-200 z-50 no-print print:hidden flex items-center justify-center group disabled:opacity-70 cursor-pointer'
+            )}
+            title="导出 Word 公文"
+            aria-label="导出 Word"
         >
-            {isExporting ? <Loader2 className="w-6 h-6 animate-spin" /> : <FileText className="w-6 h-6" />}
-            <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-2 transition-all duration-300 whitespace-nowrap opacity-0 group-hover:opacity-100 font-medium">
-                {isExporting ? '导出中...' : '导出Word'}
+            {isExporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileText className="w-5 h-5" />}
+            <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-2 transition-all duration-300 whitespace-nowrap opacity-0 group-hover:opacity-100 text-sm font-medium">
+                {isExporting ? '导出中…' : '导出 Word'}
             </span>
         </button>
     );

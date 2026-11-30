@@ -152,6 +152,12 @@ async function _cachedFetch(): Promise<any[]> {
 // Per-request deduplication
 const fetchAllRawData = cache(_cachedFetch);
 
+/** Exported clean raw monitoring rows for specialized engines (e.g. quarterly/annual report engine) */
+export async function getRawMonitoringRows() {
+    const allData = await fetchAllRawData();
+    return applyFilters(allData);
+}
+
 export async function getCockpitFilterMeta(selectedYear?: string) {
     const allData = await fetchAllRawData();
     const cleanData = applyFilters(allData);
@@ -2342,26 +2348,20 @@ export async function getTalentAnalysis() {
             ? JSON.parse(row.shortage_detail)
             : (row.shortage_detail || {});
 
-        // Map keys to readable names
-        // Assuming keys are "general", "tech", "mgmt", "sales" etc.
-        // Or if they are already Chinese, use directly.
-        // Based on other code, keys seem to be "general", "tech", "mgmt"
-        const MAPPING: Record<string, string> = {
-            "general": "普工",
-            "tech": "技工",
-            "mgmt": "管理/销售",
-            "management": "管理/销售",
-            "sales": "管理/销售",
-            "other": "其他"
-        };
+        const generalCnt = Number(row.shortage_general) || Number(detail.general) || 0;
+        const techCnt = Number(row.shortage_tech) || Number(detail.tech) || 0;
+        const mgmtCnt =
+            Number(row.shortage_mgmt) ||
+            Number(detail.mgmt) ||
+            Number(detail.management) ||
+            Number(detail.sales) ||
+            0;
+        const otherCnt = Number(detail.other) || 0;
 
-        Object.entries(detail).forEach(([key, val]) => {
-            const count = Number(val) || 0;
-            if (count > 0) {
-                const name = MAPPING[key] || key;
-                typeCounts.set(name, (typeCounts.get(name) || 0) + count);
-            }
-        });
+        if (generalCnt > 0) typeCounts.set('普工', (typeCounts.get('普工') || 0) + generalCnt);
+        if (techCnt > 0) typeCounts.set('技工', (typeCounts.get('技工') || 0) + techCnt);
+        if (mgmtCnt > 0) typeCounts.set('管理/销售', (typeCounts.get('管理/销售') || 0) + mgmtCnt);
+        if (otherCnt > 0) typeCounts.set('其他', (typeCounts.get('其他') || 0) + otherCnt);
     });
 
     const total = Array.from(typeCounts.values()).reduce((a, b) => a + b, 0);
