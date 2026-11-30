@@ -1,7 +1,9 @@
 import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
 import { getSystemData } from './actions';
 import SystemClient from './SystemClient';
 import { ShieldCheck } from 'lucide-react';
+import { getSession } from '@/lib/auth';
 
 export const metadata = {
     title: '系统管理 - 政府管理后台',
@@ -11,6 +13,10 @@ export const metadata = {
 export const dynamic = 'force-dynamic';
 
 async function SystemOverview() {
+    const session = await getSession();
+    if (!session?.user || session.user.role !== 'SUPER_ADMIN') {
+        redirect('/admin');
+    }
     const data = await getSystemData();
     return <SystemClient initialData={data} />;
 }

@@ -8,7 +8,6 @@ import {
     Home,
     Menu,
     X,
-    Landmark,
     ShieldCheck,
     LogOut,
     UserCircle2,
@@ -71,8 +70,12 @@ export function NavBar() {
                         href="/"
                         className="flex items-center gap-2.5 md:gap-3 hover:opacity-95 transition-opacity min-w-0"
                     >
-                        <div className="w-9 h-9 md:w-10 md:h-10 bg-gradient-to-br from-amber-400 to-amber-600 rounded-lg flex items-center justify-center text-blue-950 shadow-sm flex-shrink-0">
-                            <Landmark className="w-5 h-5 stroke-[2.2]" />
+                        <div className="w-9 h-9 md:w-10 md:h-10 bg-white rounded-lg p-1.5 flex items-center justify-center shadow-sm ring-1 ring-white/25 flex-shrink-0">
+                            <img
+                                src="/logo-employment.png"
+                                alt="天门市劳动就业管理局标志"
+                                className="w-full h-full object-contain"
+                            />
                         </div>
                         <div className="min-w-0">
                             <div className="text-base md:text-xl font-bold tracking-tight text-white leading-snug truncate">

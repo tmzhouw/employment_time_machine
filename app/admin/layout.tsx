@@ -1,6 +1,6 @@
 import { getSession, logout } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import { Landmark, LogOut, ExternalLink } from 'lucide-react';
+import { LogOut, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import AdminNav from './AdminNav';
 import MobileSidebar from './MobileSidebar';
@@ -24,8 +24,12 @@ export default async function AdminLayout({
             <aside className="hidden md:flex w-64 bg-blue-900 text-blue-100 flex-col flex-shrink-0 sticky top-0 h-screen border-r border-blue-800 shadow-lg">
                 <div className="p-5 border-b border-blue-800 bg-blue-950/30">
                     <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-blue-950 shrink-0 shadow-xs">
-                            <Landmark className="w-5 h-5 stroke-[2.2]" />
+                        <div className="w-9 h-9 rounded-lg bg-white p-1.5 flex items-center justify-center shrink-0 shadow-xs ring-1 ring-white/25">
+                            <img
+                                src="/logo-employment.png"
+                                alt="天门市劳动就业管理局标志"
+                                className="w-full h-full object-contain"
+                            />
                         </div>
                         <div>
                             <h1 className="text-base font-bold text-white tracking-tight">政府管理后台</h1>
@@ -34,7 +38,7 @@ export default async function AdminLayout({
                     </div>
                 </div>
 
-                <AdminNav />
+                <AdminNav role={session.user.role} />
 
                 <div className="p-4 border-t border-blue-800 bg-blue-950/30 space-y-2">
                     <Link

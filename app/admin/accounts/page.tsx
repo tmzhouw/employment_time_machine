@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
 import { getAccountData, createManager, createViewer, createAdmin } from './actions';
 import AccountsClient from './AccountsClient';
 import { Users } from 'lucide-react';
@@ -11,17 +12,20 @@ export const metadata = {
 export const dynamic = 'force-dynamic';
 
 async function AccountsOverview() {
-    const data = await getAccountData();
     const session = await getSession();
+    if (!session?.user || session.user.role !== 'SUPER_ADMIN') {
+        redirect('/admin');
+    }
+    const data = await getAccountData();
     return (
         <AccountsClient
             initialData={data}
             createAction={createManager}
             createViewerAction={createViewer}
             createAdminAction={createAdmin}
-            currentUserId={session?.user?.id || ''}
-            currentUsername={session?.user?.username || ''}
-            currentRole={session?.user?.role || ''}
+            currentUserId={session.user.id}
+            currentUsername={session.user.username}
+            currentRole={session.user.role}
         />
     );
 }

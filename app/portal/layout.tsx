@@ -1,7 +1,7 @@
 import { getSession, logout } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
-import { Landmark, Settings, LogOut } from 'lucide-react';
+import { Settings, LogOut } from 'lucide-react';
 import Link from 'next/link';
 
 export default async function PortalLayout({
@@ -35,8 +35,12 @@ export default async function PortalLayout({
             <header className="bg-blue-900 text-white shadow-md border-b-4 border-amber-500 sticky top-0 z-30">
                 <div className="max-w-3xl mx-auto px-4 py-3.5 flex justify-between items-center gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-blue-950 shrink-0">
-                            <Landmark className="w-4 h-4 stroke-[2.2]" />
+                        <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs ring-1 ring-white/25">
+                            <img
+                                src="/logo-employment.png"
+                                alt="天门市劳动就业管理局标志"
+                                className="w-full h-full object-contain"
+                            />
                         </div>
                         <div className="min-w-0">
                             <h1 className="text-base md:text-lg font-bold tracking-tight text-white truncate">

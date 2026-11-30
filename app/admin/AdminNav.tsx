@@ -5,19 +5,20 @@ import { usePathname } from 'next/navigation';
 import { ClipboardList, Users, Building2, ShieldCheck } from 'lucide-react';
 
 const navItems = [
-    { href: '/admin', label: '填报管理', icon: ClipboardList, exact: true },
-    { href: '/admin/enterprises', label: '企业管理', icon: Building2 },
-    { href: '/admin/accounts', label: '账号管理', icon: Users },
-    { href: '/admin/system', label: '系统管理', icon: ShieldCheck },
+    { href: '/admin', label: '填报管理', icon: ClipboardList, exact: true, superOnly: false },
+    { href: '/admin/enterprises', label: '企业管理', icon: Building2, superOnly: false },
+    { href: '/admin/accounts', label: '账号管理', icon: Users, superOnly: true },
+    { href: '/admin/system', label: '系统管理', icon: ShieldCheck, superOnly: true },
 ];
 
-export default function AdminNav() {
+export default function AdminNav({ role }: { role: string }) {
     const pathname = usePathname();
+    const visibleItems = navItems.filter((item) => !item.superOnly || role === 'SUPER_ADMIN');
 
     return (
         <nav className="p-3.5 flex-1">
             <ul className="space-y-1.5">
-                {navItems.map(item => {
+                {visibleItems.map((item) => {
                     const isActive = item.exact
                         ? pathname === item.href
                         : pathname.startsWith(item.href);

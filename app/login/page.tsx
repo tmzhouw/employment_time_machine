@@ -3,7 +3,7 @@
 import { Suspense, useActionState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { authenticateForm } from './actions';
-import { Landmark, KeyRound, Loader2, UserCheck, ShieldCheck } from 'lucide-react';
+import { KeyRound, Loader2, UserCheck, ShieldCheck } from 'lucide-react';
 
 const initialState = {
     error: '',
@@ -105,8 +105,12 @@ export default function LoginPage() {
 
             <div className="max-w-md w-full bg-white rounded-2xl shadow-lg overflow-hidden border border-slate-100">
                 <div className="bg-blue-900 px-6 py-8 text-center text-white border-b-4 border-amber-500">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center mx-auto mb-4 text-blue-950 shadow-sm">
-                        <Landmark className="w-6 h-6 stroke-[2.2]" />
+                    <div className="w-14 h-14 rounded-xl bg-white p-2 flex items-center justify-center mx-auto mb-4 shadow-md ring-2 ring-amber-400/50">
+                        <img
+                            src="/logo-employment.png"
+                            alt="天门市劳动就业管理局标志"
+                            className="w-full h-full object-contain"
+                        />
                     </div>
                     <p className="text-xs font-semibold tracking-wider text-amber-300 mb-1">
                         天门市劳动就业管理局

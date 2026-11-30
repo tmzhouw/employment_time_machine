@@ -3,24 +3,31 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Landmark, ClipboardList, Users, Building2, ShieldCheck, Menu, X, LogOut, ExternalLink } from 'lucide-react';
+import { ClipboardList, Users, Building2, ShieldCheck, Menu, X, LogOut, ExternalLink } from 'lucide-react';
 
 const navItems = [
-    { href: '/admin', label: '填报管理', icon: ClipboardList, exact: true },
-    { href: '/admin/enterprises', label: '企业管理', icon: Building2 },
-    { href: '/admin/accounts', label: '账号管理', icon: Users },
-    { href: '/admin/system', label: '系统管理', icon: ShieldCheck },
+    { href: '/admin', label: '填报管理', icon: ClipboardList, exact: true, superOnly: false },
+    { href: '/admin/enterprises', label: '企业管理', icon: Building2, superOnly: false },
+    { href: '/admin/accounts', label: '账号管理', icon: Users, superOnly: true },
+    { href: '/admin/system', label: '系统管理', icon: ShieldCheck, superOnly: true },
 ];
 
 export default function MobileSidebar({ username, role }: { username: string; role: string }) {
     const [open, setOpen] = useState(false);
     const pathname = usePathname();
+    const visibleItems = navItems.filter((item) => !item.superOnly || role === 'SUPER_ADMIN');
 
     return (
         <>
             <div className="md:hidden flex items-center justify-between px-4 py-3 bg-blue-900 text-white border-b-4 border-amber-500 sticky top-0 z-50">
-                <div className="flex items-center gap-2">
-                    <Landmark className="w-5 h-5 text-amber-400" />
+                <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-md bg-white p-1 flex items-center justify-center shadow-xs shrink-0">
+                        <img
+                            src="/logo-employment.png"
+                            alt="天门市劳动就业管理局标志"
+                            className="w-full h-full object-contain"
+                        />
+                    </div>
                     <span className="font-bold text-sm">政府管理后台</span>
                 </div>
                 <button
@@ -40,8 +47,14 @@ export default function MobileSidebar({ username, role }: { username: string; ro
                         onClick={e => e.stopPropagation()}
                     >
                         <div className="p-5 border-b border-blue-800 bg-blue-950/30">
-                            <h1 className="text-base font-bold text-white flex items-center gap-2">
-                                <Landmark className="w-5 h-5 text-amber-400" />
+                            <h1 className="text-base font-bold text-white flex items-center gap-2.5">
+                                <span className="w-7 h-7 rounded-md bg-white p-1 inline-flex items-center justify-center shadow-xs shrink-0">
+                                    <img
+                                        src="/logo-employment.png"
+                                        alt="天门市劳动就业管理局标志"
+                                        className="w-full h-full object-contain"
+                                    />
+                                </span>
                                 政府管理后台
                             </h1>
                             <p className="mt-1 text-xs text-blue-200">运行监测调度端</p>
@@ -49,7 +62,7 @@ export default function MobileSidebar({ username, role }: { username: string; ro
 
                         <nav className="p-3 flex-1">
                             <ul className="space-y-1.5">
-                                {navItems.map(item => {
+                                {visibleItems.map(item => {
                                     const isActive = item.exact
                                         ? pathname === item.href
                                         : pathname.startsWith(item.href);

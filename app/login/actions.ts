@@ -1,10 +1,23 @@
 'use server';
 
 import bcrypt from 'bcryptjs';
+import { headers } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { getPgPool } from '@/lib/db';
 import { login, getDefaultHomeForRole } from '@/lib/auth';
+import {
+    checkLoginRateLimit,
+    recordLoginFailure,
+    clearLoginFailures,
+} from '@/lib/login-rate-limit';
 import { redirect } from 'next/navigation';
+
+async function getClientIp(): Promise<string> {
+    const h = await headers();
+    const forwarded = h.get('x-forwarded-for');
+    if (forwarded) return forwarded.split(',')[0].trim();
+    return h.get('x-real-ip') || 'unknown';
+}
 
 function sanitizeRedirectTarget(raw: string | null): string | null {
     if (!raw) return null;
@@ -23,6 +36,12 @@ export async function authenticateForm(prevState: any, formData: FormData) {
 
     if (!username || !password) {
         return { error: '请输入账号和密码' };
+    }
+
+    const clientIp = await getClientIp();
+    const rateCheck = checkLoginRateLimit(username, clientIp);
+    if (rateCheck.blocked) {
+        return { error: rateCheck.message || '登录尝试过于频繁，请稍后再试' };
     }
 
     const pool = getPgPool();
@@ -45,7 +64,14 @@ export async function authenticateForm(prevState: any, formData: FormData) {
         }
 
         if (!user) {
-            return { error: '账号或密码错误，请核对后重试' };
+            const fail = recordLoginFailure(username, clientIp);
+            return {
+                error: fail.locked
+                    ? '连续输错密码 5 次，该账号已临时锁定 10 分钟'
+                    : fail.remainingAttempts <= 2
+                    ? `账号或密码错误，剩余可尝试 ${fail.remainingAttempts} 次`
+                    : '账号或密码错误，请核对后重试',
+            };
         }
 
         if (!user.is_active) {
@@ -55,8 +81,17 @@ export async function authenticateForm(prevState: any, formData: FormData) {
         const passwordsMatch = await bcrypt.compare(password, user.password_hash);
 
         if (!passwordsMatch) {
-            return { error: '账号或密码错误，请核对后重试' };
+            const fail = recordLoginFailure(username, clientIp);
+            return {
+                error: fail.locked
+                    ? '连续输错密码 5 次，该账号已临时锁定 10 分钟'
+                    : fail.remainingAttempts <= 2
+                    ? `账号或密码错误，剩余可尝试 ${fail.remainingAttempts} 次`
+                    : '账号或密码错误，请核对后重试',
+            };
         }
+
+        clearLoginFailures(username, clientIp);
 
         await login(
             {
