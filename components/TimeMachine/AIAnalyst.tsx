@@ -37,7 +37,7 @@ ${JSON.stringify(contextData)}
     const lastMessage = messages.filter((m: any) => m.role === 'assistant').slice(-1)[0];
 
     return (
-        <div className="bg-gradient-to-br from-indigo-900 to-blue-900 rounded-xl shadow-lg border border-blue-800 text-white overflow-hidden flex flex-col h-full">
+        <div className="bg-gradient-to-br from-blue-950 to-blue-900 rounded-xl shadow-lg border border-blue-800 text-white overflow-hidden flex flex-col h-full">
             <div className="p-4 border-b border-blue-800/50 flex items-center gap-2 bg-black/20">
                 <Bot className="text-cyan-400" />
                 <h2 className="font-bold text-lg">AI 智能分析师 (Trend Analyst)</h2>

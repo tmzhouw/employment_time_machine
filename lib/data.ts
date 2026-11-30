@@ -27,7 +27,10 @@ function applyFilters(data: any[], filters?: ReportFilters) {
         if (isTestCompanyRow(row)) return false;
         if (!filters) return true;
         if (filters.industry && filters.industry !== '全部' && row.companies?.industry !== filters.industry) return false;
-        if (filters.town && filters.town !== '全部' && row.companies?.town !== filters.town) return false;
+        if (filters.town && filters.town !== '全部') {
+            const rowTown = row.companies?.town || '其他';
+            if (rowTown !== filters.town) return false;
+        }
         if (filters.companyName && !row.companies?.name.includes(filters.companyName)) return false;
         if (filters.year && filters.year !== '全部' && !(row.report_month || '').startsWith(filters.year)) return false;
         return true;
@@ -149,7 +152,7 @@ async function _cachedFetch(): Promise<any[]> {
 // Per-request deduplication
 const fetchAllRawData = cache(_cachedFetch);
 
-export async function getCockpitFilterMeta() {
+export async function getCockpitFilterMeta(selectedYear?: string) {
     const allData = await fetchAllRawData();
     const cleanData = applyFilters(allData);
     const uniqueCompanyIds = new Set(cleanData.map(d => d.company_id));
@@ -166,8 +169,40 @@ export async function getCockpitFilterMeta() {
         )
     ).sort((a, b) => Number(b) - Number(a));
 
-    const { towns } = await getFilterOptions();
-    return { years, towns, defaultYear };
+    const activeYear = selectedYear && years.includes(selectedYear) ? selectedYear : defaultYear;
+    const yearData = cleanData.filter(d => (d.report_month || '').startsWith(activeYear));
+    const yearCompanyIds = new Set(yearData.map(d => d.company_id));
+    const yearValidMonth = getValidatedLatestMonth(cleanData, yearData, yearCompanyIds.size);
+    const snapshotRows = yearValidMonth?.month
+        ? yearData.filter(d => d.report_month === yearValidMonth.month)
+        : yearData;
+
+    const townCountMap = new Map<string, Set<string>>();
+    const townEmpMap = new Map<string, number>();
+    snapshotRows.forEach((row: any) => {
+        const comp = Array.isArray(row.companies) ? row.companies[0] : row.companies;
+        const town = comp?.town || '其他';
+        const cid = String(row.company_id || comp?.name || '');
+        if (!cid) return;
+        if (!townCountMap.has(town)) townCountMap.set(town, new Set());
+        townCountMap.get(town)!.add(cid);
+        townEmpMap.set(town, (townEmpMap.get(town) || 0) + (row.employees_total || 0));
+    });
+
+    const townCounts: Record<string, number> = {};
+    townCountMap.forEach((set, t) => {
+        townCounts[t] = set.size;
+    });
+
+    const towns = Array.from(townCountMap.keys()).sort((a, b) => {
+        if (a === '其他') return 1;
+        if (b === '其他') return -1;
+        const countDiff = (townCounts[b] || 0) - (townCounts[a] || 0);
+        if (countDiff !== 0) return countDiff;
+        return (townEmpMap.get(b) || 0) - (townEmpMap.get(a) || 0);
+    });
+
+    return { years, towns, townCounts, defaultYear };
 }
 
 export async function getTrendData(filters?: ReportFilters) {
@@ -745,67 +780,77 @@ export async function getRegionalDistribution(filters?: ReportFilters) {
     return result;
 }
 
-// Helper to get dropdown options
+// Helper to get dropdown options (aligned to the current validated monitoring month)
 export async function getFilterOptions() {
-    const allData = await fetchAllRawData(); // This is cached per request usually in Next.js deduping if we fetch again, but here it's function call. 
-    // For performance, we might want to optimize. But for 3500 rows it's negligible.
+    const allData = await fetchAllRawData();
+    const cleanData = applyFilters(allData);
+    const uniqueCompanyIds = new Set(cleanData.map(d => d.company_id));
+    const validMonthInfo = getValidatedLatestMonth(cleanData, cleanData, uniqueCompanyIds.size);
+    const validatedMonth = validMonthInfo?.month || null;
 
-    // Custom sort order
-    const priorityOrder = [
-        '纺织服装',
-        '电子信息',
-        '新能源新材料',
-        '农副产品深加工',
-        '生物医药化工', '生物医药（化工）', // Handle variations
-        '装备制造', '装备制造产业', // Handle variations
-        '商贸物流',
-        '其他'
-    ];
+    const snapshotRows = validatedMonth
+        ? cleanData.filter(d => d.report_month === validatedMonth)
+        : cleanData;
 
-    const getPriority = (name: string) => {
-        const index = priorityOrder.findIndex(p => name === p || name.includes(p));
-        return index !== -1 ? index : 999;
+    const getIndustryPriority = (name: string) => {
+        const idx = INDUSTRY_POLICY_ORDER.indexOf(name);
+        return idx !== -1 ? idx : INDUSTRY_POLICY_ORDER.length;
     };
 
-    // Unique Industries
-    const industries = Array.from(new Set(allData.filter(d => d.companies?.industry).map(d => d.companies.industry)))
-        .sort((a, b) => getPriority(a) - getPriority(b));
+    const industryCountMap = new Map<string, Set<string>>();
+    const townCountMap = new Map<string, Set<string>>();
+    const townEmpMap = new Map<string, number>();
 
-    // Unique Towns with Employee Count & Sorting
-    // 1. Get latest data for each company to avoid double counting
-    const companyMap = new Map();
-    allData.sort((a, b) => new Date(a.report_month).getTime() - new Date(b.report_month).getTime());
-    allData.forEach(row => {
-        if (!row.companies?.name) return;
-        companyMap.set(row.companies.name, row);
-    });
-    const latestData = Array.from(companyMap.values());
+    snapshotRows.forEach((row: any) => {
+        const comp = Array.isArray(row.companies) ? row.companies[0] : row.companies;
+        const cid = String(row.company_id || comp?.name || '');
+        if (!cid) return;
 
-    // 2. Aggregate employees by town
-    const townStats = new Map<string, number>();
-    latestData.forEach((row: any) => {
-        const town = row.companies?.town;
-        const employees = row.employees_total || 0;
-        if (town) {
-            townStats.set(town, (townStats.get(town) || 0) + employees);
+        const ind = comp?.industry;
+        if (ind) {
+            if (!industryCountMap.has(ind)) industryCountMap.set(ind, new Set());
+            industryCountMap.get(ind)!.add(cid);
         }
+
+        const town = comp?.town || '其他';
+        if (!townCountMap.has(town)) townCountMap.set(town, new Set());
+        townCountMap.get(town)!.add(cid);
+        townEmpMap.set(town, (townEmpMap.get(town) || 0) + (row.employees_total || 0));
     });
 
-    // 3. Filter and Sort
-    const sortedTowns = Array.from(townStats.entries())
-        .filter(([town, count]) => count >= 50 && town !== '其他') // Filter out small towns and 'Other' for sorting
-        .sort((a, b) => b[1] - a[1]) // Sort by employee count descending
-        .map(([town]) => town);
+    const industryCounts: Record<string, number> = {};
+    industryCountMap.forEach((set, ind) => {
+        industryCounts[ind] = set.size;
+    });
 
-    // 4. Add '其他' at the end (includes small towns implicitly in 'Other' option for UI purposes, though technically mapped to 'Other' string if needed in future)
-    // Note: The requirement is "Below 50 merge into Other". 
-    // For the filter dropdown options, we present the valid major towns. "Other" will be selectable.
-    // Ideally we should ensure '其他' is present if there are small towns.
-    const hasSmallTowns = Array.from(townStats.entries()).some(([town, count]) => count < 50) || townStats.has('其他');
+    const townCounts: Record<string, number> = {};
+    townCountMap.forEach((set, town) => {
+        townCounts[town] = set.size;
+    });
 
-    const towns = hasSmallTowns ? [...sortedTowns, '其他'] : sortedTowns;
+    const industries = Array.from(industryCountMap.keys()).sort((a, b) => {
+        const diff = getIndustryPriority(a) - getIndustryPriority(b);
+        if (diff !== 0) return diff;
+        return (industryCounts[b] || 0) - (industryCounts[a] || 0);
+    });
 
-    return { industries, towns };
+    const towns = Array.from(townCountMap.keys()).sort((a, b) => {
+        if (a === '其他') return 1;
+        if (b === '其他') return -1;
+        const countDiff = (townCounts[b] || 0) - (townCounts[a] || 0);
+        if (countDiff !== 0) return countDiff;
+        return (townEmpMap.get(b) || 0) - (townEmpMap.get(a) || 0);
+    });
+
+    let periodLabel = '';
+    if (validatedMonth) {
+        const d = new Date(validatedMonth);
+        const y = d.getFullYear();
+        const m = d.getMonth() + 1;
+        periodLabel = m === 1 ? `${y}年1月` : m === 12 ? `${y}全年` : `${y}年1–${m}月`;
+    }
+
+    return { industries, towns, industryCounts, townCounts, periodLabel };
 }
 
 export async function getEnterpriseList(page = 1, pageSize = 20, filters?: { industry?: string, town?: string, companyName?: string }) {
@@ -854,57 +899,84 @@ export async function getEnterpriseList(page = 1, pageSize = 20, filters?: { ind
 
 export async function getLatestCompaniesWithTrends() {
     const allData = await fetchAllRawData();
+    const cleanData = applyFilters(allData);
+    if (cleanData.length === 0) return [];
 
-    // Group all records by company name to calculate cumulative stats
-    const companyRecordsMap = new Map<string, any[]>();
+    const uniqueCompanyIds = new Set(cleanData.map(d => d.company_id));
+    const validMonthInfo = getValidatedLatestMonth(cleanData, cleanData, uniqueCompanyIds.size);
+    if (!validMonthInfo) return [];
 
-    allData.forEach((row: any) => {
-        if (!row.companies?.name) return;
-        const name = row.companies.name;
-        if (!companyRecordsMap.has(name)) {
-            companyRecordsMap.set(name, []);
+    const validatedMonth = validMonthInfo.month;
+    const validatedTime = new Date(validatedMonth).getTime();
+    const targetYear = new Date(validatedMonth).getFullYear().toString();
+
+    // Latest active snapshot in the validated month (strictly aligned with homepage total_enterprises & avg_employment)
+    const latestByCompany = new Map<string, any>();
+    cleanData.forEach((row: any) => {
+        if (row.report_month !== validatedMonth) return;
+        const comp = Array.isArray(row.companies) ? row.companies[0] : row.companies;
+        if (!comp?.name) return;
+        const cid = String(row.company_id || comp.name);
+        latestByCompany.set(cid, row);
+    });
+
+    // Current-year records up to validatedMonth for YTD cumulative recruitment/attrition/peak shortage
+    const yearRecordsByCompany = new Map<string, any[]>();
+    cleanData.forEach((row: any) => {
+        if (!(row.report_month || '').startsWith(targetYear)) return;
+        if (new Date(row.report_month).getTime() > validatedTime) return;
+        const comp = Array.isArray(row.companies) ? row.companies[0] : row.companies;
+        if (!comp?.name) return;
+        const cid = String(row.company_id || comp.name);
+        if (!latestByCompany.has(cid)) return;
+        if (!yearRecordsByCompany.has(cid)) {
+            yearRecordsByCompany.set(cid, []);
         }
-        companyRecordsMap.get(name)!.push(row);
+        yearRecordsByCompany.get(cid)!.push(row);
     });
 
-    return Array.from(companyRecordsMap.entries()).map(([name, records]) => {
-        // Sort records by date to get latest
-        records.sort((a, b) => new Date(a.report_month).getTime() - new Date(b.report_month).getTime());
-        const latestRecord = records[records.length - 1];
+    return Array.from(latestByCompany.entries())
+        .map(([cid, latestRecord]) => {
+            const comp = Array.isArray(latestRecord.companies)
+                ? latestRecord.companies[0]
+                : latestRecord.companies;
+            const yearRecords = yearRecordsByCompany.get(cid) || [latestRecord];
 
-        // Calculate cumulative values across all months
-        const cumulativeRecruited = records.reduce((sum, r) => sum + (r.recruited_new || 0), 0);
-        const cumulativeResigned = records.reduce((sum, r) => sum + (r.resigned_total || 0), 0);
-        const peakShortage = Math.max(...records.map(r => r.shortage_total || 0));
+            const cumulativeRecruited = yearRecords.reduce(
+                (sum, r) => sum + (r.recruited_new || 0),
+                0
+            );
+            const cumulativeResigned = yearRecords.reduce(
+                (sum, r) => sum + (r.resigned_total || 0),
+                0
+            );
+            const peakShortage = Math.max(...yearRecords.map(r => r.shortage_total || 0));
 
-        // Latest month values
-        const employees = latestRecord.employees_total || 0;
-        const monthlyRecruited = latestRecord.recruited_new || 0;
-        const monthlyResigned = latestRecord.resigned_total || 0;
-        const monthlyShortage = latestRecord.shortage_total || 0;
+            const employees = latestRecord.employees_total || 0;
+            const monthlyRecruited = latestRecord.recruited_new || 0;
+            const monthlyResigned = latestRecord.resigned_total || 0;
+            const monthlyShortage = latestRecord.shortage_total || 0;
 
-        const turnoverRate = employees > 0 ? (monthlyResigned / employees) * 100 : 0;
+            const turnoverRate = employees > 0 ? (monthlyResigned / employees) * 100 : 0;
 
-        return {
-            name: latestRecord.companies?.name,
-            industry: latestRecord.companies?.industry,
-            town: latestRecord.companies?.town,
-            employees: employees,
-            // Monthly values
-            monthlyShortage: monthlyShortage,
-            monthlyRecruited: monthlyRecruited,
-            monthlyResigned: monthlyResigned,
-            // Cumulative/Peak values
-            cumulativeRecruited: cumulativeRecruited,
-            cumulativeResigned: cumulativeResigned,
-            peakShortage: peakShortage,
-            // Keep legacy fields for backward compatibility
-            shortage: monthlyShortage,
-            recruited: monthlyRecruited,
-            resigned: monthlyResigned,
-            turnoverRate: turnoverRate
-        };
-    });
+            return {
+                name: comp?.name,
+                industry: comp?.industry,
+                town: comp?.town || '其他',
+                employees,
+                monthlyShortage,
+                monthlyRecruited,
+                monthlyResigned,
+                cumulativeRecruited,
+                cumulativeResigned,
+                peakShortage,
+                shortage: monthlyShortage,
+                recruited: monthlyRecruited,
+                resigned: monthlyResigned,
+                turnoverRate,
+            };
+        })
+        .sort((a, b) => b.employees - a.employees);
 }
 // ============================================================================
 // MULTI-YEAR TREND ANALYSIS FUNCTIONS (Phase 2)

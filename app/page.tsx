@@ -39,10 +39,11 @@ export default async function DashboardPage(props: PageProps) {
     }
 
     const searchParams = await props.searchParams;
-    const filterMeta = await getCockpitFilterMeta();
+    const rawYearParam = typeof searchParams.year === 'string' ? searchParams.year : undefined;
+    const filterMeta = await getCockpitFilterMeta(rawYearParam);
 
-    const yearParam = typeof searchParams.year === 'string' && filterMeta.years.includes(searchParams.year)
-        ? searchParams.year
+    const yearParam = rawYearParam && filterMeta.years.includes(rawYearParam)
+        ? rawYearParam
         : filterMeta.defaultYear;
     const townParam = typeof searchParams.town === 'string' && searchParams.town.trim()
         ? searchParams.town.trim()
@@ -99,6 +100,7 @@ export default async function DashboardPage(props: PageProps) {
                     <CockpitFilterBar
                         years={filterMeta.years}
                         towns={filterMeta.towns}
+                        townCounts={filterMeta.townCounts}
                         selectedYear={yearParam}
                         selectedTown={townParam}
                         defaultYear={filterMeta.defaultYear}
@@ -142,6 +144,7 @@ export default async function DashboardPage(props: PageProps) {
                 <CockpitFilterBar
                     years={filterMeta.years}
                     towns={filterMeta.towns}
+                    townCounts={filterMeta.townCounts}
                     selectedYear={yearParam}
                     selectedTown={townParam}
                     defaultYear={filterMeta.defaultYear}

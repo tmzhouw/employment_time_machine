@@ -227,7 +227,7 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
                                         <div key={comp.name} className="bg-slate-50 rounded-lg p-3">
                                             <button
                                                 onClick={() => { onClose(); router.push(`?company=${encodeURIComponent(comp.name)}`); }}
-                                                className="text-sm font-medium text-indigo-600 hover:underline text-left truncate block w-full"
+                                                className="text-sm font-medium text-blue-600 hover:underline text-left truncate block w-full"
                                             >
                                                 {idx + 1}. {comp.name}
                                             </button>
@@ -289,7 +289,7 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
                         {data.townDistribution.length > 0 && (
                             <div className="bg-slate-50 rounded-xl p-3 md:p-4">
                                 <h3 className="text-xs md:text-sm font-bold text-slate-700 mb-1.5 md:mb-2 flex items-center gap-1.5 md:gap-2">
-                                    <MapPin className="w-3.5 h-3.5 md:w-4 md:h-4 text-indigo-500" />
+                                    <MapPin className="w-3.5 h-3.5 md:w-4 md:h-4 text-blue-600" />
                                     主要分布乡镇
                                 </h3>
                                 <div className="flex flex-wrap gap-1.5">

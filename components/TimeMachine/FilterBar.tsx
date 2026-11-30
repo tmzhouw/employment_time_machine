@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Filter } from 'lucide-react';
+import { GovSelect } from '@/components/ui/GovSelect';
 
 interface FilterBarProps {
     options: {
@@ -26,44 +27,49 @@ export function FilterBar({ options }: FilterBarProps) {
             params.set(key, value);
         }
 
-        router.push(`/?${params.toString()}`);
+        const qs = params.toString();
+        router.push(qs ? `/?${qs}` : '/');
     };
 
     return (
-        <div className="bg-white border-b border-gray-200 px-6 py-3 flex items-center gap-4 sticky top-[72px] z-10 shadow-sm">
-            <div className="flex items-center gap-2 text-gray-500 text-sm font-medium">
+        <div className="bg-white border-b border-slate-200 px-6 py-3 flex items-center gap-3 sticky top-[68px] z-10 shadow-xs flex-wrap">
+            <div className="flex items-center gap-2 text-slate-500 text-sm font-medium">
                 <Filter size={16} />
-                <span>全局筛选:</span>
+                <span>全局筛选：</span>
             </div>
 
-            {/* Industry Filter */}
-            <select
+            <GovSelect
+                ariaLabel="按行业筛选"
                 value={currentIndustry}
-                onChange={(e) => handleFilterChange('industry', e.target.value)}
-                className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2 min-w-[150px]"
-            >
-                <option value="全部">所有行业</option>
-                {options.industries.map((ind) => (
-                    <option key={ind} value={ind}>{ind}</option>
-                ))}
-            </select>
+                onChange={(val) => handleFilterChange('industry', val)}
+                options={[
+                    { value: '全部', label: '所有行业' },
+                    ...options.industries.map((ind) => ({ value: ind, label: ind })),
+                ]}
+                size="sm"
+                highlightActive
+                className="w-[168px]"
+            />
 
-            {/* Town Filter */}
-            <select
+            <GovSelect
+                ariaLabel="按乡镇筛选"
                 value={currentTown}
-                onChange={(e) => handleFilterChange('town', e.target.value)}
-                className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2 min-w-[150px]"
-            >
-                <option value="全部">所有乡镇</option>
-                {options.towns.map((town) => (
-                    <option key={town} value={town}>{town}</option>
-                ))}
-            </select>
+                onChange={(val) => handleFilterChange('town', val)}
+                options={[
+                    { value: '全部', label: '所有乡镇' },
+                    ...options.towns.map((t) => ({ value: t, label: t })),
+                ]}
+                size="sm"
+                highlightActive
+                searchPlaceholder="搜索乡镇…"
+                className="w-[168px]"
+            />
 
             {(currentIndustry !== '全部' || currentTown !== '全部') && (
                 <button
+                    type="button"
                     onClick={() => router.push('/')}
-                    className="text-xs text-blue-600 hover:text-blue-800 underline ml-2"
+                    className="text-xs text-blue-600 hover:text-blue-800 font-medium underline ml-1 cursor-pointer"
                 >
                     清除筛选
                 </button>

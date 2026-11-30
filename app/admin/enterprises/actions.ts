@@ -8,7 +8,12 @@ import { invalidateDataCache } from '@/lib/data';
 import bcrypt from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
 
-export async function getEnterprises(page: number = 1, search: string = '') {
+export async function getEnterprises(
+    page: number = 1,
+    search: string = '',
+    town: string = '',
+    industry: string = ''
+) {
     const session = await getSession();
     if (!session || (session.user.role !== 'SUPER_ADMIN' && session.user.role !== 'TOWN_ADMIN')) {
         throw new Error('Unauthorized');
@@ -18,22 +23,59 @@ export async function getEnterprises(page: number = 1, search: string = '') {
     const offset = (page - 1) * pageSize;
     const isTownAdmin = session.user.role === 'TOWN_ADMIN';
     const cleanSearch = search.trim();
+    const cleanTown = town && town !== '全部' ? town.trim() : '';
+    const cleanIndustry = industry && industry !== '全部' ? industry.trim() : '';
     const pool = getPgPool();
 
     if (pool) {
-        const conditions: string[] = ["c.name NOT ILIKE 'Security Test Corp%'"];
-        const params: any[] = [];
+        const baseConditions: string[] = ["c.name NOT ILIKE 'Security Test Corp%'"];
+        const baseParams: any[] = [];
 
         if (isTownAdmin) {
             if (session.user.town) {
-                params.push(session.user.id, session.user.town);
-                conditions.push(`(c.manager_id = $${params.length - 1} OR c.town = $${params.length})`);
+                baseParams.push(session.user.id, session.user.town);
+                baseConditions.push(`(c.manager_id = $${baseParams.length - 1} OR c.town = $${baseParams.length})`);
             } else {
-                params.push(session.user.id);
-                conditions.push(`c.manager_id = $${params.length}`);
+                baseParams.push(session.user.id);
+                baseConditions.push(`c.manager_id = $${baseParams.length}`);
             }
         }
 
+        const baseWhere = `WHERE ${baseConditions.join(' AND ')}`;
+        const [townAggRes, indAggRes, managersRes] = await Promise.all([
+            pool.query(
+                `SELECT c.town, COUNT(*)::int AS cnt FROM companies c ${baseWhere} GROUP BY c.town ORDER BY cnt DESC`,
+                baseParams
+            ),
+            pool.query(
+                `SELECT c.industry, COUNT(*)::int AS cnt FROM companies c ${baseWhere} GROUP BY c.industry ORDER BY cnt DESC`,
+                baseParams
+            ),
+            pool.query(
+                `SELECT id, username FROM auth_users WHERE role = 'TOWN_ADMIN' AND is_active = true ORDER BY username ASC`
+            ),
+        ]);
+
+        const townCounts: Record<string, number> = {};
+        townAggRes.rows.forEach((r: any) => {
+            if (r.town) townCounts[r.town] = r.cnt;
+        });
+        const industryCounts: Record<string, number> = {};
+        indAggRes.rows.forEach((r: any) => {
+            if (r.industry) industryCounts[r.industry] = r.cnt;
+        });
+
+        const conditions = [...baseConditions];
+        const params = [...baseParams];
+
+        if (cleanTown) {
+            params.push(cleanTown);
+            conditions.push(`c.town = $${params.length}`);
+        }
+        if (cleanIndustry) {
+            params.push(cleanIndustry);
+            conditions.push(`c.industry = $${params.length}`);
+        }
         if (cleanSearch) {
             params.push(`%${cleanSearch}%`);
             conditions.push(`(c.name ILIKE $${params.length} OR c.contact_phone ILIKE $${params.length})`);
@@ -44,7 +86,13 @@ export async function getEnterprises(page: number = 1, search: string = '') {
         const totalCount = countRes.rows[0]?.total || 0;
 
         if (totalCount === 0) {
-            return { companies: [], managers: [], totalCount: 0 };
+            return {
+                companies: [],
+                managers: managersRes.rows,
+                totalCount: 0,
+                townCounts,
+                industryCounts,
+            };
         }
 
         const listParams = [...params, pageSize, offset];
@@ -61,19 +109,15 @@ export async function getEnterprises(page: number = 1, search: string = '') {
         const companies = compRes.rows;
         const companyIds = companies.map((c: any) => c.id);
 
-        const [usersRes, managersRes] = await Promise.all([
+        const usersRes =
             companyIds.length > 0
-                ? pool.query(
+                ? await pool.query(
                       `SELECT id, company_id, username, is_active, last_login
                        FROM auth_users
                        WHERE role = 'ENTERPRISE' AND company_id = ANY($1::uuid[])`,
                       [companyIds]
                   )
-                : Promise.resolve({ rows: [] }),
-            pool.query(
-                `SELECT id, username FROM auth_users WHERE role = 'TOWN_ADMIN' AND is_active = true ORDER BY username ASC`
-            ),
-        ]);
+                : { rows: [] };
 
         const userMap = new Map(usersRes.rows.map((u: any) => [u.company_id, u]));
         return {
@@ -85,11 +129,26 @@ export async function getEnterprises(page: number = 1, search: string = '') {
             })),
             managers: managersRes.rows,
             totalCount,
+            townCounts,
+            industryCounts,
         };
     }
 
     const from = offset;
     const to = from + pageSize - 1;
+
+    let metaQuery = supabaseAdmin
+        .from('companies')
+        .select('town, industry')
+        .not('name', 'ilike', 'Security Test Corp%');
+
+    if (isTownAdmin) {
+        if (session.user.town) {
+            metaQuery = metaQuery.or(`manager_id.eq.${session.user.id},town.eq.${session.user.town}`);
+        } else {
+            metaQuery = metaQuery.eq('manager_id', session.user.id);
+        }
+    }
 
     let query = supabaseAdmin
         .from('companies')
@@ -110,29 +169,19 @@ export async function getEnterprises(page: number = 1, search: string = '') {
         }
     }
 
+    if (cleanTown) {
+        query = query.eq('town', cleanTown);
+    }
+    if (cleanIndustry) {
+        query = query.eq('industry', cleanIndustry);
+    }
     if (cleanSearch) {
         query = query.or(`name.ilike.%${cleanSearch}%,contact_phone.ilike.%${cleanSearch}%`);
     }
 
-    const { data: companies, count, error } = await query
-        .order('created_at', { ascending: false })
-        .range(from, to);
-
-    if (error) throw new Error(error.message);
-
-    if (!companies || companies.length === 0) {
-        return { companies: [], managers: [], totalCount: count || 0 };
-    }
-
-    const companyIds = companies.map(c => c.id);
-
-    const [usersResp, managersResp] = await Promise.all([
-        supabaseAdmin
-            .from('auth_users')
-            .select('id, company_id, username, is_active, last_login')
-            .eq('role', 'ENTERPRISE')
-            .in('company_id', companyIds),
-
+    const [{ data: metaRows }, { data: companies, count, error }, managersResp] = await Promise.all([
+        metaQuery,
+        query.order('created_at', { ascending: false }).range(from, to),
         supabaseAdmin
             .from('auth_users')
             .select('id, username')
@@ -140,20 +189,43 @@ export async function getEnterprises(page: number = 1, search: string = '') {
             .eq('is_active', true),
     ]);
 
-    if (usersResp.error) throw new Error(usersResp.error.message);
+    if (error) throw new Error(error.message);
     if (managersResp.error) throw new Error(managersResp.error.message);
 
-    const userMap = new Map((usersResp.data || []).map(u => [u.company_id, u]));
+    const townCounts: Record<string, number> = {};
+    const industryCounts: Record<string, number> = {};
+    (metaRows || []).forEach((r: any) => {
+        if (r.town) townCounts[r.town] = (townCounts[r.town] || 0) + 1;
+        if (r.industry) industryCounts[r.industry] = (industryCounts[r.industry] || 0) + 1;
+    });
+
     const managers = managersResp.data || [];
 
+    if (!companies || companies.length === 0) {
+        return { companies: [], managers, totalCount: count || 0, townCounts, industryCounts };
+    }
+
+    const companyIds = companies.map((c) => c.id);
+    const usersResp = await supabaseAdmin
+        .from('auth_users')
+        .select('id, company_id, username, is_active, last_login')
+        .eq('role', 'ENTERPRISE')
+        .in('company_id', companyIds);
+
+    if (usersResp.error) throw new Error(usersResp.error.message);
+
+    const userMap = new Map((usersResp.data || []).map((u) => [u.company_id, u]));
+
     return {
-        companies: companies.map(c => ({
+        companies: companies.map((c) => ({
             ...c,
             manager_username: c.auth_users?.username || '未分配',
             auth: userMap.get(c.id) || null,
         })),
         managers,
         totalCount: count || 0,
+        townCounts,
+        industryCounts,
     };
 }
 

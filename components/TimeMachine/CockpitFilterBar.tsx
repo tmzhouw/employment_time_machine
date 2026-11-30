@@ -1,12 +1,15 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Calendar, MapPin, RotateCcw } from 'lucide-react';
 import clsx from 'clsx';
+import { GovSelect, GovSelectOption } from '@/components/ui/GovSelect';
 
 interface CockpitFilterBarProps {
     years: string[];
     towns: string[];
+    townCounts?: Record<string, number>;
     selectedYear: string;
     selectedTown: string;
     defaultYear: string;
@@ -17,6 +20,7 @@ interface CockpitFilterBarProps {
 export function CockpitFilterBar({
     years,
     towns,
+    townCounts,
     selectedYear,
     selectedTown,
     defaultYear,
@@ -38,6 +42,20 @@ export function CockpitFilterBar({
     };
 
     const isFiltered = selectedYear !== defaultYear || selectedTown !== '全部';
+
+    const townSelectOptions = useMemo<GovSelectOption[]>(() => {
+        const allCount = townCounts
+            ? Object.values(townCounts).reduce((sum, n) => sum + n, 0)
+            : undefined;
+        return [
+            { value: '全部', label: '全市汇总（全部乡镇）', count: allCount },
+            ...towns.map((t) => ({
+                value: t,
+                label: t,
+                count: townCounts?.[t],
+            })),
+        ];
+    }, [towns, townCounts]);
 
     return (
         <div className="bg-white rounded-2xl border border-slate-100 shadow-xs px-4 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -72,26 +90,23 @@ export function CockpitFilterBar({
             {/* 右侧：乡镇区域筛选 + 当前口径提示 + 重置按钮 */}
             <div className="flex items-center gap-2.5 flex-wrap justify-between lg:justify-end">
                 <div className="flex items-center gap-2">
-                    <label
-                        htmlFor="cockpit-town-select"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 shrink-0"
-                    >
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 shrink-0">
                         <MapPin className="w-4 h-4 text-amber-500" />
                         辖区筛选
-                    </label>
-                    <select
+                    </span>
+                    <GovSelect
                         id="cockpit-town-select"
+                        ariaLabel="辖区筛选"
                         value={selectedTown}
-                        onChange={(e) => applyFilter(selectedYear, e.target.value)}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-xs md:text-sm font-semibold text-slate-800 cursor-pointer"
-                    >
-                        <option value="全部">全市汇总（全部乡镇）</option>
-                        {towns.map((t) => (
-                            <option key={t} value={t}>
-                                {t}
-                            </option>
-                        ))}
-                    </select>
+                        onChange={(nextTown) => applyFilter(selectedYear, nextTown)}
+                        options={townSelectOptions}
+                        size="sm"
+                        highlightActive
+                        defaultValueForHighlight="全部"
+                        searchPlaceholder="搜索乡镇名称…"
+                        minMenuWidth={276}
+                        className="w-[205px] sm:w-[216px]"
+                    />
                 </div>
 
                 <div className="text-xs text-slate-500 bg-blue-50/70 border border-blue-100 rounded-full px-3 py-1 font-medium">

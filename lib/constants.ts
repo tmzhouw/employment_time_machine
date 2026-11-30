@@ -11,6 +11,62 @@ export const INDUSTRY_POLICY_ORDER: string[] = [
     '其他',
 ];
 
+// 天门市全辖区乡镇（街道、园区、农场）标准名录（按重点工业企业集聚度排序）
+export const TIANMEN_TOWNS: string[] = [
+    '侯口',
+    '多祥',
+    '岳口',
+    '小板',
+    '皂市',
+    '竟陵',
+    '杨林',
+    '横林',
+    '黄潭',
+    '九真',
+    '汪场',
+    '蒋湖',
+    '马湾',
+    '干驿',
+    '渔薪',
+    '张港',
+    '多宝',
+    '石家河',
+    '佛子山',
+    '彭市',
+    '胡市',
+    '卢市',
+    '拖市',
+    '麻洋',
+    '净潭',
+    '沉湖',
+    '其他',
+];
+
+/** 合并标准字典与数据库实有值，避免漏掉任何历史或新增选项 */
+export function mergeStandardOptions(standard: string[], dynamic: string[] = []): string[] {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    const withoutOther = standard.filter((item) => item !== '其他');
+
+    for (const item of withoutOther) {
+        if (item && !seen.has(item)) {
+            seen.add(item);
+            result.push(item);
+        }
+    }
+    for (const item of dynamic) {
+        const trimmed = item?.trim();
+        if (trimmed && trimmed !== '其他' && !seen.has(trimmed)) {
+            seen.add(trimmed);
+            result.push(trimmed);
+        }
+    }
+    if (standard.includes('其他') || dynamic.includes('其他')) {
+        result.push('其他');
+    }
+    return result;
+}
+
 export interface IndustryPolicyMeta {
     tag: '一主' | '两新' | '三支撑' | null;
     fullLabel: string | null;

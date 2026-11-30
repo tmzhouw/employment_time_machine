@@ -24,6 +24,7 @@ import {
     downloadExcelTemplate,
     type ParsedExcelReportRow,
 } from '@/lib/excel-parser';
+import { GovSelect, GovSelectOption } from '@/components/ui/GovSelect';
 
 export default function AdminClient({ initialData, reportMonth }: { initialData: any[]; reportMonth: string }) {
     const router = useRouter();
@@ -75,12 +76,18 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
         return parseInt(yearStr) === now.getFullYear() && parseInt(monthStr) === (now.getMonth() + 1);
     };
 
-    const townOptions = useMemo(() => {
-        const set = new Set<string>();
+    const townSelectOptions = useMemo<GovSelectOption[]>(() => {
+        const countMap = new Map<string, number>();
         initialData.forEach((r) => {
-            if (r.town) set.add(r.town);
+            if (r.town) {
+                countMap.set(r.town, (countMap.get(r.town) || 0) + 1);
+            }
         });
-        return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-CN'));
+        const sorted = Array.from(countMap.entries()).sort((a, b) => b[1] - a[1]);
+        return [
+            { value: '全部', label: '全部乡镇', count: initialData.length },
+            ...sorted.map(([t, cnt]) => ({ value: t, label: t, count: cnt })),
+        ];
     }, [initialData]);
 
     const statusOrder: Record<string, number> = { SUBMITTED: 0, REJECTED: 1, PENDING: 2, APPROVED: 3 };
@@ -380,19 +387,16 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                         )}
                     </div>
                     <div className="flex items-center gap-2.5 w-full lg:w-auto flex-wrap">
-                        <select
-                            aria-label="按乡镇筛选"
+                        <GovSelect
+                            ariaLabel="按乡镇筛选"
                             value={selectedTown}
-                            onChange={(e) => setSelectedTown(e.target.value)}
-                            className="px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white text-slate-700 font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none cursor-pointer"
-                        >
-                            <option value="全部">全部乡镇</option>
-                            {townOptions.map((t) => (
-                                <option key={t} value={t}>
-                                    {t}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(val) => setSelectedTown(val)}
+                            options={townSelectOptions}
+                            highlightActive
+                            searchPlaceholder="搜索乡镇…"
+                            minMenuWidth={200}
+                            className="w-[152px]"
+                        />
                         <div className="relative flex-1 min-w-[200px] sm:w-64">
                             <input
                                 type="text"
@@ -494,7 +498,7 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                                                     setShowRejectForm(false);
                                                     setRejectReason('');
                                                 }}
-                                                className="text-indigo-600 hover:text-indigo-900 flex items-center gap-1 text-sm font-medium p-1.5 hover:bg-indigo-50 rounded-md transition-colors border border-transparent hover:border-indigo-100 shadow-sm shadow-transparent hover:shadow-indigo-100/50"
+                                                className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-md transition-colors border border-transparent hover:border-blue-100 cursor-pointer"
                                             >
                                                 <Edit2 className="w-4 h-4" /> {r.status === 'APPROVED' ? '修正' : r.status === 'REJECTED' ? '重审' : '去审核'}
                                             </button>
@@ -520,7 +524,7 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                     <div className="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
                         <div className="px-6 py-5 border-b border-gray-100 flex justify-between items-center bg-slate-50/50 sticky top-0 z-10">
                             <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                                <Edit2 className="w-5 h-5 text-indigo-600" />人工审核与校准
+                                <Edit2 className="w-5 h-5 text-blue-600" />人工审核与校准
                             </h3>
                             <button onClick={() => { setEditingReport(null); setShowRejectForm(false); }} className="text-gray-400 hover:text-gray-600 transition-colors text-xl">×</button>
                         </div>
@@ -541,10 +545,10 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                             </div>
 
                             {/* Reference Number */}
-                            <div className="flex items-center gap-2 text-sm bg-indigo-50/50 p-3 rounded-lg border border-indigo-100/50">
+                            <div className="flex items-center gap-2 text-sm bg-blue-50/60 p-3 rounded-lg border border-blue-100">
                                 <span className="text-gray-500">📊 参考数据：</span>
                                 <span className="font-medium text-gray-700">
-                                    上月末在职 <span className="font-bold text-indigo-700">{editingReport.prevEmployees || 0}</span> 人
+                                    上月末在职 <span className="font-bold text-blue-700">{editingReport.prevEmployees || 0}</span> 人
                                 </span>
                             </div>
 
@@ -598,7 +602,7 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                                                             const currentResigned = parseInt(resignedTotal || '0', 10);
                                                             setCorrectedEmployees(Math.max(0, base + currentNew - currentResigned).toString());
                                                         }}
-                                                        className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all font-mono"
+                                                        className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all font-mono"
                                                     />
                                                     <span className="absolute right-3 top-2 text-gray-400 text-xs mt-0.5">人</span>
                                                 </div>
@@ -629,7 +633,7 @@ export default function AdminClient({ initialData, reportMonth }: { initialData:
                                                 <span className="block text-xs font-bold text-gray-600">本月末在职总数</span>
                                                 <span className="block text-[10px] text-gray-400">系统自动推算 (不可改)</span>
                                             </div>
-                                            <div className="text-2xl font-mono font-bold text-indigo-700">
+                                            <div className="text-2xl font-mono font-bold text-blue-700">
                                                 {correctedEmployees}
                                             </div>
                                         </div>
