@@ -343,7 +343,10 @@ export function ReportConclusion(props: ReportConclusionProps) {
     return (
         <section className="mb-8 print:mb-10 page-break-inside-avoid">
             <div className="flex items-center justify-between pb-2 mb-4 border-b-2 border-[#1e3a5f]">
-                <h2 className="report-section-title border-b-0 pb-0 text-xl sm:text-2xl">
+                <h2
+                    style={{ fontFamily: 'var(--font-noto-serif)' }}
+                    className="text-xl sm:text-2xl font-semibold text-[#1e3a5f]"
+                >
                     七、结论与建议
                 </h2>
                 <div className="flex items-center gap-2 no-print print:hidden">
@@ -374,7 +377,7 @@ export function ReportConclusion(props: ReportConclusionProps) {
             </div>
 
             {mode === 'template' ? (
-                <div>
+                <div id="report-conclusion-export">
                     <div className="mb-6">
                         <h3 className="text-sm sm:text-base font-bold text-[#2c5282] mb-3">
                             （一）主要结论
@@ -440,7 +443,7 @@ export function ReportConclusion(props: ReportConclusionProps) {
                                 </div>
                             )}
 
-                            <div className="space-y-2">
+                            <div id="report-conclusion-export" className="space-y-2">
                                 {renderMarkdown(aiText)}
                                 {isGenerating && (
                                     <div className="flex items-center gap-2 text-xs text-blue-600 font-medium pl-8 py-2 animate-pulse no-print">

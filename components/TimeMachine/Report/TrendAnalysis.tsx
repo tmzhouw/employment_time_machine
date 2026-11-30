@@ -51,7 +51,10 @@ export function TrendAnalysis({ data, lineData, dataYear, periodInfo }: TrendPro
                 <h3 className="text-sm font-bold text-[#2c5282] mb-2.5">
                     图1：{titleScope}在岗员工规模变化趋势
                 </h3>
-                <div className="h-[210px] sm:h-[245px] w-full border border-slate-200/80 rounded-xl p-2 sm:p-4 bg-white print:h-[215px]">
+                <div
+                    data-word-chart="trend-line"
+                    className="h-[210px] sm:h-[245px] w-full border border-slate-200/80 rounded-xl p-2 sm:p-4 bg-white print:h-[215px]"
+                >
                     <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={chartLineData}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
@@ -86,7 +89,10 @@ export function TrendAnalysis({ data, lineData, dataYear, periodInfo }: TrendPro
                 <h3 className="text-sm font-bold text-[#2c5282] mb-2.5">
                     图2：{titleScope}各月新招与流失人数对比
                 </h3>
-                <div className="h-[210px] sm:h-[245px] w-full border border-slate-200/80 rounded-xl p-2 sm:p-4 bg-white print:h-[215px]">
+                <div
+                    data-word-chart="trend-bar"
+                    className="h-[210px] sm:h-[245px] w-full border border-slate-200/80 rounded-xl p-2 sm:p-4 bg-white print:h-[215px]"
+                >
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={data}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />

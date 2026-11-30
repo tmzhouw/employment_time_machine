@@ -144,7 +144,10 @@ export function IndustryAnalysis({
                             <h4 className="text-xs sm:text-sm font-semibold mb-2 text-slate-600">
                                 {industry.name}产业期内各月在岗用工趋势
                             </h4>
-                            <div className="h-[155px] w-full bg-white rounded-lg border border-slate-200/70 p-2">
+                            <div
+                                data-word-chart={`pillar-${idx}`}
+                                className="h-[155px] w-full bg-white rounded-lg border border-slate-200/70 p-2"
+                            >
                                 <ResponsiveContainer width="100%" height="100%">
                                     <BarChart data={chartSeries}>
                                         <CartesianGrid

@@ -23,9 +23,13 @@ export async function POST(req: Request) {
 
     let model;
     if (process.env.DEEPSEEK_API_KEY) {
+        const rawBase = (process.env.DEEPSEEK_API_BASE || 'https://api.deepseek.com/v1')
+            .trim()
+            .replace(/\/+$/, '');
+        const baseURL = rawBase.endsWith('/v1') ? rawBase : `${rawBase}/v1`;
         const deepseek = createOpenAI({
-            baseURL: process.env.DEEPSEEK_API_BASE || 'https://api.deepseek.com/v1',
-            apiKey: process.env.DEEPSEEK_API_KEY,
+            baseURL,
+            apiKey: process.env.DEEPSEEK_API_KEY.trim(),
         });
         model = deepseek.chat('deepseek-chat');
     } else if (process.env.OPENAI_API_KEY) {
@@ -53,5 +57,10 @@ export async function POST(req: Request) {
     - 严禁编造数据，所有分析必须基于提供的上下文。`,
     });
 
-    return result.toTextStreamResponse();
+    return result.toTextStreamResponse({
+        headers: {
+            'X-Accel-Buffering': 'no',
+            'Cache-Control': 'no-cache, no-transform',
+        },
+    });
 }

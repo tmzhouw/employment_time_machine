@@ -33,12 +33,16 @@ export async function POST(req: Request) {
         // 1. 使用内置官方战略参考库
         const policyReference = TIANMEN_OFFICIAL_STRATEGIES;
 
-        // 2. Setup the AI model
+        // 2. Setup the AI model (normalize baseURL so both https://api.deepseek.com and .../v1 work)
         let model;
         if (process.env.DEEPSEEK_API_KEY) {
+            const rawBase = (process.env.DEEPSEEK_API_BASE || 'https://api.deepseek.com/v1')
+                .trim()
+                .replace(/\/+$/, '');
+            const baseURL = rawBase.endsWith('/v1') ? rawBase : `${rawBase}/v1`;
             const deepseek = createOpenAI({
-                baseURL: process.env.DEEPSEEK_API_BASE || 'https://api.deepseek.com/v1',
-                apiKey: process.env.DEEPSEEK_API_KEY,
+                baseURL,
+                apiKey: process.env.DEEPSEEK_API_KEY.trim(),
             });
             model = deepseek.chat('deepseek-chat');
         } else if (process.env.OPENAI_API_KEY) {
@@ -145,7 +149,12 @@ ${policyReference}
             temperature: 0.3,
         });
 
-        return result.toTextStreamResponse();
+        return result.toTextStreamResponse({
+            headers: {
+                'X-Accel-Buffering': 'no',
+                'Cache-Control': 'no-cache, no-transform',
+            },
+        });
     } catch (error: any) {
         return new Response(JSON.stringify({ error: error.message }), {
             status: 500,

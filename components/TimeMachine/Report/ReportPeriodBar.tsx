@@ -6,6 +6,7 @@ import { Calendar, Printer, FileCheck2, Sparkles } from 'lucide-react';
 import clsx from 'clsx';
 import { WordExportButton } from './WordExportButton';
 import type { ReportPeriodKey, ReportPeriodOption } from '@/lib/report-engine';
+import type { WordReportExportPayload } from '@/lib/word-report-builder';
 
 interface ReportPeriodBarProps {
     years: string[];
@@ -14,6 +15,7 @@ interface ReportPeriodBarProps {
     periodOptions: ReportPeriodOption[];
     exportFilenameBase: string;
     periodLabel: string;
+    reportData?: WordReportExportPayload;
 }
 
 export function ReportPeriodBar({
@@ -23,6 +25,7 @@ export function ReportPeriodBar({
     periodOptions,
     exportFilenameBase,
     periodLabel,
+    reportData,
 }: ReportPeriodBarProps) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
@@ -80,7 +83,11 @@ export function ReportPeriodBar({
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
-                        <WordExportButton filenameBase={exportFilenameBase} inline />
+                        <WordExportButton
+                            filenameBase={exportFilenameBase}
+                            reportData={reportData}
+                            inline
+                        />
                         <button
                             type="button"
                             onClick={() => window.print()}

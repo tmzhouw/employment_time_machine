@@ -3,6 +3,10 @@
 import React, { useState } from 'react';
 import { FileText, Loader2 } from 'lucide-react';
 import clsx from 'clsx';
+import {
+    exportStructuredOfficialWord,
+    type WordReportExportPayload,
+} from '@/lib/word-report-builder';
 
 export async function exportReportDomToWord(filenameBase = '天门市用工情况分析报告') {
     const reportElement = document.getElementById('report-content');
@@ -104,9 +108,11 @@ export async function exportReportDomToWord(filenameBase = '天门市用工情�
 export function WordExportButton({
     filenameBase = `天门市就业报告_${new Date().toISOString().split('T')[0]}`,
     inline = false,
+    reportData,
 }: {
     filenameBase?: string;
     inline?: boolean;
+    reportData?: WordReportExportPayload;
 }) {
     const [isExporting, setIsExporting] = useState(false);
 
@@ -114,7 +120,11 @@ export function WordExportButton({
         if (isExporting) return;
         try {
             setIsExporting(true);
-            await exportReportDomToWord(filenameBase);
+            if (reportData) {
+                await exportStructuredOfficialWord(reportData);
+            } else {
+                await exportReportDomToWord(filenameBase);
+            }
         } catch (error) {
             console.error('Export failed:', error);
         } finally {

@@ -34,7 +34,7 @@ export function TownAnalysis({
                 五、区域分布分析
             </h2>
 
-            <div className="mb-6">
+            <div className="mb-6" data-word-chart="town-bar">
                 <TownComparisonChart
                     data={chartData}
                     title={`图4：各乡镇（园区）${endLabel}在岗用工规模对比`}

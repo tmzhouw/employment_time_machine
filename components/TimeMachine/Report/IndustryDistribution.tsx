@@ -39,7 +39,10 @@ export function IndustryDistribution({ data, totalEmployees }: IndustryDistProps
                     <h3 className="text-sm font-bold text-[#2c5282] mb-2.5">
                         图3：各行业在岗用工规模占比
                     </h3>
-                    <div className="h-[290px] w-full border border-slate-200/80 rounded-xl bg-white p-2">
+                    <div
+                        data-word-chart="industry-pie"
+                        className="h-[290px] w-full border border-slate-200/80 rounded-xl bg-white p-2"
+                    >
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
                                 <Pie

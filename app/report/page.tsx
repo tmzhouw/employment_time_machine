@@ -75,6 +75,17 @@ export default async function ReportPage(props: ReportPageProps) {
                     periodOptions={periodOptions}
                     exportFilenameBase={periodInfo.exportFilenameBase}
                     periodLabel={periodInfo.periodLabel}
+                    reportData={{
+                        periodInfo,
+                        summary,
+                        quarterlyBreakdown,
+                        barTrendData,
+                        distData,
+                        industryData,
+                        townData,
+                        talentData,
+                        salaryBenchmarks,
+                    }}
                 />
 
                 {/* A4 公文正文画布 */}
