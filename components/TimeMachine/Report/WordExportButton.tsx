@@ -3,10 +3,6 @@
 import React, { useState } from 'react';
 import { FileText, Loader2 } from 'lucide-react';
 import clsx from 'clsx';
-import {
-    exportStructuredOfficialWord,
-    type WordReportExportPayload,
-} from '@/lib/word-report-builder';
 
 export async function exportReportDomToWord(filenameBase = '天门市用工情况分析报告') {
     const reportElement = document.getElementById('report-content');
@@ -107,12 +103,8 @@ export async function exportReportDomToWord(filenameBase = '天门市用工情�
 
 export function WordExportButton({
     filenameBase = `天门市就业报告_${new Date().toISOString().split('T')[0]}`,
-    inline = false,
-    reportData,
 }: {
     filenameBase?: string;
-    inline?: boolean;
-    reportData?: WordReportExportPayload;
 }) {
     const [isExporting, setIsExporting] = useState(false);
 
@@ -120,35 +112,13 @@ export function WordExportButton({
         if (isExporting) return;
         try {
             setIsExporting(true);
-            if (reportData) {
-                await exportStructuredOfficialWord(reportData);
-            } else {
-                await exportReportDomToWord(filenameBase);
-            }
+            await exportReportDomToWord(filenameBase);
         } catch (error) {
             console.error('Export failed:', error);
         } finally {
             setIsExporting(false);
         }
     };
-
-    if (inline) {
-        return (
-            <button
-                type="button"
-                onClick={handleExport}
-                disabled={isExporting}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 text-xs sm:text-sm font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-60 whitespace-nowrap"
-            >
-                {isExporting ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                    <FileText className="w-4 h-4" />
-                )}
-                <span>{isExporting ? '生成中…' : '导出 Word 公文'}</span>
-            </button>
-        );
-    }
 
     return (
         <button

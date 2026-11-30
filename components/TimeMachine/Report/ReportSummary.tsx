@@ -33,7 +33,7 @@ export function ReportSummary({
     periodInfo,
 }: ReportSummaryProps) {
     const townText =
-        topTowns.length >= 2 ? `${topTowns[0]}、${topTowns[1]}` : topTowns[0] || '重点乡镇';
+        topTowns.length >= 2 ? `${topTowns[0]}和${topTowns[1]}` : topTowns[0] || '重点乡镇';
 
     const scopeText = periodInfo?.shortScopeText || '全年';
     const endLabel = periodInfo?.endPointLabel || '期末';
@@ -42,65 +42,71 @@ export function ReportSummary({
 
     const netText =
         netGrowth > 0
-            ? `较${baseLabel}净增`
+            ? `较${baseLabel}净增长`
             : netGrowth < 0
-              ? `较${baseLabel}净减`
-              : `较${baseLabel}持平，变动`;
+              ? `较${baseLabel}净减少`
+              : `较${baseLabel}基本持平，变动`;
 
     return (
-        <section className="mb-8 sm:mb-10">
-            <h2 className="report-section-title text-xl sm:text-2xl pb-2 mb-4 sm:mb-5">
+        <section className="mb-8 sm:mb-10 md:mb-12">
+            <h2 className="report-section-title text-xl sm:text-2xl pb-2 mb-4 sm:mb-6">
                 摘 要
             </h2>
-            <div className="p-4 sm:p-6 rounded-xl leading-relaxed text-sm sm:text-base bg-slate-50/90 border border-slate-200 text-slate-700 space-y-3">
-                <p className="indent-8">
-                    本报告立足<span className="font-semibold text-slate-900">{periodText}</span>对天门市
-                    <span className="data-highlight"> {totalCompanies}家 </span>
-                    重点工业企业的月度直报监测数据，围绕全市用工总体规模、月度流动轨迹、“一主两新三支撑”重点产业与乡镇集聚格局、紧缺岗位需求及下阶段服务重点展开系统研判。
+            <div className="p-4 sm:p-6 rounded leading-relaxed text-sm sm:text-base bg-gray-50 border border-gray-200 text-gray-700">
+                <p className="mb-3 sm:mb-4">
+                    本报告立足{periodText}对天门市
+                    <span className="data-highlight">{totalCompanies}家</span>
+                    重点工业企业的用工情况实时跟踪调查，结合乐业天门、天门直聘网等公共就业服务数据，对全市用工现状、产业特色、人才需求及发展趋势进行了系统分析。
                 </p>
 
-                <p className="indent-8">
-                    监测显示，截至{endLabel}全市重点工业企业在岗用工总规模达
-                    <span className="data-highlight"> {totalEmployees.toLocaleString()}人</span>
+                <p className="mb-3 sm:mb-4">
+                    调查显示，截至{endLabel}全市重点工业企业用工总规模达
+                    <span className="data-highlight">{totalEmployees.toLocaleString()}人</span>
                     {typeof avgEmployees === 'number' && avgEmployees > 0 && (
                         <>
                             （期内月均在岗
-                            <span className="data-highlight"> {avgEmployees.toLocaleString()}人</span>）
+                            <span className="data-highlight">
+                                {avgEmployees.toLocaleString()}人
+                            </span>
+                            ）
                         </>
                     )}
-                    ；{scopeText}累计新招入职
-                    <span className="data-highlight"> {newHires.toLocaleString()}人</span>
+                    。{scopeText}累计新招员工
+                    <span className="data-highlight">{newHires.toLocaleString()}人</span>
                     {typeof totalResigned === 'number' && (
                         <>
                             ，离职流失
-                            <span className="data-highlight"> {totalResigned.toLocaleString()}人</span>
+                            <span className="data-highlight">
+                                {totalResigned.toLocaleString()}人
+                            </span>
                         </>
                     )}
-                    ，在岗规模{netText}
-                    <span className="data-highlight"> {Math.abs(netGrowth).toLocaleString()}人</span>（
-                    {growthRate >= 0 ? '+' : ''}
-                    <span className="data-highlight">{growthRate}%</span>）
+                    ，{netText}
+                    <span className="data-highlight">
+                        {Math.abs(netGrowth).toLocaleString()}人
+                    </span>
+                    ，{growthRate >= 0 ? '增幅' : '变化'}达
+                    <span className="data-highlight">{Math.abs(growthRate)}%</span>
                     {typeof yoyGrowthRate === 'number' && (
                         <>
-                            ，较上年同期
-                            {yoyGrowthRate >= 0 ? '增长' : '回落'}
-                            <span className="data-highlight"> {Math.abs(yoyGrowthRate)}%</span>
+                            ，较上年同期{yoyGrowthRate >= 0 ? '增长' : '回落'}
+                            <span className="data-highlight">{Math.abs(yoyGrowthRate)}%</span>
                         </>
                     )}
                     {shortageRate && (
                         <>
-                            ，{endLabel}企业总体缺工率为
-                            <span className="data-highlight"> {shortageRate}</span>
+                            ，{endLabel}总体缺工率为
+                            <span className="data-highlight">{shortageRate}</span>
                         </>
                     )}
                     。
                 </p>
 
-                <p className="indent-8">
-                    从结构分布看，“一主两新三支撑”六大重点产业合计吸纳就业占比达
-                    <span className="data-highlight"> {topIndustriesShare}%</span>；{townText}
-                    作为核心产业承载区，合计吸纳就业占全市比重达
-                    <span className="data-highlight"> {topTownsShare}%</span>。
+                <p>
+                    按照“一主两新三支撑”产业布局，六大重点产业共吸纳就业超过
+                    <span className="data-highlight">{topIndustriesShare}%</span>。{townText}
+                    作为主要产业集聚区，合计吸纳就业占比达
+                    <span className="data-highlight">{topTownsShare}%</span>。
                     {periodInfo?.seasonalTheme ? ` ${periodInfo.seasonalTheme}` : ''}
                 </p>
             </div>

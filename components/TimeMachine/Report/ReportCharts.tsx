@@ -17,13 +17,13 @@ import {
     ResponsiveContainer,
 } from "recharts";
 
-// 政务报告统计图表配色（与 globals.css 变量一致，高对比度支持 A4 打印）
+// 工业数据美学配色 (Consistent with globals.css variables)
 const COLORS = {
     primary: "#1e3a5f",
-    secondary: "#274c77", // chart-2
-    accent: "#8a6a00",    // chart-4 (AA contrast dark gold)
-    muted: "#475569",
-    chart: ["#1e3a5f", "#0f766e", "#8a6a00", "#336599", "#b45309", "#64748b"]
+    secondary: "#2c5282", // chart-2
+    accent: "#b8860b",    // chart-4
+    muted: "#64748b",
+    chart: ["#1e3a5f", "#2c5282", "#3182ce", "#b8860b", "#4299e1", "#90cdf4"]
 };
 
 interface ChartProps {

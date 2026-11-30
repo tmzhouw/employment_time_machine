@@ -353,25 +353,25 @@ export function ReportConclusion(props: ReportConclusionProps) {
                     <button
                         type="button"
                         onClick={() => setMode('template')}
-                        className={`text-xs px-3 py-1.5 rounded-full border transition-all cursor-pointer ${
+                        className={`text-xs px-3 py-1 rounded-full border transition-all cursor-pointer ${
                             mode === 'template'
-                                ? 'bg-[#1e3a5f] text-white font-semibold border-[#1e3a5f]'
-                                : 'bg-transparent text-slate-500 border-slate-300 hover:bg-slate-50'
+                                ? 'bg-[#1e3a5f] text-white font-medium border-[#1e3a5f]'
+                                : 'bg-transparent text-gray-500 border-gray-300 hover:bg-gray-50'
                         }`}
                     >
-                        标准公文研判
+                        传统分析
                     </button>
                     <button
                         type="button"
                         onClick={() => setMode('ai')}
                         className={`text-xs px-3 py-1.5 rounded-full border transition-all flex items-center gap-1 cursor-pointer ${
                             mode === 'ai'
-                                ? 'bg-amber-500 text-white font-semibold border-amber-500 shadow-xs'
-                                : 'bg-transparent text-slate-500 border-slate-300 hover:bg-slate-50'
+                                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white font-medium border-amber-500 shadow-sm shadow-amber-500/10'
+                                : 'bg-transparent text-gray-500 border-gray-300 hover:bg-gray-50'
                         }`}
                     >
                         <Sparkles size={12} />
-                        AI 深度研判
+                        AI 智能研判
                     </button>
                 </div>
             </div>

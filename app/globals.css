@@ -29,17 +29,17 @@
   --font-noto-serif: "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", "FangSong", serif;
   --font-geist-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  /* Report Specific Variables (专供 /report 公文与 A4 打印使用) */
+  /* Report Specific Variables (专供 /report 公文与 A4 打印使用 — 保持原版深海蓝+古铜金体系) */
   --primary: #1e3a5f;
   --primary-foreground: #ffffff;
   --sidebar-primary: #1e3a8a;
   --sidebar-primary-foreground: #ffffff;
-  --chart-1: #2563eb;
-  --chart-2: #0ea5e9;
-  --chart-3: #10b981;
-  --chart-4: #8a6a00;
-  --chart-5: #f59e0b;
-  --chart-6: #93c5fd;
+  --chart-1: #1e3a5f;
+  --chart-2: #2c5282;
+  --chart-3: #3182ce;
+  --chart-4: #b8860b;
+  --chart-5: #4299e1;
+  --chart-6: #90cdf4;
   --radius: 0.5rem;
   --secondary: #f8fafc;
   --secondary-foreground: #1e293b;
@@ -163,7 +163,7 @@ body {
 }
 
 .data-highlight {
-  color: #8a6a00;
+  color: #b8860b;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   font-family: var(--font-geist-mono);
@@ -198,7 +198,7 @@ body {
 
 /* Report Page Background */
 .report-bg {
-  background: linear-gradient(180deg, #eff4fa 0%, #e5edf7 100%);
+  background: linear-gradient(180deg, #f0f4ff 0%, #e8eeff 100%);
   position: relative;
 }
 
@@ -209,7 +209,7 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  background: radial-gradient(ellipse at 50% 25%, rgba(30, 58, 95, 0.06) 0%, transparent 70%);
+  background: radial-gradient(ellipse at 50% 30%, rgba(59, 130, 246, 0.12) 0%, rgba(59, 130, 246, 0.04) 40%, transparent 70%);
   pointer-events: none;
   z-index: 0;
 }

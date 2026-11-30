@@ -14,9 +14,9 @@ import type { ReportPeriodDescriptor } from '@/lib/report-engine';
 
 const CATEGORY_COLORS: Record<string, string> = {
     一主: '#1e3a5f',
-    两新: '#2563eb',
-    三支撑: '#0284c7',
-    其他: '#64748b',
+    两新: '#2c5282',
+    三支撑: '#4299e1',
+    其他: '#94a3b8',
 };
 
 export interface IndustryDetail {
@@ -56,15 +56,15 @@ export function IndustryAnalysis({
     const baseLabel = periodInfo?.baselineLabel || '年初';
 
     return (
-        <section className="mb-8 sm:mb-10">
+        <section className="mb-8 sm:mb-10 md:mb-12">
             <h2 className="report-section-title text-xl sm:text-2xl pb-2 mb-3 sm:mb-4 break-after-avoid">
                 四、“一主两新三支撑”产业详细用工分析
             </h2>
 
-            <p className="indent-8 leading-relaxed mb-5 text-sm sm:text-base text-slate-700 break-after-avoid">
-                围绕天门市“一主两新三支撑”现代产业体系布局，本章节对六大重点产业在
+            <p className="leading-relaxed mb-4 text-sm sm:text-base text-gray-700 break-after-avoid">
+                本章节基于实时跟踪调查数据，对“一主两新三支撑”六大重点产业在
                 {periodInfo ? periodInfo.periodLabel : '本统计期'}
-                内的在岗规模走势、龙头企业招工留工表现及缺编状况逐一剖析。
+                内的用工情况进行详细分析，包括各产业月度用工趋势、重点企业用工情况、招聘与流失表现等。
             </p>
 
             {industries.map((industry, idx) => {
@@ -79,75 +79,64 @@ export function IndustryAnalysis({
                 return (
                     <div
                         key={idx}
-                        className="mb-6 p-4 sm:p-6 rounded-xl bg-slate-50/80 border border-slate-200 break-inside-avoid page-break-inside-avoid"
+                        className="mb-6 p-4 sm:p-6 rounded-lg bg-slate-50 border border-slate-200 break-inside-avoid page-break-inside-avoid"
                     >
-                        <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-                            <div className="flex items-center">
-                                <div
-                                    className="w-1.5 h-7 rounded mr-3"
-                                    style={{
-                                        backgroundColor:
-                                            CATEGORY_COLORS[industry.category] ||
-                                            CATEGORY_COLORS['其他'],
-                                    }}
-                                />
-                                <h3 className="text-base sm:text-lg font-bold text-[#1e3a5f]">
-                                    （{idx + 1}）{industry.name}产业用工分析
-                                </h3>
-                            </div>
-                            <span
-                                className="text-xs px-2.5 py-1 rounded-full text-white font-semibold"
+                        <div className="flex items-center mb-4">
+                            <div
+                                className="w-2 h-8 rounded mr-3"
                                 style={{
                                     backgroundColor:
                                         CATEGORY_COLORS[industry.category] ||
                                         CATEGORY_COLORS['其他'],
                                 }}
-                            >
-                                {industry.category} · {industry.companyCount}家监测企业
-                            </span>
+                            />
+                            <div>
+                                <h3 className="text-lg sm:text-xl font-bold text-primary">
+                                    {idx + 1}. {industry.name}产业用工分析
+                                </h3>
+                                <span
+                                    className="text-xs sm:text-sm px-2 py-0.5 rounded text-white inline-block mt-0.5"
+                                    style={{
+                                        backgroundColor:
+                                            CATEGORY_COLORS[industry.category] ||
+                                            CATEGORY_COLORS['其他'],
+                                    }}
+                                >
+                                    {industry.category} · {industry.companyCount}家企业
+                                </span>
+                            </div>
                         </div>
 
                         {/* Core Metrics */}
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                             <MetricBox
-                                label="期内月均在岗（人）"
+                                label="月均用工（人）"
                                 value={industry.avgEmployees.toLocaleString()}
                                 color="text-[#1e3a5f]"
                             />
                             <MetricBox
                                 label={`较${baseLabel}增长率`}
                                 value={`${industry.growthRate >= 0 ? '+' : ''}${industry.growthRate}%`}
-                                color={
-                                    industry.growthRate >= 0
-                                        ? 'text-emerald-700'
-                                        : 'text-rose-600'
-                                }
+                                color="text-[#2c5282]"
                             />
                             <MetricBox
                                 label={`${scopeText}新招（人）`}
                                 value={industry.totalNewHires.toLocaleString()}
-                                color="text-[#8a6a00]"
+                                color="text-[#b8860b]"
                             />
                             <MetricBox
-                                label={`较${baseLabel}净增（人）`}
+                                label="净增长（人）"
                                 value={`${industry.netGrowth >= 0 ? '+' : ''}${industry.netGrowth.toLocaleString()}`}
-                                color={
-                                    industry.netGrowth >= 0
-                                        ? 'text-emerald-700'
-                                        : 'text-rose-600'
-                                }
+                                color="text-[#1e3a5f]"
                             />
                         </div>
 
                         {/* Monthly Trend Chart */}
-                        <div className="mb-5">
-                            <h4 className="text-xs sm:text-sm font-semibold mb-2 text-slate-600">
-                                {industry.name}产业期内各月在岗用工趋势
+                        <div className="mb-6">
+                            <h4 className="text-sm font-semibold mb-2 text-slate-600">
+                                {industry.name}产业月度用工趋势
                             </h4>
-                            <div
-                                data-word-chart={`pillar-${idx}`}
-                                className="h-[155px] w-full bg-white rounded-lg border border-slate-200/70 p-2"
-                            >
+                            <div className="h-[160px] w-full">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <BarChart data={chartSeries}>
                                         <CartesianGrid
@@ -158,7 +147,7 @@ export function IndustryAnalysis({
                                         <XAxis
                                             dataKey="month"
                                             stroke="#64748b"
-                                            fontSize={11}
+                                            fontSize={10}
                                             axisLine={false}
                                             tickLine={false}
                                         />
@@ -174,12 +163,13 @@ export function IndustryAnalysis({
                                             contentStyle={{
                                                 backgroundColor: '#fff',
                                                 border: '1px solid #e2e8f0',
-                                                borderRadius: '6px',
+                                                borderRadius: '4px',
                                                 fontSize: '12px',
                                             }}
+                                            itemStyle={{ color: '#334155' }}
                                             formatter={(value: any) => [
-                                                `${(Number(value) || 0).toLocaleString()} 人`,
-                                                '在岗人数',
+                                                `${(Number(value) || 0).toLocaleString()}人`,
+                                                '员工数',
                                             ]}
                                         />
                                         <Bar
@@ -189,7 +179,7 @@ export function IndustryAnalysis({
                                                 CATEGORY_COLORS['其他']
                                             }
                                             barSize={chartSeries.length <= 4 ? 36 : 22}
-                                            radius={[3, 3, 0, 0]}
+                                            radius={[2, 2, 0, 0]}
                                         />
                                     </BarChart>
                                 </ResponsiveContainer>
@@ -197,9 +187,9 @@ export function IndustryAnalysis({
                         </div>
 
                         {/* Top Companies Table */}
-                        <div className="mb-3 overflow-x-auto">
-                            <h4 className="text-xs sm:text-sm font-semibold mb-2 text-slate-600">
-                                {industry.name}产业重点样本企业用工台账（前 5 家）
+                        <div className="mb-4 overflow-x-auto">
+                            <h4 className="text-sm font-semibold mb-2 text-slate-600">
+                                {industry.name}产业重点企业用工情况（前 5 家）
                             </h4>
                             <table className="report-table text-xs w-full bg-white">
                                 <thead>
@@ -215,16 +205,16 @@ export function IndustryAnalysis({
                                     {industry.topCompanies.map((company, cIdx) => (
                                         <tr key={cIdx}>
                                             <td className="font-medium">{company.name}</td>
-                                            <td className="gov-num text-right">
+                                            <td className="text-right font-mono">
                                                 {company.avgEmployees.toLocaleString()}
                                             </td>
-                                            <td className="gov-num text-right">
+                                            <td className="text-right font-mono">
                                                 {company.newHires.toLocaleString()}
                                             </td>
-                                            <td className="gov-num text-right">
+                                            <td className="text-right font-mono">
                                                 {company.attrition.toLocaleString()}
                                             </td>
-                                            <td className="gov-num text-right font-bold text-rose-600">
+                                            <td className="text-right font-mono font-bold text-[#b8860b]">
                                                 {company.vacancy}
                                             </td>
                                         </tr>
@@ -234,8 +224,8 @@ export function IndustryAnalysis({
                         </div>
 
                         {/* Top Towns */}
-                        <div className="text-xs sm:text-sm text-slate-700 mt-2.5">
-                            <span className="font-semibold text-[#1e3a5f]">主要集聚乡镇：</span>
+                        <div className="text-sm text-gray-700 mt-3">
+                            <span className="font-semibold text-primary">主要分布乡镇：</span>
                             {industry.topTowns.map((town, tIdx) => (
                                 <span key={tIdx} className="ml-1">
                                     {town.name}（{town.employees.toLocaleString()}人）
@@ -260,9 +250,9 @@ function MetricBox({
     color: string;
 }) {
     return (
-        <div className="text-center p-3 rounded-lg bg-white border border-slate-200/90">
-            <p className={`gov-num text-lg sm:text-xl font-bold ${color}`}>{value}</p>
-            <p className="text-xs text-slate-500 mt-0.5">{label}</p>
+        <div className="text-center p-3 rounded bg-white border border-slate-200">
+            <p className={`text-lg sm:text-xl font-bold font-mono ${color}`}>{value}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{label}</p>
         </div>
     );
 }

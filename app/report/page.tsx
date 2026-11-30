@@ -67,31 +67,19 @@ export default async function ReportPage(props: ReportPageProps) {
             </div>
 
             <div className="py-5 sm:py-7 print:py-0 flex-1">
-                {/* 季度 + 年度报告期次切换控制台与 Word/PDF 导出工具条 */}
+                {/* 季度 + 年度报告期次切换控制台与 PDF 打印工具条 */}
                 <ReportPeriodBar
                     years={years}
                     activeYear={periodInfo.year}
                     activePeriod={periodInfo.period}
                     periodOptions={periodOptions}
-                    exportFilenameBase={periodInfo.exportFilenameBase}
                     periodLabel={periodInfo.periodLabel}
-                    reportData={{
-                        periodInfo,
-                        summary,
-                        quarterlyBreakdown,
-                        barTrendData,
-                        distData,
-                        industryData,
-                        townData,
-                        talentData,
-                        salaryBenchmarks,
-                    }}
                 />
 
-                {/* A4 公文正文画布 */}
+                {/* A4 公文正文画布（保持原版直角白纸质感） */}
                 <div
                     id="report-content"
-                    className="container mx-auto max-w-[210mm] bg-white/98 rounded-2xl border border-slate-200/80 p-5 sm:p-9 md:p-12 shadow-lg print:shadow-none print:border-none print:rounded-none print:max-w-none print:p-0 print:bg-white min-h-[297mm]"
+                    className="container mx-auto max-w-[210mm] bg-white/95 backdrop-blur-sm p-4 sm:p-8 md:p-12 shadow-lg print:shadow-none print:max-w-none print:p-0 print:bg-white min-h-[297mm]"
                 >
                     {/* 封面 / 公文抬头 */}
                     <ReportHeader
