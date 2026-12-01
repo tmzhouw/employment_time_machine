@@ -1,6 +1,6 @@
 import { getSession, getDefaultHomeForRole } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import { getPgPool } from '@/lib/db';
+import { getPgPool, normalizeDateOnly } from '@/lib/db';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import PortalForm from './PortalForm';
 
@@ -56,9 +56,15 @@ export default async function PortalPage() {
         );
     }
 
-    // Determine current reporting month (always first day of current month)
-    const now = new Date();
-    const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    // Determine current reporting month (always first day of current month in Beijing Time)
+    const shParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric',
+        month: '2-digit',
+    }).formatToParts(new Date());
+    const shYear = shParts.find((p) => p.type === 'year')?.value || String(new Date().getFullYear());
+    const shMonth = shParts.find((p) => p.type === 'month')?.value || String(new Date().getMonth() + 1).padStart(2, '0');
+    const currentMonthPrefix = `${shYear}-${shMonth}`;
     const reportMonth = `${currentMonthPrefix}-01`;
 
     // Check if what they reported last was this exact month
@@ -67,7 +73,7 @@ export default async function PortalPage() {
     let rejectReason: string | null = null;
 
     if (lastReport) {
-        const lastReportMonth = new Date(lastReport.report_month).toISOString().slice(0, 7);
+        const lastReportMonth = normalizeDateOnly(lastReport.report_month).slice(0, 7);
         if (lastReportMonth === currentMonthPrefix) {
             // If rejected, allow re-editing
             if (lastReport.status === 'REJECTED') {

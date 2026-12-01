@@ -1,9 +1,17 @@
 import 'server-only'; // Ensure this runs only on server
 import { supabaseAdmin as supabase } from './supabase-admin';
-import { getPgPool } from './db';
+import { getPgPool, normalizeDateOnly } from './db';
 import { cache } from 'react';
 import { INDUSTRY_POLICY_ORDER, sortByIndustryPolicy } from './constants';
 export { INDUSTRY_POLICY_ORDER, sortByIndustryPolicy };
+
+function parseYearStr(ym: string): string {
+    return (ym || '').slice(0, 4);
+}
+
+function parseMonthNum(ym: string): number {
+    return parseInt((ym || '').slice(5, 7), 10) || 1;
+}
 
 
 
@@ -63,8 +71,8 @@ async function _fetchViaPostgres(): Promise<any[]> {
 
     // Normalize Date objects and NUMERIC strings to match Supabase response format
     return result.rows.map(row => {
-        if (row.report_month instanceof Date) {
-            row.report_month = row.report_month.toISOString().split('T')[0];
+        if (row.report_month) {
+            row.report_month = normalizeDateOnly(row.report_month);
         }
         if (row.created_at instanceof Date) row.created_at = row.created_at.toISOString();
         if (row.updated_at instanceof Date) row.updated_at = row.updated_at.toISOString();
@@ -201,7 +209,7 @@ async function _getCockpitFilterMeta(selectedYear?: string) {
     const uniqueCompanyIds = new Set(cleanData.map(d => d.company_id));
     const validMonthInfo = getValidatedLatestMonth(cleanData, cleanData, uniqueCompanyIds.size);
     const defaultYear = validMonthInfo?.month
-        ? new Date(validMonthInfo.month).getFullYear().toString()
+        ? parseYearStr(validMonthInfo.month)
         : new Date().getFullYear().toString();
 
     const years = Array.from(
@@ -268,23 +276,23 @@ async function _getTrendData(filters?: ReportFilters) {
     if (!validMonthInfo) return [];
 
     const validatedMonth = validMonthInfo.month;
-    const targetYear = new Date(validatedMonth).getFullYear().toString();
+    const targetYear = parseYearStr(validatedMonth);
 
     // Filter for current year AND only up to the validated month
     const validYearData = filteredData.filter(d =>
         d.report_month.startsWith(targetYear) &&
-        new Date(d.report_month).getTime() <= new Date(validatedMonth).getTime()
+        d.report_month <= validatedMonth
     );
 
     // Aggregate by month
     const monthlyTotals = new Map();
 
     validYearData.forEach(row => {
-        const date = new Date(row.report_month);
-        const monthKey = `${date.getMonth() + 1}月`;
+        const monthNum = parseMonthNum(row.report_month);
+        const monthKey = `${monthNum}月`;
 
         if (!monthlyTotals.has(monthKey)) {
-            monthlyTotals.set(monthKey, { month: monthKey, total: 0, shortage: 0, newHires: 0, attrition: 0, sortInd: date.getTime() });
+            monthlyTotals.set(monthKey, { month: monthKey, total: 0, shortage: 0, newHires: 0, attrition: 0, sortInd: monthNum });
         }
 
         const cur = monthlyTotals.get(monthKey);
@@ -354,12 +362,12 @@ async function _getTopRecruitingCompanies(limit = 10, filters?: ReportFilters) {
     if (!validMonthInfo) return [];
 
     const validatedMonth = validMonthInfo.month;
-    const targetYear = new Date(validatedMonth).getFullYear().toString();
+    const targetYear = parseYearStr(validatedMonth);
 
     // Filter for current year AND only up to the validated month
     const validYearData = filteredData.filter(d =>
         d.report_month.startsWith(targetYear) &&
-        new Date(d.report_month).getTime() <= new Date(validatedMonth).getTime()
+        d.report_month <= validatedMonth
     );
 
     const totals = new Map();
@@ -399,12 +407,12 @@ async function _getTopTurnoverCompanies(limit = 10, filters?: ReportFilters) {
     if (!validMonthInfo) return [];
 
     const validatedMonth = validMonthInfo.month;
-    const targetYear = new Date(validatedMonth).getFullYear().toString();
+    const targetYear = parseYearStr(validatedMonth);
 
     // Filter for current year AND only up to the validated month
     const validYearData = filteredData.filter(d =>
         d.report_month.startsWith(targetYear) &&
-        new Date(d.report_month).getTime() <= new Date(validatedMonth).getTime()
+        d.report_month <= validatedMonth
     );
 
     validYearData.forEach((row: any) => {
@@ -446,12 +454,12 @@ async function _getTopGrowthCompanies(limit = 10, filters?: ReportFilters) {
     if (!validMonthInfo) return [];
 
     const validatedMonth = validMonthInfo.month;
-    const targetYear = new Date(validatedMonth).getFullYear().toString();
+    const targetYear = parseYearStr(validatedMonth);
 
     // Filter for current year AND only up to the validated month
     const validYearData = filteredData.filter(d =>
         d.report_month.startsWith(targetYear) &&
-        new Date(d.report_month).getTime() <= new Date(validatedMonth).getTime()
+        d.report_month <= validatedMonth
     );
 
     // Group by company
@@ -558,11 +566,11 @@ async function _getReportSummary(filters?: ReportFilters) {
 
     const validatedMonth = validMonthInfo.month;
     const isFallback = validMonthInfo.isFallback;
-    const skippedMonthStr = validMonthInfo.skippedMonth ? `${new Date(validMonthInfo.skippedMonth).getMonth() + 1}月` : null;
+    const skippedMonthStr = validMonthInfo.skippedMonth ? `${parseMonthNum(validMonthInfo.skippedMonth)}月` : null;
     const latestMonthRatePct = validMonthInfo.latestMonthRate ? Math.round(validMonthInfo.latestMonthRate * 100) : 100;
 
     // Filter for current year (based on the validated month) for cumulative stats
-    const currentYearStr = new Date(validatedMonth).getFullYear().toString();
+    const currentYearStr = parseYearStr(validatedMonth);
     const targetYear = currentYearStr;
 
     const yearData = filteredData.filter(d => d.report_month.startsWith(targetYear));
@@ -577,8 +585,7 @@ async function _getReportSummary(filters?: ReportFilters) {
 
     // Fetch detailed data for the VALIDATED current month
     const latestData = filteredData.filter(d => d.report_month === validatedMonth);
-    const latestMonthParsed = new Date(validatedMonth);
-    const latestMonthStr = `${latestMonthParsed.getMonth() + 1}月`;
+    const latestMonthStr = `${parseMonthNum(validatedMonth)}月`;
 
     const current_total_employees = latestData.reduce((acc, curr) => acc + (curr.employees_total || 0), 0);
     const current_total_shortage = latestData.reduce((acc, curr) => acc + (curr.shortage_total || 0), 0);
@@ -931,9 +938,8 @@ export async function getFilterOptions() {
 
     let periodLabel = '';
     if (validatedMonth) {
-        const d = new Date(validatedMonth);
-        const y = d.getFullYear();
-        const m = d.getMonth() + 1;
+        const y = parseYearStr(validatedMonth);
+        const m = parseMonthNum(validatedMonth);
         periodLabel = m === 1 ? `${y}年1月` : m === 12 ? `${y}全年` : `${y}年1–${m}月`;
     }
 
@@ -998,8 +1004,7 @@ async function _getLatestCompaniesWithTrends() {
     if (!validMonthInfo) return [];
 
     const validatedMonth = validMonthInfo.month;
-    const validatedTime = new Date(validatedMonth).getTime();
-    const targetYear = new Date(validatedMonth).getFullYear().toString();
+    const targetYear = parseYearStr(validatedMonth);
 
     // Latest active snapshot in the validated month (strictly aligned with homepage total_enterprises & avg_employment)
     const latestByCompany = new Map<string, any>();
@@ -1015,7 +1020,7 @@ async function _getLatestCompaniesWithTrends() {
     const yearRecordsByCompany = new Map<string, any[]>();
     cleanData.forEach((row: any) => {
         if (!(row.report_month || '').startsWith(targetYear)) return;
-        if (new Date(row.report_month).getTime() > validatedTime) return;
+        if (row.report_month > validatedMonth) return;
         const comp = Array.isArray(row.companies) ? row.companies[0] : row.companies;
         if (!comp?.name) return;
         const cid = String(row.company_id || comp.name);
@@ -1252,10 +1257,9 @@ export async function getMultiYearTrendData(
     const monthlyAggregates = new Map<string, MultiYearTrendPoint>();
 
     filteredData.forEach((row: any) => {
-        const date = new Date(row.report_month);
         const yearMonth = row.report_month.substring(0, 7); // YYYY-MM
-        const year = date.getFullYear();
-        const month = date.getMonth() + 1;
+        const year = parseYearStr(row.report_month);
+        const month = parseMonthNum(row.report_month);
         const monthLabel = `${year}年${month}月`;
 
         if (!monthlyAggregates.has(yearMonth)) {
@@ -2013,10 +2017,7 @@ async function _fetchCompanyHistoryViaPostgres(companyName: string): Promise<Com
 
     // Normalize Dates
     const history = reportsRes.rows.map(row => {
-        let report_month = row.report_month;
-        if (report_month instanceof Date) {
-            report_month = report_month.toISOString().split('T')[0];
-        }
+        const report_month = normalizeDateOnly(row.report_month);
         return {
             report_month,
             employees_total: row.employees_total || 0,
@@ -2244,9 +2245,8 @@ export async function getQuarterlyBreakdown(
     }>();
 
     filteredData.forEach((row: any) => {
-        const date = new Date(row.report_month);
-        const year = date.getFullYear();
-        const month = date.getMonth() + 1;
+        const year = parseYearStr(row.report_month);
+        const month = parseMonthNum(row.report_month);
         const quarter = Math.ceil(month / 3);
         const key = `${year}-Q${quarter}`;
 

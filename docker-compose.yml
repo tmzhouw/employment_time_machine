@@ -34,6 +34,7 @@ services:
     container_name: employment_app
     restart: always
     environment:
+      TZ: Asia/Shanghai
       NODE_ENV: production
       DATABASE_URL: postgresql://${DB_USER:-employment_user}:${DB_PASSWORD}@postgres:5432/employment_db
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set in .env}

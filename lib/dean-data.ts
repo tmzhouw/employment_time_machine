@@ -1,5 +1,5 @@
 
-import { getPgPool } from './db';
+import { getPgPool, normalizeDateOnly } from './db';
 import { supabaseAdmin } from './supabase-admin';
 
 // Types for Dean's Report
@@ -106,20 +106,11 @@ async function fetchRawData() {
 
     if (rows.length === 0) return [];
 
-    // Sort by report_month desc to find latest
-    rows.sort((a, b) => {
-        const dateA = new Date(a.report_month).getTime();
-        const dateB = new Date(b.report_month).getTime();
-        return dateB - dateA;
-    });
+    // Sort by report_month desc to find latest (timezone-safe string comparison)
+    const getYMD = (d: any) => normalizeDateOnly(d);
+    rows.sort((a, b) => getYMD(b.report_month).localeCompare(getYMD(a.report_month)));
 
-    const latestMonthObj = rows[0].report_month;
-    // Normalize latestMonth comparison string
-    // If it's a Date object, toISOString().split('T')[0]
-    // If string, assume YYYY-MM-DD
-    const getYMD = (d: any) => d instanceof Date ? d.toISOString().split('T')[0] : d;
-
-    const latestMonthStr = getYMD(latestMonthObj);
+    const latestMonthStr = getYMD(rows[0].report_month);
 
     return rows.filter(r => getYMD(r.report_month) === latestMonthStr);
 }
