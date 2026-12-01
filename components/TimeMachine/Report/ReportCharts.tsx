@@ -16,6 +16,7 @@ import {
     Legend,
     ResponsiveContainer,
 } from "recharts";
+import { nonZeroBarMinSize } from '@/lib/chart-theme';
 
 // 工业数据美学配色 (Consistent with globals.css variables)
 const COLORS = {
@@ -83,13 +84,14 @@ export function IndustryBarChart({ data, title, description }: ChartProps) {
                     <YAxis
                         stroke="#64748b"
                         tick={{ fill: '#64748b', fontSize: 12 }}
+                        allowDecimals={false}
                         axisLine={false}
                         tickLine={false}
                     />
                     <Tooltip content={<CustomTooltip />} cursor={{ fill: '#f1f5f9' }} />
                     <Legend wrapperStyle={{ paddingTop: '20px' }} iconType="circle" />
-                    <Bar dataKey="employees" name="现有员工" fill={COLORS.primary} radius={[4, 4, 0, 0]} barSize={20} />
-                    <Bar dataKey="newHires" name="新招人数" fill={COLORS.secondary} radius={[4, 4, 0, 0]} barSize={20} />
+                    <Bar dataKey="employees" name="现有员工" fill={COLORS.primary} radius={[4, 4, 0, 0]} barSize={20} minPointSize={nonZeroBarMinSize} />
+                    <Bar dataKey="newHires" name="新招人数" fill={COLORS.secondary} radius={[4, 4, 0, 0]} barSize={20} minPointSize={nonZeroBarMinSize} />
                 </BarChart>
             </ResponsiveContainer>
         </ReportCard>
@@ -103,7 +105,7 @@ export function TownComparisonChart({ data, title, description }: ChartProps) {
             <ResponsiveContainer width="100%" height={350}>
                 <BarChart data={data} layout="vertical" margin={{ left: 20 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={true} vertical={false} />
-                    <XAxis type="number" stroke="#64748b" tick={{ fill: '#64748b', fontSize: 12 }} hide />
+                    <XAxis type="number" domain={[0, 'auto']} allowDecimals={false} stroke="#64748b" tick={{ fill: '#64748b', fontSize: 12 }} hide />
                     <YAxis
                         type="category"
                         dataKey="name"
@@ -115,7 +117,7 @@ export function TownComparisonChart({ data, title, description }: ChartProps) {
                     />
                     <Tooltip content={<CustomTooltip />} cursor={{ fill: '#f1f5f9' }} />
                     <Legend wrapperStyle={{ paddingTop: '20px' }} iconType="circle" />
-                    <Bar dataKey="employees" name="现有员工" fill={COLORS.primary} radius={[0, 4, 4, 0]} barSize={12} background={{ fill: '#f8fafc' }} />
+                    <Bar dataKey="employees" name="现有员工" fill={COLORS.primary} radius={[0, 4, 4, 0]} barSize={12} minPointSize={nonZeroBarMinSize} background={{ fill: '#f8fafc' }} />
                 </BarChart>
             </ResponsiveContainer>
         </ReportCard>

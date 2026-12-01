@@ -1,8 +1,9 @@
 'use client';
 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Users, AlertCircle, TrendingUp, TrendingDown } from 'lucide-react';
+import { computeBalancedStockAxis } from '@/lib/chart-theme';
 
 interface MultiYearTrendPoint {
     month: string;
@@ -63,7 +64,19 @@ const METRIC_CONFIG: Record<string, MetricConfig> = {
 export function MultiYearTrendChart({ data }: MultiYearTrendChartProps) {
     const [selectedMetric, setSelectedMetric] = useState<MetricType>('employees');
 
-    const config = METRIC_CONFIG[selectedMetric];
+    const empScale = useMemo(
+        () => computeBalancedStockAxis(data.map((d) => d.employees)),
+        [data]
+    );
+
+    const config =
+        selectedMetric === 'employees'
+            ? {
+                  ...METRIC_CONFIG.employees,
+                  domain: empScale.domain,
+                  ticks: empScale.ticks,
+              }
+            : METRIC_CONFIG[selectedMetric];
     const Icon = config.icon;
 
     return (
@@ -119,6 +132,8 @@ export function MultiYearTrendChart({ data }: MultiYearTrendChartProps) {
                     <YAxis
                         stroke="#64748b"
                         tick={{ fontSize: 12 }}
+                        allowDecimals={false}
+                        tickFormatter={(v: number) => Number(v).toLocaleString()}
                         label={{ value: config.yAxisLabel, angle: -90, position: 'insideLeft' }}
                         domain={config.domain as [number | string, number | string]}
                         ticks={config.ticks}

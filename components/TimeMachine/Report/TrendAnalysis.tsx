@@ -14,6 +14,7 @@ import {
     ResponsiveContainer,
 } from 'recharts';
 import type { ReportPeriodDescriptor } from '@/lib/report-engine';
+import { computeBalancedStockAxis, nonZeroBarMinSize } from '@/lib/chart-theme';
 
 interface TrendProps {
     data: any[];
@@ -31,6 +32,7 @@ const COLORS = {
 export function TrendAnalysis({ data, lineData, dataYear, periodInfo }: TrendProps) {
     const chartLineData = lineData && lineData.length > 0 ? lineData : data;
     const titleScope = periodInfo ? periodInfo.periodLabel : `${dataYear}年`;
+    const lineScale = computeBalancedStockAxis(chartLineData.map((d) => d.total));
 
     const peakHireItem =
         data.length > 0
@@ -57,7 +59,9 @@ export function TrendAnalysis({ data, lineData, dataYear, periodInfo }: TrendPro
                             <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                             <YAxis
-                                domain={['auto', 'auto']}
+                                domain={lineScale.domain}
+                                ticks={lineScale.ticks}
+                                allowDecimals={false}
                                 tick={{ fontSize: 11 }}
                                 tickFormatter={(v) => Number(v).toLocaleString()}
                             />
@@ -92,6 +96,8 @@ export function TrendAnalysis({ data, lineData, dataYear, periodInfo }: TrendPro
                             <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                             <YAxis
+                                domain={[0, 'auto']}
+                                allowDecimals={false}
                                 tick={{ fontSize: 11 }}
                                 tickFormatter={(v) => Number(v).toLocaleString()}
                             />
@@ -108,12 +114,14 @@ export function TrendAnalysis({ data, lineData, dataYear, periodInfo }: TrendPro
                                 name="新招人数"
                                 fill={COLORS.primary}
                                 barSize={data.length <= 4 ? 28 : 20}
+                                minPointSize={nonZeroBarMinSize}
                             />
                             <Bar
                                 dataKey="attrition"
                                 name="流失人数"
                                 fill={COLORS.accent}
                                 barSize={data.length <= 4 ? 28 : 20}
+                                minPointSize={nonZeroBarMinSize}
                             />
                         </BarChart>
                     </ResponsiveContainer>

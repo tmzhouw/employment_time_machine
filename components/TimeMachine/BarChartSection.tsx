@@ -10,7 +10,7 @@ import {
     ResponsiveContainer,
 } from 'recharts';
 import { useState, useEffect } from 'react';
-import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
+import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE, nonZeroBarMinSize } from '@/lib/chart-theme';
 import { ChartLoadingSkeleton, PolicyBadge } from '@/components/ui/GovPrimitives';
 
 interface BarChartSectionProps {
@@ -42,7 +42,7 @@ export function BarChartSection({
                 {data.map((item, idx) => {
                     const emp = Number(item.value) || 0;
                     const short = Number(item.shortage) || 0;
-                    const widthPct = Math.max(4, Math.round((emp / maxVal) * 100));
+                    const widthPct = emp > 0 ? Math.max(4, Math.round((emp / maxVal) * 100)) : 0;
 
                     return (
                         <div key={item.name || idx} className="space-y-1.5">
@@ -96,7 +96,7 @@ export function BarChartSection({
                 barCategoryGap="24%"
             >
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={GOV_AXIS_STYLE.gridStroke} />
-                <XAxis type="number" hide />
+                <XAxis type="number" domain={[0, 'auto']} allowDecimals={false} hide />
                 <YAxis
                     dataKey="name"
                     type="category"
@@ -106,7 +106,7 @@ export function BarChartSection({
                     tick={{ fontSize: 12, fill: '#334155', fontWeight: 600 }}
                 />
                 <Tooltip cursor={{ fill: GOV_AXIS_STYLE.cursorFill }} contentStyle={GOV_TOOLTIP_STYLE} />
-                <Bar dataKey="value" name="在岗人数" fill={color} radius={[0, 4, 4, 0]} barSize={18} />
+                <Bar dataKey="value" name="在岗人数" fill={color} radius={[0, 4, 4, 0]} barSize={18} minPointSize={nonZeroBarMinSize} />
             </BarChart>
         </ResponsiveContainer>
     );

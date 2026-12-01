@@ -11,7 +11,7 @@ import {
     ResponsiveContainer,
 } from 'recharts';
 import { useState, useEffect } from 'react';
-import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
+import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE, computeBalancedStockAxis } from '@/lib/chart-theme';
 import { ChartLoadingSkeleton } from '@/components/ui/GovPrimitives';
 
 export function ChartSection({ data }: { data: any[] }) {
@@ -24,6 +24,8 @@ export function ChartSection({ data }: { data: any[] }) {
     if (!data || data.length === 0) return <ChartLoadingSkeleton message="暂无趋势数据" />;
     if (!isMounted) return <ChartLoadingSkeleton />;
 
+    const leftScale = computeBalancedStockAxis(data.map((d) => d.total));
+
     return (
         <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 5, right: 28, left: 16, bottom: 5 }}>
@@ -34,8 +36,8 @@ export function ChartSection({ data }: { data: any[] }) {
                     axisLine={{ stroke: '#CBD5E1' }}
                     tick={GOV_AXIS_STYLE.tick}
                 />
-                <YAxis yAxisId="left" tickLine={false} axisLine={false} tick={GOV_AXIS_STYLE.tick} />
-                <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} tick={GOV_AXIS_STYLE.tick} />
+                <YAxis yAxisId="left" domain={leftScale.domain} ticks={leftScale.ticks} allowDecimals={false} tickLine={false} axisLine={false} tick={GOV_AXIS_STYLE.tick} />
+                <YAxis yAxisId="right" orientation="right" domain={[0, 'auto']} allowDecimals={false} tickLine={false} axisLine={false} tick={GOV_AXIS_STYLE.tick} />
                 <Tooltip contentStyle={GOV_TOOLTIP_STYLE} />
                 <Legend iconType="circle" />
                 <Line

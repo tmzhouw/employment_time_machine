@@ -140,7 +140,7 @@ export function ComparisonDashboard({ allIndustries, allTowns }: ComparisonDashb
                                         axisLine={{ stroke: '#e2e8f0' }}
                                         tickLine={false}
                                     />
-                                    <YAxis tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                                    <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                                     <Tooltip
                                         contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                                     />

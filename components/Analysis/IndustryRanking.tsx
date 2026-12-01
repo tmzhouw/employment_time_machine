@@ -12,7 +12,7 @@ import {
     Cell,
 } from 'recharts';
 import { IndustryStat } from '@/lib/data';
-import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
+import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE, nonZeroBarMinSize } from '@/lib/chart-theme';
 
 interface IndustryRankingProps {
     data: IndustryStat[];
@@ -87,7 +87,7 @@ export function IndustryRanking({ data }: IndustryRankingProps) {
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart layout="vertical" data={sortedData} margin={{ top: 5, right: 24, left: 32, bottom: 5 }}>
                         <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={GOV_AXIS_STYLE.gridStroke} />
-                        <XAxis type="number" hide />
+                        <XAxis type="number" domain={[0, 'auto']} hide />
                         <YAxis
                             dataKey="name"
                             type="category"
@@ -108,6 +108,7 @@ export function IndustryRanking({ data }: IndustryRankingProps) {
                             fill={config.color}
                             radius={[0, 4, 4, 0]}
                             barSize={20}
+                            minPointSize={nonZeroBarMinSize}
                             background={{ fill: '#F1F5F9', radius: [0, 4, 4, 0] } as any}
                         >
                             {sortedData.map((_, index) => (

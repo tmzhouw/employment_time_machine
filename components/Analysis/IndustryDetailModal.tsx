@@ -16,6 +16,7 @@ import {
 } from 'recharts';
 import { fetchIndustryDetailAction } from '@/app/actions';
 import { IndustryDetailResponse } from '@/lib/data';
+import { computeBalancedStockAxis, nonZeroBarMinSize } from '@/lib/chart-theme';
 
 interface IndustryDetailModalProps {
     industryName: string | null;
@@ -57,6 +58,9 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
     const chartMargin = isMobile
         ? { top: 5, right: 5, left: -15, bottom: 0 }
         : { top: 10, right: 30, left: 10, bottom: 5 };
+    const leftScale = data
+        ? computeBalancedStockAxis(data.monthlyTrend.map((m) => m.employees))
+        : { domain: [0, 100] as [number, number], ticks: [0, 25, 50, 75, 100] };
 
     return (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
@@ -140,19 +144,24 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
                                         />
                                         <YAxis
                                             yAxisId="left"
+                                            domain={leftScale.domain}
+                                            ticks={leftScale.ticks}
+                                            allowDecimals={false}
                                             tick={{ fontSize: isMobile ? 10 : 12, fill: '#94a3b8' }}
                                             axisLine={false}
                                             tickLine={false}
-                                            width={isMobile ? 30 : 50}
-                                            tickFormatter={(v: number) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v)}
+                                            width={isMobile ? 36 : 54}
+                                            tickFormatter={(v: number) => Number(v).toLocaleString()}
                                         />
                                         <YAxis
                                             yAxisId="right"
                                             orientation="right"
+                                            domain={[0, 'auto']}
+                                            allowDecimals={false}
                                             tick={{ fontSize: isMobile ? 10 : 12, fill: '#94a3b8' }}
                                             axisLine={false}
                                             tickLine={false}
-                                            width={isMobile ? 25 : 50}
+                                            width={isMobile ? 28 : 50}
                                         />
                                         <Tooltip
                                             contentStyle={{
@@ -190,6 +199,7 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
                                             fill="#4f46e5"
                                             radius={[4, 4, 0, 0]}
                                             barSize={isMobile ? 14 : 36}
+                                            minPointSize={nonZeroBarMinSize}
                                             fillOpacity={0.8}
                                         />
                                         <Line

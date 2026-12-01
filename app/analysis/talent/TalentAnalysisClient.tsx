@@ -17,7 +17,7 @@ import { IndustryStat } from '@/lib/data';
 import { Users, Wrench, Briefcase, AlertCircle, UserPlus, Banknote, ClipboardList } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { IndustryDetailModal } from '@/components/Analysis/IndustryDetailModal';
-import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
+import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE, nonZeroBarMinSize } from '@/lib/chart-theme';
 import { GovModuleHeader, PolicyBadge, ChartUnitBadge } from '@/components/ui/GovPrimitives';
 
 const COLORS = GOV_CHART_COLORS.talent;
@@ -187,7 +187,7 @@ export default function TalentAnalysisClient({ initialStats }: { initialStats: I
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={barData} layout="vertical" margin={{ left: 20, right: 20, bottom: 10 }}>
                                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={GOV_AXIS_STYLE.gridStroke} />
-                                <XAxis type="number" tick={GOV_AXIS_STYLE.tick} axisLine={{ stroke: '#CBD5E1' }} tickLine={false} />
+                                <XAxis type="number" domain={[0, 'auto']} allowDecimals={false} tick={GOV_AXIS_STYLE.tick} axisLine={{ stroke: '#CBD5E1' }} tickLine={false} />
                                 <YAxis
                                     dataKey="name"
                                     type="category"
@@ -241,6 +241,8 @@ export default function TalentAnalysisClient({ initialStats }: { initialStats: I
                                             tickLine={false}
                                         />
                                         <YAxis
+                                            domain={[0, 'auto']}
+                                            allowDecimals={false}
                                             tick={GOV_AXIS_STYLE.tick}
                                             axisLine={false}
                                             tickLine={false}
@@ -255,9 +257,9 @@ export default function TalentAnalysisClient({ initialStats }: { initialStats: I
                                             ]}
                                         />
                                         <Legend wrapperStyle={{ fontSize: 12 }} />
-                                        <Bar dataKey="普工月薪" fill="#3B82F6" radius={[4, 4, 0, 0]} maxBarSize={32} />
-                                        <Bar dataKey="技工月薪" fill="#0EA5E9" radius={[4, 4, 0, 0]} maxBarSize={32} />
-                                        <Bar dataKey="管理岗月薪" fill="#F59E0B" radius={[4, 4, 0, 0]} maxBarSize={32} />
+                                        <Bar dataKey="普工月薪" fill="#3B82F6" radius={[4, 4, 0, 0]} maxBarSize={32} minPointSize={nonZeroBarMinSize} />
+                                        <Bar dataKey="技工月薪" fill="#0EA5E9" radius={[4, 4, 0, 0]} maxBarSize={32} minPointSize={nonZeroBarMinSize} />
+                                        <Bar dataKey="管理岗月薪" fill="#F59E0B" radius={[4, 4, 0, 0]} maxBarSize={32} minPointSize={nonZeroBarMinSize} />
                                     </BarChart>
                                 </ResponsiveContainer>
                             </div>
@@ -284,7 +286,7 @@ export default function TalentAnalysisClient({ initialStats }: { initialStats: I
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={plannedChartData} layout="vertical" margin={{ left: 12, right: 16, bottom: 5 }}>
                                     <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={GOV_AXIS_STYLE.gridStroke} />
-                                    <XAxis type="number" tick={GOV_AXIS_STYLE.tick} axisLine={{ stroke: '#CBD5E1' }} tickLine={false} />
+                                    <XAxis type="number" domain={[0, 'auto']} allowDecimals={false} tick={GOV_AXIS_STYLE.tick} axisLine={{ stroke: '#CBD5E1' }} tickLine={false} />
                                     <YAxis
                                         dataKey="name"
                                         type="category"
@@ -298,7 +300,7 @@ export default function TalentAnalysisClient({ initialStats }: { initialStats: I
                                         contentStyle={GOV_TOOLTIP_STYLE}
                                         formatter={(value: any) => [`${Number(value).toLocaleString()} 人`, '近期计划招募']}
                                     />
-                                    <Bar dataKey="计划招募" fill="#F59E0B" radius={[0, 4, 4, 0]} barSize={18} />
+                                    <Bar dataKey="计划招募" fill="#F59E0B" radius={[0, 4, 4, 0]} barSize={18} minPointSize={nonZeroBarMinSize} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>

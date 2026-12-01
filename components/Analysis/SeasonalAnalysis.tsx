@@ -2,6 +2,7 @@
 
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Lightbulb, ArrowUpRight, ArrowDownRight, Calendar, TrendingUp, AlertTriangle, Sparkles } from 'lucide-react';
+import { nonZeroBarMinSize } from '@/lib/chart-theme';
 
 interface SeasonalData {
     month: number;
@@ -60,6 +61,8 @@ export function SeasonalAnalysis({ data }: Props) {
                                 dy={10}
                             />
                             <YAxis
+                                domain={[0, 'auto']}
+                                allowDecimals={false}
                                 stroke="#94a3b8"
                                 tick={{ fontSize: 11 }}
                                 axisLine={false}
@@ -74,8 +77,8 @@ export function SeasonalAnalysis({ data }: Props) {
                                     padding: '12px'
                                 }}
                             />
-                            <Bar dataKey="avgRecruited" name="平均招聘" fill="#10b981" radius={[4, 4, 0, 0]} barSize={10} />
-                            <Bar dataKey="avgResigned" name="平均流失" fill="#f43f5e" radius={[4, 4, 0, 0]} barSize={10} />
+                            <Bar dataKey="avgRecruited" name="平均招聘" fill="#10b981" radius={[4, 4, 0, 0]} barSize={10} minPointSize={nonZeroBarMinSize} />
+                            <Bar dataKey="avgResigned" name="平均流失" fill="#f43f5e" radius={[4, 4, 0, 0]} barSize={10} minPointSize={nonZeroBarMinSize} />
                         </BarChart>
                     </ResponsiveContainer>
                 </div>

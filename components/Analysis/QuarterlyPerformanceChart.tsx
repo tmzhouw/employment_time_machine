@@ -3,6 +3,7 @@
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { TrendingUp, TrendingDown, AlertCircle } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { nonZeroBarMinSize } from '@/lib/chart-theme';
 
 interface QuarterlyData {
     year: string;
@@ -73,6 +74,8 @@ export function QuarterlyPerformanceChart({ data }: Props) {
                         />
                         <YAxis
                             yAxisId="left"
+                            domain={[0, 'auto']}
+                            allowDecimals={false}
                             stroke="#e2e8f0"
                             tick={{ fontSize: isMobile ? 10 : 12, fill: '#64748b' }}
                             width={isMobile ? 35 : 50}
@@ -87,6 +90,8 @@ export function QuarterlyPerformanceChart({ data }: Props) {
                         <YAxis
                             yAxisId="right"
                             orientation="right"
+                            domain={[0, 'auto']}
+                            allowDecimals={false}
                             stroke="#e2e8f0"
                             tick={{ fontSize: isMobile ? 10 : 12, fill: '#f59e0b' }}
                             width={isMobile ? 30 : 45}
@@ -121,6 +126,7 @@ export function QuarterlyPerformanceChart({ data }: Props) {
                             name="新招人数"
                             fill="#10b981"
                             barSize={isMobile ? 10 : 18}
+                            minPointSize={nonZeroBarMinSize}
                             radius={[3, 3, 0, 0]}
                         />
                         <Bar
@@ -129,6 +135,7 @@ export function QuarterlyPerformanceChart({ data }: Props) {
                             name="流失人数"
                             fill="#ef4444"
                             barSize={isMobile ? 10 : 18}
+                            minPointSize={nonZeroBarMinSize}
                             radius={[3, 3, 0, 0]}
                         />
                         <Line

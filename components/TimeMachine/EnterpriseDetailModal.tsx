@@ -34,7 +34,7 @@ import {
     type SecuredCompanyHistoryResponse,
 } from '@/app/actions';
 import { CompanyHistoryRecord } from '@/lib/data';
-import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
+import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE, computeBalancedStockAxis, nonZeroBarMinSize } from '@/lib/chart-theme';
 import { PolicyBadge, ChartUnitBadge } from '@/components/ui/GovPrimitives';
 import { SecurityWatermark } from '@/components/ui/SecurityWatermark';
 import clsx from 'clsx';
@@ -191,6 +191,10 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
     const chartMargin = isMobile
         ? { top: 5, right: 16, left: 0, bottom: 0 }
         : { top: 10, right: 16, left: 4, bottom: 0 };
+
+    const leftAxisScale = computeBalancedStockAxis(
+        chartData.flatMap((d) => [d.employees, d.employees_prev])
+    );
 
     return (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 bg-slate-950/60 backdrop-blur-xs animate-in">
@@ -410,6 +414,8 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                                     />
                                     <YAxis
                                         yAxisId="left"
+                                        domain={leftAxisScale.domain}
+                                        ticks={leftAxisScale.ticks}
                                         tick={isMobile ? GOV_AXIS_STYLE.tickMobile : GOV_AXIS_STYLE.tick}
                                         axisLine={false}
                                         tickLine={false}
@@ -419,6 +425,8 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                                     <YAxis
                                         yAxisId="right"
                                         orientation="right"
+                                        domain={[0, 'auto']}
+                                        allowDecimals={false}
                                         tick={{ fontSize: 11, fill: '#B91C1C' }}
                                         axisLine={false}
                                         tickLine={false}
@@ -452,6 +460,7 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                                         fill={GOV_CHART_COLORS.shortage}
                                         name="当月缺工"
                                         barSize={isMobile ? 6 : 10}
+                                        minPointSize={nonZeroBarMinSize}
                                         radius={[2, 2, 0, 0]}
                                         fillOpacity={0.85}
                                     />
@@ -481,6 +490,7 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                                         interval={isMobile ? 1 : 0}
                                     />
                                     <YAxis
+                                        allowDecimals={false}
                                         tick={isMobile ? GOV_AXIS_STYLE.tickMobile : GOV_AXIS_STYLE.tick}
                                         axisLine={false}
                                         tickLine={false}
@@ -493,6 +503,7 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                                         name="本月新招"
                                         fill={GOV_CHART_COLORS.recruited}
                                         barSize={isMobile ? 10 : 18}
+                                        minPointSize={nonZeroBarMinSize}
                                         radius={[3, 3, 0, 0]}
                                     />
                                     <Bar
@@ -500,6 +511,7 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                                         name="本月流失"
                                         fill={GOV_CHART_COLORS.turnover}
                                         barSize={isMobile ? 10 : 18}
+                                        minPointSize={nonZeroBarMinSize}
                                         radius={[3, 3, 0, 0]}
                                     />
                                     <Line

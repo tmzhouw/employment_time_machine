@@ -12,7 +12,7 @@ import {
     Cell,
 } from 'recharts';
 import { TownStat } from '@/lib/data';
-import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
+import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE, nonZeroBarMinSize } from '@/lib/chart-theme';
 
 interface TownRankingProps {
     data: TownStat[];
@@ -35,14 +35,14 @@ export function TownRanking({ data }: TownRankingProps) {
                     key: 'shortageRate',
                     label: '缺工率',
                     color: GOV_CHART_COLORS.shortage,
-                    formatter: (val: number) => `${val}%`,
+                    formatter: (val: number) => `${Number(val).toFixed(2)}%`,
                 };
             case 'turnover':
                 return {
                     key: 'turnoverRate',
                     label: '流失率',
                     color: GOV_CHART_COLORS.turnover,
-                    formatter: (val: number) => `${val}%`,
+                    formatter: (val: number) => `${Number(val).toFixed(2)}%`,
                 };
         }
     };
@@ -97,7 +97,7 @@ export function TownRanking({ data }: TownRankingProps) {
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart layout="vertical" data={sortedData} margin={{ top: 5, right: 24, left: 24, bottom: 5 }}>
                         <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={GOV_AXIS_STYLE.gridStroke} />
-                        <XAxis type="number" hide />
+                        <XAxis type="number" domain={[0, 'auto']} hide />
                         <YAxis
                             dataKey="name"
                             type="category"
@@ -118,6 +118,7 @@ export function TownRanking({ data }: TownRankingProps) {
                             fill={config.color}
                             radius={[0, 4, 4, 0]}
                             barSize={20}
+                            minPointSize={nonZeroBarMinSize}
                             background={{ fill: '#F1F5F9', radius: [0, 4, 4, 0] } as any}
                         >
                             {sortedData.map((_, index) => (

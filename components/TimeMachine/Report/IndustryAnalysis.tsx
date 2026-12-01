@@ -11,6 +11,7 @@ import {
     ResponsiveContainer,
 } from 'recharts';
 import type { ReportPeriodDescriptor } from '@/lib/report-engine';
+import { computeBalancedStockAxis, nonZeroBarMinSize } from '@/lib/chart-theme';
 
 const CATEGORY_COLORS: Record<string, string> = {
     一主: '#1e3a5f',
@@ -75,6 +76,9 @@ export function IndustryAnalysis({
                               month: `${i + 1}月`,
                               employees: emp,
                           }));
+                const yAxisScale = computeBalancedStockAxis(
+                    chartSeries.map((item) => item.employees)
+                );
 
                 return (
                     <div
@@ -154,7 +158,9 @@ export function IndustryAnalysis({
                                         <YAxis
                                             stroke="#64748b"
                                             fontSize={10}
-                                            domain={['auto', 'auto']}
+                                            domain={yAxisScale.domain}
+                                            ticks={yAxisScale.ticks}
+                                            allowDecimals={false}
                                             tickFormatter={(v) => Number(v).toLocaleString()}
                                             axisLine={false}
                                             tickLine={false}
@@ -179,6 +185,7 @@ export function IndustryAnalysis({
                                                 CATEGORY_COLORS['其他']
                                             }
                                             barSize={chartSeries.length <= 4 ? 36 : 22}
+                                            minPointSize={nonZeroBarMinSize}
                                             radius={[2, 2, 0, 0]}
                                         />
                                     </BarChart>
