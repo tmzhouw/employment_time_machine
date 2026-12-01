@@ -64,7 +64,8 @@ export async function POST(req: Request) {
         const sanitizedContext =
             context && typeof context === 'object'
                 ? Object.fromEntries(
-                      Object.entries(context).filter(([_, v]) => {
+                      Object.entries(context).filter(([k, v]) => {
+                          if (k === 'salaryBenchmarks') return false;
                           if (v === null || v === undefined || v === '') return false;
                           if (Array.isArray(v) && v.length === 0) return false;
                           return true;

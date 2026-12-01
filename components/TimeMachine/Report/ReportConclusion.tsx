@@ -260,7 +260,7 @@ export function ReportConclusion(props: ReportConclusionProps) {
                         talentGeneralTechPct,
                         industryGrowthRates,
                         talentBreakdown,
-                        salaryBenchmarks,
+                        plannedRecruitment: salaryBenchmarks?.plannedRecruitment || null,
                         quarterlyBreakdown,
                     },
                 }),

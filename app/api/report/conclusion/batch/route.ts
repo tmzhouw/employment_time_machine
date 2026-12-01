@@ -263,7 +263,7 @@ async function generateOnePeriod(
         talentGeneralTechPct: summary.talentGeneralTechPct,
         industryGrowthRates: summary.industryGrowthRates,
         talentBreakdown: talentData,
-        salaryBenchmarks,
+        plannedRecruitment: salaryBenchmarks?.plannedRecruitment || null,
         quarterlyBreakdown,
     };
 
