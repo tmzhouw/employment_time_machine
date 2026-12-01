@@ -1069,6 +1069,150 @@ async function _getLatestCompaniesWithTrends() {
         })
         .sort((a, b) => b.employees - a.employees);
 }
+
+export interface EnterpriseQueryParams {
+    page?: number;
+    pageSize?: number;
+    industry?: string;
+    town?: string;
+    scale?: string;
+    shortage?: string;
+    search?: string;
+    sortKey?: string | null;
+    sortDirection?: 'asc' | 'desc' | null;
+    majorTowns?: string[];
+}
+
+export interface PaginatedEnterpriseResult {
+    items: Array<{
+        name: string;
+        industry: string;
+        town: string;
+        employees: number;
+        shortage: number;
+        turnoverRate: number;
+    }>;
+    page: number;
+    pageSize: number;
+    totalCompanies: number;
+    totalPages: number;
+    summary: {
+        totalCompanies: number;
+        totalEmployees: number;
+        totalShortage: number;
+        avgTurnover: number;
+    };
+}
+
+/**
+ * 服务端真分页检索企业名录：单次响应固定最多返回 20 条当期基础指标，不在前端暴露全量企业数组与年内累计明细
+ */
+export async function queryPaginatedEnterprises(
+    params: EnterpriseQueryParams = {}
+): Promise<PaginatedEnterpriseResult> {
+    const allCompanies = await getLatestCompaniesWithTrends();
+    const safePageSize = Math.min(20, Math.max(10, Number(params.pageSize) || 20));
+    const requestedPage = Math.max(1, Number(params.page) || 1);
+
+    let result = [...allCompanies];
+
+    if (params.industry && params.industry !== '全部') {
+        result = result.filter((c) => c.industry === params.industry);
+    }
+
+    if (params.town && params.town !== '全部') {
+        if (params.town === '其他' && Array.isArray(params.majorTowns) && params.majorTowns.length > 0) {
+            result = result.filter(
+                (c) => c.town === '其他' || !params.majorTowns!.includes(c.town)
+            );
+        } else {
+            result = result.filter((c) => c.town === params.town);
+        }
+    }
+
+    if (params.scale && params.scale !== '全部') {
+        const [min, max] =
+            params.scale === '< 100人'
+                ? [0, 100]
+                : params.scale === '100-500人'
+                  ? [100, 500]
+                  : [500, Infinity];
+        result = result.filter((c) => c.employees >= min && c.employees < max);
+    }
+
+    if (params.shortage && params.shortage !== '全部') {
+        result = result.filter((c) => {
+            const shortageRate = c.employees > 0 ? (c.shortage / c.employees) * 100 : 0;
+            if (params.shortage === '轻度 (<5%)') return shortageRate < 5;
+            if (params.shortage === '中度 (5-15%)') return shortageRate >= 5 && shortageRate < 15;
+            if (params.shortage === '严重 (>15%)') return shortageRate >= 15;
+            return true;
+        });
+    }
+
+    if (params.search && params.search.trim()) {
+        const kw = params.search.trim().toLowerCase();
+        result = result.filter((c) => (c.name || '').toLowerCase().includes(kw));
+    }
+
+    const totalCompanies = result.length;
+    const totalEmployees = result.reduce((sum, c) => sum + (c.employees || 0), 0);
+    const totalShortage = result.reduce((sum, c) => sum + (c.shortage || 0), 0);
+    const avgTurnover =
+        totalCompanies > 0
+            ? result.reduce((sum, c) => sum + (c.turnoverRate || 0), 0) / totalCompanies
+            : 0;
+
+    const validSortKeys = new Set([
+        'name',
+        'industry',
+        'town',
+        'employees',
+        'shortage',
+        'turnoverRate',
+    ]);
+    if (params.sortKey && validSortKeys.has(params.sortKey) && params.sortDirection) {
+        const key = params.sortKey as keyof (typeof result)[number];
+        const dir = params.sortDirection;
+        result.sort((a, b) => {
+            const aVal = a[key];
+            const bVal = b[key];
+            if (typeof aVal === 'number' && typeof bVal === 'number') {
+                return dir === 'asc' ? aVal - bVal : bVal - aVal;
+            }
+            return dir === 'asc'
+                ? String(aVal ?? '').localeCompare(String(bVal ?? ''), 'zh-CN')
+                : String(bVal ?? '').localeCompare(String(aVal ?? ''), 'zh-CN');
+        });
+    }
+
+    const totalPages = Math.max(1, Math.ceil(totalCompanies / safePageSize));
+    const safePage = Math.min(requestedPage, totalPages);
+    const start = (safePage - 1) * safePageSize;
+
+    const items = result.slice(start, start + safePageSize).map((c) => ({
+        name: c.name,
+        industry: c.industry,
+        town: c.town,
+        employees: c.employees,
+        shortage: c.shortage,
+        turnoverRate: c.turnoverRate,
+    }));
+
+    return {
+        items,
+        page: safePage,
+        pageSize: safePageSize,
+        totalCompanies,
+        totalPages,
+        summary: {
+            totalCompanies,
+            totalEmployees,
+            totalShortage,
+            avgTurnover,
+        },
+    };
+}
 // ============================================================================
 // MULTI-YEAR TREND ANALYSIS FUNCTIONS (Phase 2)
 // ============================================================================

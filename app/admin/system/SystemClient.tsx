@@ -13,7 +13,20 @@ const actionMap: Record<string, { label: string; color: string; badge: string }>
     CHANGE_OWN_PASSWORD: { label: '修改自身密码', color: 'text-sky-700', badge: 'bg-sky-100' },
     APPROVE_REPORT: { label: '审批通过报告', color: 'text-green-700', badge: 'bg-green-100' },
     REJECT_REPORT: { label: '驳回退回报告', color: 'text-red-700', badge: 'bg-red-100' },
+    IMPORT_EXCEL_REPORTS: { label: '批量导入月报', color: 'text-blue-700', badge: 'bg-blue-100' },
+    VIEW_COMPANY_PHONE: { label: '调阅企业电话', color: 'text-blue-800', badge: 'bg-blue-100' },
+    HISTORY_QUOTA_LIMIT: { label: '历史明细触顶', color: 'text-amber-800', badge: 'bg-amber-100' },
+    SCRAPER_ALERT: { label: '高频抓取熔断', color: 'text-rose-800', badge: 'bg-rose-200' },
 };
+
+const auditTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+});
 
 const DAY_OPTIONS: GovSelectOption[] = [
     { value: '0', label: '全部时间' },
@@ -167,13 +180,8 @@ export default function SystemClient({ initialData }: { initialData: any }) {
                                             >
                                                 {style.label}
                                             </span>
-                                            <time className="font-mono text-xs text-slate-400 font-medium">
-                                                {date.toLocaleString('zh-CN', {
-                                                    month: '2-digit',
-                                                    day: '2-digit',
-                                                    hour: '2-digit',
-                                                    minute: '2-digit',
-                                                })}
+                                            <time className="font-mono text-xs text-slate-400 font-medium" suppressHydrationWarning>
+                                                {Number.isNaN(date.getTime()) ? '-' : auditTimeFormatter.format(date)}
                                             </time>
                                         </div>
                                         <div className="text-sm text-slate-700 leading-relaxed">

@@ -16,6 +16,7 @@ export interface SessionUser {
 export interface SessionPayload {
     user: SessionUser;
     expires: string;
+    sid?: string;
     [key: string]: any;
 }
 
@@ -105,4 +106,30 @@ export function canViewRawPhone(
         return false;
     }
     return false;
+}
+
+const BLOCKED_PROBE_PREFIXES = [
+    '/.env',
+    '/.git',
+    '/.svn',
+    '/wp-admin',
+    '/wp-login',
+    '/phpmyadmin',
+    '/pma',
+    '/actuator',
+    '/vendor/phpunit',
+    '/cgi-bin',
+];
+
+const BLOCKED_SCRAPER_UA_REGEX =
+    /\b(scrapy|python-requests|python-urllib|aiohttp|httpx|pycurl|libwww-perl|sqlmap|nikto|nmap|masscan|zgrab|nuclei|dirbuster|gobuster|acunetix|nessus|MJ12bot|AhrefsBot|SemrushBot|DotBot|BLEXBot|PetalBot|Bytespider)\b/i;
+
+export function isBlockedProbePath(pathname: string): boolean {
+    const lower = pathname.toLowerCase();
+    return BLOCKED_PROBE_PREFIXES.some((p) => lower === p || lower.startsWith(p));
+}
+
+export function isBlockedScraperUserAgent(userAgent?: string | null): boolean {
+    if (!userAgent) return false;
+    return BLOCKED_SCRAPER_UA_REGEX.test(userAgent);
 }

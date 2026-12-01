@@ -3,6 +3,7 @@
 import { NavBar } from '@/components/TimeMachine/NavBar';
 import AnalysisSidebar from '@/components/Analysis/Sidebar';
 import MobileNav from '@/components/Analysis/MobileNav';
+import { SecurityWatermark } from '@/components/ui/SecurityWatermark';
 
 export default function AnalysisLayout({
     children,
@@ -10,7 +11,8 @@ export default function AnalysisLayout({
     children: React.ReactNode;
 }) {
     return (
-        <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+        <div className="min-h-screen bg-[#F8FAFC] flex flex-col relative">
+            <SecurityWatermark mode="fixed" />
             <NavBar />
 
             <div className="flex flex-1">

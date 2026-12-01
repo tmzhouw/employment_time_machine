@@ -3,16 +3,37 @@ import {
     verifySessionToken,
     getDefaultHomeForRole,
     isAdminRole,
+    isBlockedProbePath,
+    isBlockedScraperUserAgent,
 } from '@/lib/session-utils';
+import { isUserSessionValid } from '@/lib/security-guard';
 
-const PUBLIC_PATHS = ['/login', '/api/health', '/api/auth/session', '/api/logout'];
+const PUBLIC_PATHS = ['/login', '/robots.txt', '/api/health', '/api/auth/session', '/api/logout'];
 
 function isPublicPath(pathname: string): boolean {
     return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+function withNoIndexHeaders(res: NextResponse): NextResponse {
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return res;
+}
+
 export async function proxy(request: NextRequest) {
     const { pathname, search } = request.nextUrl;
+
+    // 1. 秒拒漏洞扫描与敏感文件探测路径
+    if (isBlockedProbePath(pathname)) {
+        return withNoIndexHeaders(new NextResponse('Not Found', { status: 404 }));
+    }
+
+    // 2. 拦截常见自动化爬虫与漏洞扫描器 User-Agent（不影响电脑/手机/微信正常浏览器与健康探针）
+    const ua = request.headers.get('user-agent');
+    if (pathname !== '/api/health' && isBlockedScraperUserAgent(ua)) {
+        return withNoIndexHeaders(
+            new NextResponse('Forbidden', { status: 403 })
+        );
+    }
 
     // 放行静态资源与 Next 内部路径
     if (
@@ -24,38 +45,56 @@ export async function proxy(request: NextRequest) {
     }
 
     const token = request.cookies.get('session')?.value;
-    const session = token ? await verifySessionToken(token) : null;
+    let session = token ? await verifySessionToken(token) : null;
+
+    // 校验 2 台并发设备槽位与反爬冷却状态
+    if (session?.user) {
+        const stillValid = await isUserSessionValid(
+            session.user.id,
+            session.user.role,
+            session.sid
+        );
+        if (!stillValid) {
+            session = null;
+        }
+    }
 
     // 已登录用户访问 /login，按角色跳回默认首页
     if (pathname === '/login') {
         if (session?.user) {
             const redirectTarget = request.nextUrl.searchParams.get('redirect');
             if (redirectTarget && redirectTarget.startsWith('/') && !redirectTarget.startsWith('//')) {
-                // 企业账号严禁从 redirect 越权跳出 /portal
                 if (session.user.role === 'ENTERPRISE' && !redirectTarget.startsWith('/portal')) {
-                    return NextResponse.redirect(new URL('/portal', request.url));
+                    return withNoIndexHeaders(NextResponse.redirect(new URL('/portal', request.url)));
                 }
-                if (session.user.role === 'GOV_VIEWER' && (redirectTarget.startsWith('/admin') || redirectTarget === '/portal')) {
-                    return NextResponse.redirect(new URL('/', request.url));
+                if (
+                    session.user.role === 'GOV_VIEWER' &&
+                    (redirectTarget.startsWith('/admin') || redirectTarget === '/portal')
+                ) {
+                    return withNoIndexHeaders(NextResponse.redirect(new URL('/', request.url)));
                 }
-                return NextResponse.redirect(new URL(redirectTarget, request.url));
+                return withNoIndexHeaders(NextResponse.redirect(new URL(redirectTarget, request.url)));
             }
-            return NextResponse.redirect(new URL(getDefaultHomeForRole(session.user.role), request.url));
+            return withNoIndexHeaders(
+                NextResponse.redirect(new URL(getDefaultHomeForRole(session.user.role), request.url))
+            );
         }
-        return NextResponse.next();
+        return withNoIndexHeaders(NextResponse.next());
     }
 
     if (isPublicPath(pathname)) {
-        return NextResponse.next();
+        return withNoIndexHeaders(NextResponse.next());
     }
 
-    // 未登录统一拦截
+    // 未登录或被第 3 台设备顶下线 / 触发冷却：统一拦截并清除失效 Cookie
     if (!session?.user) {
         if (pathname.startsWith('/api/')) {
-            return NextResponse.json(
-                { error: '未登录或会话已失效，请先登录' },
+            const resp = NextResponse.json(
+                { error: '未登录或当前会话已在其他设备下线，请重新登录' },
                 { status: 401 }
             );
+            if (token) resp.cookies.delete('session');
+            return withNoIndexHeaders(resp);
         }
         const loginUrl = new URL('/login', request.url);
         const fullTarget = `${pathname}${search || ''}`;
@@ -64,7 +103,9 @@ export async function proxy(request: NextRequest) {
         } else if (pathname === '/') {
             loginUrl.searchParams.set('redirect', '/');
         }
-        return NextResponse.redirect(loginUrl);
+        const resp = NextResponse.redirect(loginUrl);
+        if (token) resp.cookies.delete('session');
+        return withNoIndexHeaders(resp);
     }
 
     const role = session.user.role;
@@ -72,34 +113,36 @@ export async function proxy(request: NextRequest) {
     // 1. 企业联络员（ENTERPRISE）：严格锁定在 /portal/*
     if (role === 'ENTERPRISE') {
         if (pathname.startsWith('/api/')) {
-            return NextResponse.json(
-                { error: '权限不足：企业账号无权调用市级分析或后台接口' },
-                { status: 403 }
+            return withNoIndexHeaders(
+                NextResponse.json(
+                    { error: '权限不足：企业账号无权调用市级分析或后台接口' },
+                    { status: 403 }
+                )
             );
         }
         if (pathname !== '/portal' && !pathname.startsWith('/portal/')) {
-            return NextResponse.redirect(new URL('/portal', request.url));
+            return withNoIndexHeaders(NextResponse.redirect(new URL('/portal', request.url)));
         }
-        return NextResponse.next();
+        return withNoIndexHeaders(NextResponse.next());
     }
 
     // 2. 决策查阅（GOV_VIEWER）：只读大盘/分析/报告及自身改密，禁止访问 /admin/* 与 /portal
     if (role === 'GOV_VIEWER') {
         if (pathname.startsWith('/admin') || (pathname.startsWith('/portal') && pathname !== '/portal/profile')) {
-            return NextResponse.redirect(new URL('/', request.url));
+            return withNoIndexHeaders(NextResponse.redirect(new URL('/', request.url)));
         }
-        return NextResponse.next();
+        return withNoIndexHeaders(NextResponse.next());
     }
 
     // 3. 管理员（SUPER_ADMIN / TOWN_ADMIN）：允许大盘/分析/报告/后台与自身改密
     if (isAdminRole(role)) {
         if (pathname === '/portal') {
-            return NextResponse.redirect(new URL('/admin', request.url));
+            return withNoIndexHeaders(NextResponse.redirect(new URL('/admin', request.url)));
         }
-        return NextResponse.next();
+        return withNoIndexHeaders(NextResponse.next());
     }
 
-    return NextResponse.redirect(new URL('/login', request.url));
+    return withNoIndexHeaders(NextResponse.redirect(new URL('/login', request.url)));
 }
 
 export const config = {

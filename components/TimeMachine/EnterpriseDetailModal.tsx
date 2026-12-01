@@ -28,20 +28,26 @@ import {
     Legend,
 } from 'recharts';
 import { useEffect, useRef, useState, useMemo } from 'react';
-import { fetchCompanyHistoryAction, revealCompanyPhoneAction } from '@/app/actions';
-import { CompanyHistoryRecord, CompanyHistoryResponse } from '@/lib/data';
+import {
+    fetchCompanyHistoryAction,
+    revealCompanyPhoneAction,
+    type SecuredCompanyHistoryResponse,
+} from '@/app/actions';
+import { CompanyHistoryRecord } from '@/lib/data';
 import { GOV_CHART_COLORS, GOV_AXIS_STYLE, GOV_TOOLTIP_STYLE } from '@/lib/chart-theme';
 import { PolicyBadge, ChartUnitBadge } from '@/components/ui/GovPrimitives';
+import { SecurityWatermark } from '@/components/ui/SecurityWatermark';
 import clsx from 'clsx';
 
 export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
     const router = useRouter();
-    const [companyData, setCompanyData] = useState<CompanyHistoryResponse | null>(null);
+    const [companyData, setCompanyData] = useState<SecuredCompanyHistoryResponse | null>(null);
     const [selectedYear, setSelectedYear] = useState<string>('');
     const [, setIsLoadingHistory] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
     const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
     const [revealingPhone, setRevealingPhone] = useState(false);
+    const [phoneError, setPhoneError] = useState<string | null>(null);
 
     useEffect(() => {
         const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -64,10 +70,11 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
     useEffect(() => {
         setRevealedPhone(null);
         setRevealingPhone(false);
+        setPhoneError(null);
         if (isOpen && companyName) {
             setIsLoadingHistory(true);
             fetchCompanyHistoryAction(companyName)
-                .then((response: CompanyHistoryResponse) => {
+                .then((response: SecuredCompanyHistoryResponse) => {
                     setCompanyData(response);
                     if (response.history.length > 0) {
                         const years = Array.from(
@@ -255,9 +262,14 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                                                     disabled={revealingPhone}
                                                     onClick={async () => {
                                                         setRevealingPhone(true);
+                                                        setPhoneError(null);
                                                         try {
                                                             const res = await revealCompanyPhoneAction(companyInfo.name);
-                                                            if (res.phone) setRevealedPhone(res.phone);
+                                                            if (res.phone) {
+                                                                setRevealedPhone(res.phone);
+                                                            } else if (res.error) {
+                                                                setPhoneError(res.error);
+                                                            }
                                                         } finally {
                                                             setRevealingPhone(false);
                                                         }
@@ -266,6 +278,11 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                                                 >
                                                     {revealingPhone ? '读取中…' : '查看完整号码'}
                                                 </button>
+                                            )}
+                                            {phoneError && (
+                                                <span className="text-[11px] text-amber-300 font-medium">
+                                                    {phoneError}
+                                                </span>
                                             )}
                                         </span>
                                     ) : (
@@ -304,7 +321,21 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                 </div>
 
                 {/* Scrollable Body */}
-                <div className="overflow-y-auto p-4 md:p-6 space-y-5 bg-[#F8FAFC] flex-1">
+                <div className="overflow-y-auto p-4 md:p-6 space-y-5 bg-[#F8FAFC] flex-1 relative">
+                    <SecurityWatermark mode="absolute" />
+                    {companyData?.quotaBlocked ? (
+                        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 md:p-8 text-center space-y-2 my-6">
+                            <AlertCircle className="w-9 h-9 text-amber-600 mx-auto" />
+                            <h3 className="text-base md:text-lg font-bold text-amber-950">
+                                单企历史明细安全保护提示
+                            </h3>
+                            <p className="text-sm text-amber-800 max-w-lg mx-auto leading-relaxed">
+                                {companyData.quotaMessage ||
+                                    '当前账号调阅不同企业历史明细次数已达安全上限，宏观大盘与研究报告仍可正常浏览。'}
+                            </p>
+                        </div>
+                    ) : (
+                        <>
                     {/* Stats Grid */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
                         <StatCard
@@ -483,6 +514,8 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                             </ResponsiveContainer>
                         </div>
                     </div>
+                        </>
+                    )}
                 </div>
             </div>
             <div className="absolute inset-0 -z-10" onClick={handleClose} />

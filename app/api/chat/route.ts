@@ -1,8 +1,10 @@
 import { createOpenAI, openai } from '@ai-sdk/openai';
 import { streamText } from 'ai';
 import { getSession, isGovOrAdminRole } from '@/lib/auth';
+import { checkAiEndpointAccess } from '@/lib/security-guard';
 
 export const maxDuration = 30;
+const MAX_CHAT_BODY_BYTES = 64 * 1024;
 
 export async function POST(req: Request) {
     const session = await getSession();
@@ -19,7 +21,22 @@ export async function POST(req: Request) {
         });
     }
 
-    const { messages } = await req.json();
+    const rate = checkAiEndpointAccess(session.user);
+    if (!rate.allowed) {
+        return new Response(JSON.stringify({ error: rate.message || '请求过于频繁，请稍后再试' }), {
+            status: 429,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    }
+
+    const rawText = await req.text();
+    if (rawText.length > MAX_CHAT_BODY_BYTES) {
+        return new Response(JSON.stringify({ error: '请求内容超出长度限制' }), {
+            status: 413,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    }
+    const { messages } = JSON.parse(rawText);
 
     let model;
     if (process.env.DEEPSEEK_API_KEY) {

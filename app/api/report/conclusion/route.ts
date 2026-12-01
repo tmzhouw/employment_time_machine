@@ -1,8 +1,10 @@
 import { createOpenAI, openai } from '@ai-sdk/openai';
 import { streamText } from 'ai';
 import { getSession, isGovOrAdminRole } from '@/lib/auth';
+import { checkAiEndpointAccess } from '@/lib/security-guard';
 
 export const maxDuration = 30;
+const MAX_CONCLUSION_BODY_BYTES = 96 * 1024;
 
 // 天门市官方发展战略与产业政策参考库（本地结构化配置，避免境外抓取超时或引入非官方口号）
 const TIANMEN_OFFICIAL_STRATEGIES = `
@@ -28,7 +30,23 @@ export async function POST(req: Request) {
             });
         }
 
-        const { type, context } = await req.json();
+        const rate = checkAiEndpointAccess(session.user);
+        if (!rate.allowed) {
+            return new Response(JSON.stringify({ error: rate.message || '请求过于频繁，请稍后再试' }), {
+                status: 429,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+
+        const rawText = await req.text();
+        if (rawText.length > MAX_CONCLUSION_BODY_BYTES) {
+            return new Response(JSON.stringify({ error: '报告数据上下文超出大小限制' }), {
+                status: 413,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+
+        const { type, context } = JSON.parse(rawText);
 
         // 1. 使用内置官方战略参考库
         const policyReference = TIANMEN_OFFICIAL_STRATEGIES;

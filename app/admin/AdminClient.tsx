@@ -7,7 +7,6 @@ import {
     Clock,
     Building2,
     Search,
-    Download,
     AlertTriangle,
     Edit2,
     ChevronLeft,
@@ -311,45 +310,6 @@ export default function AdminClient({
         }
     };
 
-    // CSV Export
-    const handleExport = () => {
-        const headers = ['企业名称', '所属乡镇', '上月在职', '本月新招', '本月离职', '本月在职', '缺普工', '缺技工', '缺管理', '缺编合计', '计划招聘', '状态'];
-        const escapeCell = (v: any) => {
-            const s = String(v);
-            if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-                return `"${s.replace(/"/g, '""')}"`;
-            }
-            return s;
-        };
-        const rows = filtered.map(r => [
-            r.name,
-            r.town || '',
-            r.prevEmployees || 0,
-            r.recruitedNew || 0,
-            r.resignedTotal || 0,
-            r.currentEmployees || 0,
-            r.shortageDetail?.general || 0,
-            r.shortageDetail?.tech || 0,
-            r.shortageDetail?.management || 0,
-            (r.shortageDetail?.general || 0) + (r.shortageDetail?.tech || 0) + (r.shortageDetail?.management || 0),
-            r.plannedRecruitment || 0,
-            r.status === 'APPROVED' ? '已通过' : r.status === 'SUBMITTED' ? '待审核' : r.status === 'REJECTED' ? '已驳回' : '未填报'
-        ]);
-
-        const BOM = '\uFEFF';
-        const csvContent = BOM + [headers.map(escapeCell).join(','), ...rows.map(row => row.map(escapeCell).join(','))].join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', `yonggong_${displayYear}_${displayMonth}.csv`);
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(url), 100);
-    };
-
     return (
         <div className="space-y-6">
             {/* Month Picker */}
@@ -486,13 +446,6 @@ export default function AdminClient({
                             className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 border border-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-semibold transition-colors shrink-0 whitespace-nowrap shadow-xs cursor-pointer"
                         >
                             <Upload className="w-4 h-4" /> Excel 月报导入
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleExport}
-                            className="flex items-center gap-1.5 px-3 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 text-sm font-medium transition-colors shrink-0 whitespace-nowrap shadow-xs cursor-pointer"
-                        >
-                            <Download className="w-4 h-4" /> 导出本页
                         </button>
                     </div>
                 </div>

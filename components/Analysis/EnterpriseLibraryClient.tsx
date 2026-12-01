@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import AdvancedFilter, { AdvancedFilters } from '@/components/Analysis/AdvancedFilter';
-import EnterpriseTable from '@/components/Analysis/EnterpriseTable';
+import EnterpriseTable, { SortKey, SortDirection } from '@/components/Analysis/EnterpriseTable';
 import { GovModuleHeader } from '@/components/ui/GovPrimitives';
 import { Building2, Users, AlertCircle, TrendingDown } from 'lucide-react';
+import type { PaginatedEnterpriseResult } from '@/lib/data';
+import { fetchPaginatedEnterprisesAction } from '@/app/actions';
 
 interface EnterpriseLibraryClientProps {
-    initialCompanies: any[];
+    initialPageData: PaginatedEnterpriseResult;
     filterOptions: {
         industries: string[];
         towns: string[];
@@ -18,10 +20,12 @@ interface EnterpriseLibraryClientProps {
 }
 
 export default function EnterpriseLibraryClient({
-    initialCompanies,
+    initialPageData,
     filterOptions,
 }: EnterpriseLibraryClientProps) {
-    const [filteredCompanies, setFilteredCompanies] = useState(initialCompanies);
+    const [pageData, setPageData] = useState<PaginatedEnterpriseResult>(initialPageData);
+    const [loading, setLoading] = useState(false);
+    const [rateError, setRateError] = useState<string | null>(null);
     const [filters, setFilters] = useState<AdvancedFilters>({
         industry: '全部',
         town: '全部',
@@ -29,61 +33,66 @@ export default function EnterpriseLibraryClient({
         shortage: '全部',
         search: '',
     });
+    const [sortKey, setSortKey] = useState<SortKey | null>(null);
+    const [sortDirection, setSortDirection] = useState<SortDirection>(null);
+    const reqSeqRef = useRef(0);
 
-    useEffect(() => {
-        let result = [...initialCompanies];
-
-        if (filters.industry !== '全部') {
-            result = result.filter((c) => c.industry === filters.industry);
-        }
-
-        if (filters.town !== '全部') {
-            if (filters.town === '其他') {
-                const majorTowns = filterOptions.towns.filter((t) => t !== '其他');
-                result = result.filter((c) => c.town === '其他' || !majorTowns.includes(c.town));
-            } else {
-                result = result.filter((c) => c.town === filters.town);
+    const loadServerPage = async (
+        nextPage: number,
+        nextFilters: AdvancedFilters,
+        nextSortKey: SortKey | null,
+        nextSortDir: SortDirection
+    ) => {
+        const seq = ++reqSeqRef.current;
+        setLoading(true);
+        setRateError(null);
+        try {
+            const majorTowns = filterOptions.towns.filter((t) => t !== '其他');
+            const res = await fetchPaginatedEnterprisesAction({
+                page: nextPage,
+                pageSize: 20,
+                industry: nextFilters.industry,
+                town: nextFilters.town,
+                scale: nextFilters.scale,
+                shortage: nextFilters.shortage,
+                search: nextFilters.search,
+                sortKey: nextSortKey,
+                sortDirection: nextSortDir,
+                majorTowns,
+            });
+            if (seq !== reqSeqRef.current) return;
+            if (res.error) {
+                setRateError(res.error);
+            } else if (res.data) {
+                setPageData(res.data);
+            }
+        } catch {
+            if (seq === reqSeqRef.current) {
+                setRateError('加载企业列表失败，请稍后重试');
+            }
+        } finally {
+            if (seq === reqSeqRef.current) {
+                setLoading(false);
             }
         }
+    };
 
-        if (filters.scale !== '全部') {
-            const [min, max] =
-                filters.scale === '< 100人'
-                    ? [0, 100]
-                    : filters.scale === '100-500人'
-                      ? [100, 500]
-                      : [500, Infinity];
-            result = result.filter((c) => c.employees >= min && c.employees < max);
-        }
+    const handleFilterChange = (nextFilters: AdvancedFilters) => {
+        setFilters(nextFilters);
+        void loadServerPage(1, nextFilters, sortKey, sortDirection);
+    };
 
-        if (filters.shortage !== '全部') {
-            result = result.filter((c) => {
-                const shortageRate = c.employees > 0 ? (c.shortage / c.employees) * 100 : 0;
-                if (filters.shortage === '轻度 (<5%)') return shortageRate < 5;
-                if (filters.shortage === '中度 (5-15%)')
-                    return shortageRate >= 5 && shortageRate < 15;
-                if (filters.shortage === '严重 (>15%)') return shortageRate >= 15;
-                return true;
-            });
-        }
+    const handlePageChange = (nextPage: number) => {
+        void loadServerPage(nextPage, filters, sortKey, sortDirection);
+    };
 
-        if (filters.search) {
-            result = result.filter((c) =>
-                c.name.toLowerCase().includes(filters.search.toLowerCase())
-            );
-        }
+    const handleSortChange = (nextKey: SortKey | null, nextDir: SortDirection) => {
+        setSortKey(nextKey);
+        setSortDirection(nextDir);
+        void loadServerPage(1, filters, nextKey, nextDir);
+    };
 
-        setFilteredCompanies(result);
-    }, [filters, initialCompanies, filterOptions.towns]);
-
-    const totalCompanies = filteredCompanies.length;
-    const totalEmployees = filteredCompanies.reduce((sum, c) => sum + c.employees, 0);
-    const totalShortage = filteredCompanies.reduce((sum, c) => sum + c.shortage, 0);
-    const avgTurnover =
-        filteredCompanies.length > 0
-            ? filteredCompanies.reduce((sum, c) => sum + c.turnoverRate, 0) /
-              filteredCompanies.length
-            : 0;
+    const { totalCompanies, totalEmployees, totalShortage, avgTurnover } = pageData.summary;
 
     const unitNoteText = filterOptions.periodLabel
         ? `${filterOptions.periodLabel} · 当前筛选 ${totalCompanies} 家企业`
@@ -94,17 +103,23 @@ export default function EnterpriseLibraryClient({
             <GovModuleHeader
                 icon={Building2}
                 title="全市重点企业名录与检索库"
-                description="支持按行业、乡镇、用工规模及缺工程度组合检索，并支持分页浏览与批量导出台账"
+                description="支持按行业、乡镇、用工规模及缺工程度多维组合检索，点击单家企业可查阅月度监测档案"
                 unitNote={unitNoteText}
             />
 
             <AdvancedFilter
-                onFilterChange={setFilters}
+                onFilterChange={handleFilterChange}
                 industryOptions={filterOptions.industries}
                 townOptions={filterOptions.towns}
                 industryCounts={filterOptions.industryCounts}
                 townCounts={filterOptions.townCounts}
             />
+
+            {rateError && (
+                <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-medium">
+                    {rateError}
+                </div>
+            )}
 
             {/* Summary Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
@@ -168,7 +183,18 @@ export default function EnterpriseLibraryClient({
                 </div>
             </div>
 
-            <EnterpriseTable companies={filteredCompanies} />
+            <EnterpriseTable
+                companies={pageData.items}
+                currentPage={pageData.page}
+                pageSize={pageData.pageSize}
+                totalCompanies={pageData.totalCompanies}
+                totalPages={pageData.totalPages}
+                sortKey={sortKey}
+                sortDirection={sortDirection}
+                loading={loading}
+                onPageChange={handlePageChange}
+                onSortChange={handleSortChange}
+            />
         </div>
     );
 }

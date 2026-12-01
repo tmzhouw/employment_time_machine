@@ -34,7 +34,7 @@ const NAV_TABS = [
 let _cachedNavSession: NavSessionUser | null | undefined = undefined;
 let _inflightSessionPromise: Promise<NavSessionUser | null> | null = null;
 
-function fetchNavSessionOnce(): Promise<NavSessionUser | null> {
+export function fetchNavSessionOnce(): Promise<NavSessionUser | null> {
     if (_cachedNavSession !== undefined) {
         return Promise.resolve(_cachedNavSession);
     }

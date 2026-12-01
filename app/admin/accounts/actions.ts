@@ -2,7 +2,7 @@
 
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { getPgPool } from '@/lib/db';
-import { getSession, type UserRole } from '@/lib/auth';
+import { getSession, maskPhone, type UserRole } from '@/lib/auth';
 import { writeAuditLog } from '@/lib/audit';
 import bcrypt from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
@@ -104,6 +104,7 @@ export async function getAccountData() {
             viewers: normalizeDate(viewersRes.rows),
             enterprises: normalizeDate(enterprisesRes.rows).map(e => ({
                 ...e,
+                username: maskPhone(e.username),
                 companyName: e.company_name || '未关联',
             })),
             admins: normalizeDate(adminsRes.rows),
@@ -161,6 +162,7 @@ export async function getAccountData() {
         viewers,
         enterprises: enterprises.map(e => ({
             ...e,
+            username: maskPhone(e.username),
             companyName: companyMap.get(e.company_id) || '未关联',
         })),
         admins,
