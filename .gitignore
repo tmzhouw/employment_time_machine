@@ -44,11 +44,13 @@ next-env.d.ts
 # Production Deployment (SECURITY)
 # ====================================
 
-# Backup files (NEVER COMMIT!)
+# Backup files & local raw data spreadsheets (NEVER COMMIT!)
 backups/
 *.sql
 *.sql.gz
 *.dump
+data/*.xls
+data/*.xlsx
 
 # Logs
 logs/
