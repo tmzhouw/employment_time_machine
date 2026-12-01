@@ -501,7 +501,7 @@ export function ReportConclusion(props: ReportConclusionProps) {
                                     </div>
 
                                     {/* 打印兜底：即便编辑框未关闭直接按打印，PDF 仍输出整洁公文段落 */}
-                                    <p className="hidden print:block indent-8 mb-2 font-sans">
+                                    <p className="hidden print:block indent-8 mb-2 font-sans text-justify">
                                         {idx + 1}. <strong>{item.title}</strong> {item.content}
                                     </p>
                                 </div>
@@ -511,13 +511,13 @@ export function ReportConclusion(props: ReportConclusionProps) {
                         return (
                             <div
                                 key={idx}
-                                className={`group relative rounded-lg transition-colors ${
+                                className={`group relative rounded-lg transition-colors print:mx-0 print:px-0 print:py-0 ${
                                     isSuperAdmin && !isGenerating
-                                        ? 'hover:bg-slate-50/90 -mx-2 px-2 py-1'
+                                        ? 'hover:bg-slate-50/90 hover:ring-1 hover:ring-slate-200/80 -mx-2.5 px-2.5 py-1'
                                         : ''
                                 }`}
                             >
-                                <p className="indent-8 font-sans pr-0 sm:pr-14">
+                                <p className="indent-8 font-sans text-justify">
                                     {idx + 1}. <strong>{item.title}</strong> {item.content}
                                 </p>
                                 {isSuperAdmin && !isGenerating && (
@@ -525,7 +525,7 @@ export function ReportConclusion(props: ReportConclusionProps) {
                                         type="button"
                                         onClick={() => startEditing(section, idx)}
                                         title="按段编辑此条标题与正文"
-                                        className="no-print print:hidden mt-1 sm:mt-0 sm:absolute sm:top-1.5 sm:right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-[#2c5282] bg-white/95 border border-slate-200 shadow-2xs opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:bg-blue-50 hover:border-[#2c5282]/40 transition-all cursor-pointer"
+                                        className="no-print print:hidden mt-1 sm:mt-0 sm:absolute sm:-top-2.5 sm:right-2 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium text-[#2c5282] bg-white/95 backdrop-blur-xs border border-slate-200 shadow-xs opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:bg-blue-50 hover:border-[#2c5282]/40 transition-all cursor-pointer"
                                     >
                                         <Pencil size={11} />
                                         编辑
