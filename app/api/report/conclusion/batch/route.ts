@@ -118,9 +118,9 @@ async function repairNon8x8Titles(
             temperature: 0.2,
             abortSignal: AbortSignal.timeout(35_000),
             system: `你是严格的政府公文标题校准器。请将输入的每条小标题改写为严格的「8个汉字，8个汉字。」双八言对仗格式：
-- 逗号“，”前必须恰好 8 个汉字（四字+四字）；
-- 逗号“，”后、句号“。”前必须恰好 8 个汉字（四字+四字）；
-- 严禁出现数字、引号、括号、百分号，逐字核对字数！
+- 逗号“，”前必须恰好 8 个汉字（必须是「四字词组+四字词组」合成 8 字，例如“总量高位企稳”只有 6 个字不合格，必须补足为“用工总量高位企稳”共 8 个字！）；
+- 逗号“，”后、句号“。”前必须恰好 8 个汉字（同样必须是「四字词组+四字词组」合成 8 字，严禁输出 6 字或 7 字！）；
+- 严禁出现数字、引号、括号、百分号，输出前逐字默数左 8 字、右 8 字！
 仅返回纯 JSON 数组：[{"idx": 数字, "title": "八个汉字，八个汉字。"}]，不要输出其他任何字符。`,
             prompt: JSON.stringify(stillBad),
         });
@@ -144,6 +144,53 @@ async function repairNon8x8Titles(
     return items;
 }
 
+function hasArabicDigitOrPercent(text: string): boolean {
+    return /[0-9０-９%％]/.test(text || '');
+}
+
+async function repairSuggestionsWithDigits(
+    model: any,
+    items: ConclusionItem[]
+): Promise<ConclusionItem[]> {
+    const badIndices: number[] = [];
+    items.forEach((it, idx) => {
+        if (hasArabicDigitOrPercent(it.content)) badIndices.push(idx);
+    });
+    if (badIndices.length === 0) return items;
+
+    const payload = badIndices.map((idx) => ({
+        idx,
+        title: items[idx].title,
+        content: items[idx].content,
+    }));
+
+    const { text } = await generateText({
+        model,
+        temperature: 0.2,
+        abortSignal: AbortSignal.timeout(35_000),
+        system: `你是市委政研室公文审校专家。请将输入的对策建议正文改写为纯粹面向市领导决策部署的政务公文语言：
+- 铁律：改写后的 content 中严禁出现任何阿拉伯数字（0-9）和百分号（%），严禁复读具体人数或占比，严禁设定任何量化百分比目标；
+- 保留原有的跨部门协同抓手、行业/镇域指向与治理成效，字数控制在 115-145 字，语句凝练老道。
+仅返回纯 JSON 数组：[{"idx": 数字, "content": "去数字后的决策建议正文"}]，不要输出其他任何字符。`,
+        prompt: JSON.stringify(payload),
+    });
+
+    try {
+        const jsonMatch = text.match(/\[[\s\S]*\]/);
+        if (jsonMatch) {
+            const repaired = JSON.parse(jsonMatch[0]) as Array<{ idx: number; content: string }>;
+            for (const r of repaired) {
+                if (items[r.idx] && r.content && !hasArabicDigitOrPercent(r.content)) {
+                    items[r.idx] = { ...items[r.idx], content: r.content.trim() };
+                }
+            }
+        }
+    } catch {
+        // ignore parse error
+    }
+    return items;
+}
+
 async function generateOnePeriod(
     model: any,
     year: string,
@@ -160,8 +207,16 @@ async function generateOnePeriod(
             const all8x8 = [...existing.conclusions, ...existing.suggestions].every((it) =>
                 isExact8x8Title(it.title)
             );
-            if (all8x8) {
-                return { periodKey, status: 'already_exists' as const, all8x8: true };
+            const suggestionsDigitFree = existing.suggestions.every(
+                (s) => !hasArabicDigitOrPercent(s.content)
+            );
+            if (all8x8 && suggestionsDigitFree) {
+                return {
+                    periodKey,
+                    status: 'already_exists' as const,
+                    all8x8: true,
+                    suggestionsDigitFree: true,
+                };
             }
         }
         if (skipEdited && existing?.isManuallyEdited) {
@@ -175,7 +230,7 @@ async function generateOnePeriod(
     }
 
     const { periodInfo, summary, talentData, salaryBenchmarks, quarterlyBreakdown } = bundle;
-    const context = {
+    const rawContext: Record<string, any> = {
         reportTitle: periodInfo.reportTitle,
         periodLabel: periodInfo.periodLabel,
         isQuarterly: periodInfo.isQuarterly,
@@ -212,20 +267,32 @@ async function generateOnePeriod(
         quarterlyBreakdown,
     };
 
-    const systemPrompt = `你是一位服务于天门市劳动就业管理局的资深劳动经济与产业就业研判专家。
-请严格依据提供的监测统计数据上下文（JSON），撰写本报告第七章《结论与建议》。
+    const context = Object.fromEntries(
+        Object.entries(rawContext).filter(([_, v]) => {
+            if (v === null || v === undefined || v === '') return false;
+            if (Array.isArray(v) && v.length === 0) return false;
+            return true;
+        })
+    );
+
+    const systemPrompt = `你是一位长期在市委政研室、市政府研究室执笔重点经济与民生参阅件的首席政策研判专家。
+请严格依据提供的天门市监测统计数据上下文（JSON），撰写直接呈报市领导参阅决策的报告第七章《结论与建议》。
 
 【天门市官方发展战略与产业政策参考】
 ${TIANMEN_OFFICIAL_STRATEGIES}
 
-【核心行文规格：严格「8+8 双八言对仗标题」+「三层研判结构」（铁律）】
+【核心行文规格：严格「8+8 双八言对仗标题」+「结论留核定性、建议去数重策」（铁律）】
 1. **严格「8+8 双八言对仗」加粗小标题**：
    - 每一条（1–4）开头必须采用**「8个汉字，8个汉字。」**的双八言对仗标题，包裹在 \`**...**\` 内。
-   - 逗号“，”前必须恰好 8 个纯汉字（四字+四字），逗号“，”后、句号“。”前必须恰好 8 个纯汉字（四字+四字），严禁在标题内放数字、引号或三字/五字/六字不规则行业名（具体行业和乡镇名统一放入正文第一句）。
-   - **严禁照搬套话**：标题措辞必须精准反映本期真实走向（如大幅增长写“稳步扩增/跃升提速”，微幅波动写“高位企稳/韧性凸显”，季节回落写“阶段回调/存量稳固”），切勿所有期次使用相同标题。
-2. **三层研判正文结构（每段 110–150 字，严禁编造 JSON 外数据，缺工率保留两位小数）**：
-   - **（一）主要结论（严格 4 条）**：① 实证数据摆事实 → ② 季节与产业动因剖析 → ③ 趋势定性或结构提示（依次覆盖：总量同环比走势、现代产业体系支撑、镇域园区空间承载、招留平衡与缺工薪酬结构）。
-   - **（二）对策建议（严格 4 条）**：① 靶向痛点对象 → ② 具体可操作抓手 → ③ 融入天门战略的预期成效（依次覆盖：季节窗口精准用工调度、产教融合与技能激励、重点高流行业稳岗留工、园区配套与监测预警闭环）。
+   - 逗号“，”前必须恰好 8 个纯汉字（严格「四字词组+四字词组」共 8 字，严禁写成“总量高位企稳”这种 6 字短句！），逗号“，”后、句号“。”前必须恰好 8 个纯汉字（严格「四字词组+四字词组」共 8 字，严禁写成 6 字或 7 字！），严禁在标题内放数字、百分号、引号、括号或长短不一的具体行业名/镇名（具体行业和乡镇名统一放入正文首句点名）。
+   - **紧贴当期走势原创拟题**：标题措辞必须精准反映本期真实走向（如显著增长写“稳步攀升/扩岗提速”，微幅波动写“高位企稳/韧性凸显”，季节回落写“阶段回调/底盘稳固”），切勿套用固定词句。
+2. **「（一）主要结论」（严格 4 条，每段 115–145 字 · 原则：留核去碎、以数定性）**：
+   - **只留骨干锚点数据、拒绝报菜名**：每段仅精选 **2～3 组最核心的支撑数据**（百分比统一保留两位小数，如 1.26%、31.60%），**严禁把五六个细分行业的微幅涨跌幅挨个罗列成流水账**（仅点出领涨代表与承压代表形成结构对比即可）。
+   - **严禁暴露底层缺失字段**：未提供的维度一律静默略过，**严禁出现“某数据尚待补全/未提供/暂无统计”等字眼**。
+   - **三层递进研判**：① 骨干数据定基本态势 → ② 季节规律与产业机理析成因 → ③ 点透深层结构特征与前瞻提示（依次覆盖：总量运行态势、现代产业支撑、镇域园区承载、招留流转与技能紧缺症结）。
+3. **「（二）对策建议」（严格 4 条，每段 115–145 字 · 原则：彻底零数字、升维市级统筹决策）**：
+   - **零数字最高红线（必须死守）**：对策建议的正文与标题中**严禁出现任何阿拉伯数字（0–9）和百分号（%）**！严禁复读前文人数、占比或增幅，**更严禁擅自拍脑袋虚设未经市政府审定的量化考核指标**（如严禁写“控制在X%以内”；“一主两新三支撑”“一企一策”等固定中文专有词除外）。
+   - **市级领导决策站位**：摒弃单一科室日常琐碎口吻，站在市委、市政府全局统筹高度，严格按 **「锚定靶向领域 → 部署跨部门协同机制与政策工具组合（统筹人社、经信、教育职院、园区及属地乡镇联动） → 指明预期治理成效」** 行文（依次覆盖：跨周期供需错峰调度、重点产业分类稳岗纾困、产教评融合与技能人才供给、核心园区产城配套与监测闭环）。
 
 【输出格式（禁止任何开场白或结语）】
 ### （一）主要结论
@@ -265,7 +332,8 @@ ${TIANMEN_OFFICIAL_STRATEGIES}
     }
 
     const fixedConclusions = await repairNon8x8Titles(model, parsed.conclusions.slice(0, 4));
-    const fixedSuggestions = await repairNon8x8Titles(model, parsed.suggestions.slice(0, 4));
+    const titleFixedSuggestions = await repairNon8x8Titles(model, parsed.suggestions.slice(0, 4));
+    const fixedSuggestions = await repairSuggestionsWithDigits(model, titleFixedSuggestions);
 
     await saveGeneratedReportConclusion({
         periodKey,
@@ -281,11 +349,15 @@ ${TIANMEN_OFFICIAL_STRATEGIES}
     const all8x8 = [...fixedConclusions, ...fixedSuggestions].every((it) =>
         isExact8x8Title(it.title)
     );
+    const suggestionsDigitFree = fixedSuggestions.every(
+        (s) => !hasArabicDigitOrPercent(s.content)
+    );
 
     return {
         periodKey,
         status: 'generated' as const,
         all8x8,
+        suggestionsDigitFree,
         conclusionTitles: fixedConclusions.map((c) => c.title),
         suggestionTitles: fixedSuggestions.map((s) => s.title),
     };
@@ -305,12 +377,19 @@ export async function POST(req: Request) {
     let skipEdited = false;
     let skipExisting = false;
     let targetYear: string | null = null;
+    let targetPeriod: ReportPeriodKey | null = null;
     try {
         const body = await req.json();
         skipEdited = Boolean(body?.skipEdited);
         skipExisting = Boolean(body?.skipExisting);
         if (typeof body?.year === 'string' && body.year.trim()) {
             targetYear = body.year.trim();
+        }
+        if (
+            typeof body?.period === 'string' &&
+            ['Q1', 'Q2', 'Q3', 'Q4', 'annual'].includes(body.period.trim())
+        ) {
+            targetPeriod = body.period.trim() as ReportPeriodKey;
         }
     } catch {
         // default false
@@ -327,7 +406,7 @@ export async function POST(req: Request) {
         const yearNav = await getReportPeriodNavigation(year);
         if (!yearNav) continue;
         for (const opt of yearNav.periodOptions) {
-            if (opt.available) {
+            if (opt.available && (!targetPeriod || opt.key === targetPeriod)) {
                 tasks.push({ year, period: opt.key });
             }
         }
