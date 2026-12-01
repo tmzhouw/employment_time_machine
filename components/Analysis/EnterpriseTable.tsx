@@ -218,8 +218,8 @@ export default function EnterpriseTable({
                             companies.map((company) => {
                                 const shortageRate =
                                     company.employees > 0
-                                        ? ((company.shortage / company.employees) * 100).toFixed(1)
-                                        : '0.0';
+                                        ? ((company.shortage / company.employees) * 100).toFixed(2)
+                                        : '0.00';
 
                                 return (
                                     <tr

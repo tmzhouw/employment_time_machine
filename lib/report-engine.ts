@@ -428,9 +428,9 @@ async function _getPeriodReportBundle(requestedYear?: string, requestedPeriod?: 
 
     const shortageRateNum =
         endEmployees + endShortage > 0
-            ? parseFloat(((endShortage / (endEmployees + endShortage)) * 100).toFixed(1))
+            ? parseFloat(((endShortage / (endEmployees + endShortage)) * 100).toFixed(2))
             : 0;
-    const shortageRate = `${shortageRateNum}%`;
+    const shortageRate = `${shortageRateNum.toFixed(2)}%`;
 
     const turnoverRateNum =
         endEmployees > 0 ? parseFloat(((totalResigned / endEmployees) * 100).toFixed(1)) : 0;
@@ -472,8 +472,8 @@ async function _getPeriodReportBundle(requestedYear?: string, requestedPeriod?: 
             );
             const qShortRate =
                 qEndEmp + qShort > 0
-                    ? `${((qShort / (qEndEmp + qShort)) * 100).toFixed(1)}%`
-                    : '0.0%';
+                    ? `${((qShort / (qEndEmp + qShort)) * 100).toFixed(2)}%`
+                    : '0.00%';
 
             // Previous quarter end for QoQ
             let prevBaseDate: string | undefined;

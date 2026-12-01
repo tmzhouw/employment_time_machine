@@ -147,12 +147,12 @@ export function ReportConclusion(props: ReportConclusionProps) {
     } else if (top2Growth.length === 1) {
         conclusions.push({
             title: '优势行业表现稳健。',
-            content: `${top2Growth[0].name}产业较${baseLabel}逆势增长${top2Growth[0].rate}%，发挥了就业增长稳定器作用；当前全市总体缺工率为${shortageRateNum}%，结构性补员需求可控。`,
+            content: `${top2Growth[0].name}产业较${baseLabel}逆势增长${top2Growth[0].rate}%，发挥了就业增长稳定器作用；当前全市总体缺工率为${shortageRateNum.toFixed(2)}%，结构性补员需求可控。`,
         });
     } else {
         conclusions.push({
             title: '结构缺口相对温和。',
-            content: `${endLabel}全市重点企业缺工率为${shortageRateNum}%，紧缺诉求主要集中在${topShortageIndustry}等行业的一线操作与技能岗位。`,
+            content: `${endLabel}全市重点企业缺工率为${shortageRateNum.toFixed(2)}%，紧缺诉求主要集中在${topShortageIndustry}等行业的一线操作与技能岗位。`,
         });
     }
 

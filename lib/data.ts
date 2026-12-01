@@ -596,8 +596,8 @@ async function _getReportSummary(filters?: ReportFilters) {
         : '0%';
 
     const shortage_rate = (current_total_employees + current_total_shortage) > 0
-        ? ((current_total_shortage / (current_total_employees + current_total_shortage)) * 100).toFixed(1) + '%'
-        : '0%';
+        ? ((current_total_shortage / (current_total_employees + current_total_shortage)) * 100).toFixed(2) + '%'
+        : '0.00%';
 
     // Net Growth & Growth Rate
     const yearSortedDates = [...new Set(yearData.map(d => d.report_month))].sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
@@ -715,7 +715,7 @@ async function _getReportSummary(filters?: ReportFilters) {
 
     // Numeric rates for conclusion logic
     const shortageRateNum = (current_total_employees + current_total_shortage) > 0
-        ? parseFloat(((current_total_shortage / (current_total_employees + current_total_shortage)) * 100).toFixed(1))
+        ? parseFloat(((current_total_shortage / (current_total_employees + current_total_shortage)) * 100).toFixed(2))
         : 0;
     const turnoverRateNum = current_total_employees > 0
         ? parseFloat(((cumulative_resigned / current_total_employees) * 100).toFixed(1))
@@ -1381,7 +1381,7 @@ async function _getTownStats(filters?: { industry?: string }): Promise<TownStat[
             recruitedCount: group.recruited,
             resignedCount: group.resigned,
             topIndustry,
-            shortageRate: group.employees > 0 ? parseFloat(((group.shortage / group.employees) * 100).toFixed(1)) : 0,
+            shortageRate: group.employees > 0 ? parseFloat(((group.shortage / group.employees) * 100).toFixed(2)) : 0,
             turnoverRate: group.employees > 0 ? parseFloat(((group.resigned / group.employees) * 100).toFixed(1)) : 0,
             companyCount: group.companies.length,
             talentStructure: group.talent
@@ -1419,7 +1419,7 @@ async function _getTownStats(filters?: { industry?: string }): Promise<TownStat[
         result.push({
             ...otherGroup,
             topIndustry: '混合',
-            shortageRate: otherGroup.totalEmployees > 0 ? parseFloat(((otherGroup.shortageCount / otherGroup.totalEmployees) * 100).toFixed(1)) : 0,
+            shortageRate: otherGroup.totalEmployees > 0 ? parseFloat(((otherGroup.shortageCount / otherGroup.totalEmployees) * 100).toFixed(2)) : 0,
             turnoverRate: otherGroup.totalEmployees > 0 ? parseFloat(((otherGroup.resignedCount / otherGroup.totalEmployees) * 100).toFixed(1)) : 0,
         } as any);
     }
