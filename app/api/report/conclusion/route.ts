@@ -72,7 +72,13 @@ export async function POST(req: Request) {
                   )
                 : context;
 
-        const systemPrompt = buildDirectorBriefSystemPrompt();
+        const inferredPeriod = sanitizedContext?.isQuarterly
+            ? `Q${sanitizedContext?.quarterNum || 1}`
+            : 'annual';
+        const systemPrompt = buildDirectorBriefSystemPrompt(
+            sanitizedContext?.dataYear,
+            inferredPeriod
+        );
 
         const periodScopeInstruction = sanitizedContext?.periodLabel
             ? `\n【本期报告时间口径约束（极其重要）】\n当前报告期次为：「${sanitizedContext.periodLabel}」（标题：${sanitizedContext.reportTitle || ''}）。请严格按照该期次口径行文：若是季度报告，重点体现季度环比、同比变化及当季季节性用工特征（${sanitizedContext.seasonalTheme || ''}），严禁将季度或未满全年的阶段性数据误写为“全年”或“年末”；若是已完成年度报告，则作全年总结研判。\n`

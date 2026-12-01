@@ -137,10 +137,11 @@ async function repairNon8x8Titles(
 async function repairQualityAndDeduplicateSuggestions(
     model: any,
     conclusions: ConclusionItem[],
-    suggestions: ConclusionItem[]
+    suggestions: ConclusionItem[],
+    year?: string
 ): Promise<{ conclusions: ConclusionItem[]; suggestions: ConclusionItem[] }> {
     for (let attempt = 0; attempt < 2; attempt++) {
-        const qualityIssues = findContentQualityIssues(conclusions, suggestions);
+        const qualityIssues = findContentQualityIssues(conclusions, suggestions, year);
         const repeatIssues = findSuggestionRepetitionIssues(suggestions);
         if (qualityIssues.length === 0 && repeatIssues.length === 0) break;
 
@@ -274,7 +275,7 @@ async function generateOnePeriod(
         })
     );
 
-    const systemPrompt = buildDirectorBriefSystemPrompt();
+    const systemPrompt = buildDirectorBriefSystemPrompt(year, period);
     const periodScopeInstruction = `【本期报告时间口径约束】当前期次：「${periodInfo.periodLabel}」（标题：${periodInfo.reportTitle}）。若是季度报告，重点体现季度环比、同比及当季季节性特征（${periodInfo.seasonalTheme}），严禁误写为“全年”；若是已完成年度报告，作全年总结研判。\n`;
 
     let text = '';
@@ -304,7 +305,8 @@ async function generateOnePeriod(
     const polished = await repairQualityAndDeduplicateSuggestions(
         model,
         fixedConclusions,
-        fixedSuggestions
+        fixedSuggestions,
+        year
     );
     fixedConclusions = await repairNon8x8Titles(model, polished.conclusions);
     fixedSuggestions = await repairNon8x8Titles(model, polished.suggestions);
@@ -327,7 +329,7 @@ async function generateOnePeriod(
         (s) => !hasArabicDigitOrPercent(s.content)
     );
     const repeatIssues = findSuggestionRepetitionIssues(fixedSuggestions);
-    const qualityIssues = findContentQualityIssues(fixedConclusions, fixedSuggestions);
+    const qualityIssues = findContentQualityIssues(fixedConclusions, fixedSuggestions, year);
 
     return {
         periodKey,
