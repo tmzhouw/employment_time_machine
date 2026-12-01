@@ -17,6 +17,8 @@ const actionMap: Record<string, { label: string; color: string; badge: string }>
     VIEW_COMPANY_PHONE: { label: '调阅企业电话', color: 'text-blue-800', badge: 'bg-blue-100' },
     HISTORY_QUOTA_LIMIT: { label: '历史明细触顶', color: 'text-amber-800', badge: 'bg-amber-100' },
     SCRAPER_ALERT: { label: '高频抓取熔断', color: 'text-rose-800', badge: 'bg-rose-200' },
+    EDIT_REPORT_CONCLUSION: { label: '审定报告结论', color: 'text-blue-800', badge: 'bg-blue-100' },
+    REGENERATE_REPORT_CONCLUSION: { label: '重生成报告结论', color: 'text-amber-800', badge: 'bg-amber-100' },
 };
 
 const auditTimeFormatter = new Intl.DateTimeFormat('zh-CN', {

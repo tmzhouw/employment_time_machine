@@ -13,6 +13,7 @@ import { TalentAnalysis } from '@/components/TimeMachine/Report/TalentAnalysis';
 import { ReportConclusion } from '@/components/TimeMachine/Report/ReportConclusion';
 import { getSession, isGovOrAdminRole } from '@/lib/auth';
 import { getPeriodReportBundle } from '@/lib/report-engine';
+import { getStoredReportConclusion } from '@/lib/report-conclusion-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,6 +57,10 @@ export default async function ReportPage(props: ReportPageProps) {
         talentData,
         salaryBenchmarks,
     } = bundle;
+
+    const periodKey = `${periodInfo.year}_${periodInfo.period}`;
+    const storedConclusion = await getStoredReportConclusion(periodKey);
+    const isSuperAdmin = session.user.role === 'SUPER_ADMIN';
 
     return (
         <div className="min-h-screen report-bg print:bg-white font-sans text-slate-800 flex flex-col">
@@ -157,24 +162,35 @@ export default async function ReportPage(props: ReportPageProps) {
                     {/* 七、结论与建议 */}
                     <ReportConclusion
                         dataYear={periodInfo.year}
+                        totalCompanies={summary.totalCompanies}
+                        avgEmployment={summary.avgEmployees}
+                        startEmployment={summary.baselineEmployees}
+                        endEmployment={summary.endEmployees}
+                        totalNewHires={summary.totalNewHires}
+                        totalResigned={summary.totalResigned}
+                        netGrowth={summary.netGrowth}
                         growthRate={summary.growthRate}
                         yoyGrowthRate={summary.yoyGrowthRate}
                         growthTrend={summary.growthTrend}
-                        startEmployment={summary.baselineEmployees}
-                        endEmployment={summary.endEmployees}
-                        netGrowth={summary.netGrowth}
+                        endShortage={summary.endShortage}
+                        shortageRate={summary.shortageRate}
+                        shortageRateNum={summary.shortageRateNum}
+                        turnoverRateNum={summary.turnoverRateNum}
                         topIndustriesShare={summary.topIndustriesShare}
                         topIndustryName={summary.topIndustryName}
                         topIndustrySharePct={summary.topIndustrySharePct}
                         topTowns={summary.topTowns}
                         topTownsShare={summary.topTownsShare}
-                        shortageRateNum={summary.shortageRateNum}
-                        turnoverRateNum={summary.turnoverRateNum}
                         topShortageIndustry={summary.topShortageIndustry}
                         topTurnoverIndustry={summary.topTurnoverIndustry}
                         talentGeneralTechPct={summary.talentGeneralTechPct}
                         industryGrowthRates={summary.industryGrowthRates}
+                        talentBreakdown={talentData}
+                        salaryBenchmarks={salaryBenchmarks}
+                        quarterlyBreakdown={quarterlyBreakdown}
                         periodInfo={periodInfo}
+                        initialStored={storedConclusion}
+                        isSuperAdmin={isSuperAdmin}
                     />
 
                     {/* 公文底栏说明 */}

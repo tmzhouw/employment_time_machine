@@ -1,206 +1,208 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Sparkles, Loader2, RefreshCw, AlertCircle } from 'lucide-react';
-import type { ReportPeriodDescriptor } from '@/lib/report-engine';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+    Sparkles,
+    Loader2,
+    RefreshCw,
+    AlertCircle,
+    Pencil,
+    Check,
+    X,
+    CheckCircle2,
+} from 'lucide-react';
+import type { ReportPeriodDescriptor, QuarterlyBreakdownRow } from '@/lib/report-engine';
+import type {
+    ConclusionItem,
+    StoredReportConclusion,
+} from '@/lib/report-conclusion-store';
+import {
+    saveGeneratedConclusionAction,
+    updateConclusionParagraphAction,
+} from '@/app/report/actions';
 
 interface ReportConclusionProps {
     dataYear: string;
+    totalCompanies: number;
+    avgEmployment: number;
+    startEmployment: number;
+    endEmployment: number;
+    totalNewHires: number;
+    totalResigned: number;
+    netGrowth: number;
     growthRate: number;
     yoyGrowthRate?: number | null;
     growthTrend: 'up' | 'down' | 'stable';
-    startEmployment: number;
-    endEmployment: number;
-    netGrowth: number;
+    endShortage: number;
+    shortageRate: string;
+    shortageRateNum: number;
+    turnoverRateNum: number;
     topIndustriesShare: number;
     topIndustryName: string;
     topIndustrySharePct: number;
     topTowns: string[];
     topTownsShare: number;
-    shortageRateNum: number;
-    turnoverRateNum: number;
     topShortageIndustry: string;
     topTurnoverIndustry: string;
     talentGeneralTechPct: number;
     industryGrowthRates: { name: string; rate: number }[];
+    talentBreakdown?: { type: string; count: number; percentage: number }[];
+    salaryBenchmarks?: {
+        generalAvg: number;
+        techAvg: number;
+        mgmtAvg: number;
+        plannedRecruitment: number;
+    };
+    quarterlyBreakdown?: QuarterlyBreakdownRow[];
     periodInfo?: ReportPeriodDescriptor;
+    initialStored?: StoredReportConclusion | null;
+    isSuperAdmin?: boolean;
 }
 
-const QUARTER_POLICY_SUGGESTIONS: Record<1 | 2 | 3 | 4, { title: string; content: string }> = {
-    1: {
-        title: '抓实节后复工与“春风行动”后续跟踪。',
-        content:
-            '抢抓一季度返乡人员留乡就业窗口期，加密乡镇大集巡回招聘、园区直通车看企选岗频次，推动达成就业意向人员尽快入职稳岗。',
-    },
-    2: {
-        title: '强化年中稳岗扩岗与高校毕业生对接。',
-        content:
-            '针对二季度常态化稳产阶段需求，提前对接应届高校及职院毕业生实训实习岗位，落实稳岗返还与扩岗补助政策直达快享。',
-    },
-    3: {
-        title: '全力保障“金九银十”订单旺季用工。',
-        content:
-            '围绕三季度电子信息、纺织服装及装备制造订单备货高峰，建立重点缺工企业“一企一策”用工服务专员调度台账，跨乡镇余缺调剂劳动力资源。',
-    },
-    4: {
-        title: '统筹岁末稳产留工与来年招工提前谋划。',
-        content:
-            '聚焦四季度年末冲刺订单保障，指导重点企业优化年底绩效激励以稳定在岗员工，同步启动春节前后企业用工需求摸排与返乡招聘筹备。',
-    },
-};
+/**
+ * 将大模型输出的规范 Markdown 解析为结构化的主要结论与对策建议数组
+ */
+function parseConclusionMarkdown(raw: string): {
+    conclusions: ConclusionItem[];
+    suggestions: ConclusionItem[];
+} {
+    const conclusions: ConclusionItem[] = [];
+    const suggestions: ConclusionItem[] = [];
+    let currentSection: 'conclusions' | 'suggestions' | null = null;
+
+    const lines = (raw || '').split('\n');
+    for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+
+        if (/^#+\s*.*主要结论/.test(line) || /^（一）\s*主要结论/.test(line)) {
+            currentSection = 'conclusions';
+            continue;
+        }
+        if (/^#+\s*.*对策建议/.test(line) || /^（二）\s*对策建议/.test(line)) {
+            currentSection = 'suggestions';
+            continue;
+        }
+
+        if (!currentSection) continue;
+
+        // 匹配：1. **标题。** 正文  或  1. 标题。正文
+        const boldMatch = line.match(/^(?:\d+[\.、]\s*)?\*\*(.+?)\*\*\s*(.*)$/);
+        if (boldMatch) {
+            const title = boldMatch[1].trim();
+            const content = boldMatch[2].trim();
+            if (title || content) {
+                (currentSection === 'conclusions' ? conclusions : suggestions).push({
+                    title,
+                    content,
+                });
+            }
+            continue;
+        }
+
+        const plainNumbered = line.match(/^\d+[\.、]\s*(.+?[。！？])(.*)$/);
+        if (plainNumbered) {
+            const title = plainNumbered[1].trim();
+            const content = plainNumbered[2].trim();
+            (currentSection === 'conclusions' ? conclusions : suggestions).push({
+                title,
+                content,
+            });
+        }
+    }
+
+    return { conclusions, suggestions };
+}
 
 export function ReportConclusion(props: ReportConclusionProps) {
     const {
         dataYear,
+        totalCompanies,
+        avgEmployment,
+        startEmployment,
+        endEmployment,
+        totalNewHires,
+        totalResigned,
+        netGrowth,
         growthRate,
         yoyGrowthRate,
         growthTrend,
-        startEmployment,
-        endEmployment,
-        netGrowth,
+        endShortage,
+        shortageRate,
+        shortageRateNum,
+        turnoverRateNum,
         topIndustriesShare,
         topIndustryName,
         topIndustrySharePct,
         topTowns,
         topTownsShare,
-        shortageRateNum,
-        turnoverRateNum,
         topShortageIndustry,
         topTurnoverIndustry,
         talentGeneralTechPct,
         industryGrowthRates,
+        talentBreakdown,
+        salaryBenchmarks,
+        quarterlyBreakdown,
         periodInfo,
+        initialStored = null,
+        isSuperAdmin = false,
     } = props;
 
-    const periodKey = periodInfo?.period || 'annual';
-    const cacheKey = `ai_conclusion_general_${dataYear}_${periodKey}`;
-
-    const [mode, setMode] = useState<'template' | 'ai'>('template');
-    const [aiText, setAiText] = useState<string>('');
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-        setError(null);
-        const saved = localStorage.getItem(cacheKey);
-        setAiText(saved || '');
-    }, [cacheKey]);
-
-    useEffect(() => {
-        if (mode === 'ai' && !aiText && !isGenerating && !error) {
-            handleGenerateAI();
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [mode, cacheKey]);
-
+    const period = periodInfo?.period || 'annual';
+    const periodKey = `${dataYear}_${period}`;
     const periodLabel = periodInfo?.periodLabel || `${dataYear}年`;
-    const endLabel = periodInfo?.endPointLabel || '年末';
-    const baseLabel = periodInfo?.baselineLabel || '年初';
+    const endLabel = periodInfo?.endPointLabel || '期末';
+    const baseLabel = periodInfo?.baselineLabel || '期初';
 
-    const town1 = topTowns[0] || '重点乡镇';
-    const town2 = topTowns[1] || '';
-    const townPair = town2 ? `${town1}和${town2}` : town1;
+    const [conclusions, setConclusions] = useState<ConclusionItem[]>(
+        initialStored?.conclusions || []
+    );
+    const [suggestions, setSuggestions] = useState<ConclusionItem[]>(
+        initialStored?.suggestions || []
+    );
+    const [isManuallyEdited, setIsManuallyEdited] = useState<boolean>(
+        Boolean(initialStored?.isManuallyEdited)
+    );
+    const [streamingText, setStreamingText] = useState<string>('');
+    const [isGenerating, setIsGenerating] = useState<boolean>(false);
+    const [error, setError] = useState<string | null>(null);
+    const [confirmRegen, setConfirmRegen] = useState<boolean>(false);
 
-    const growingIndustries = industryGrowthRates.filter((i) => i.rate > 0);
-    const top2Growth = growingIndustries.slice(0, 2);
+    // 超级管理员逐段编辑状态
+    const [editingTarget, setEditingTarget] = useState<{
+        section: 'conclusions' | 'suggestions';
+        index: number;
+    } | null>(null);
+    const [draftTitle, setDraftTitle] = useState<string>('');
+    const [draftContent, setDraftContent] = useState<string>('');
+    const [savingEdit, setSavingEdit] = useState<boolean>(false);
+    const [saveToast, setSaveToast] = useState<string | null>(null);
 
-    const yoyClause =
-        typeof yoyGrowthRate === 'number'
-            ? `，较上年同期${yoyGrowthRate >= 0 ? '增长' : '回落'}${Math.abs(yoyGrowthRate)}%`
-            : '';
+    const autoTriggeredKeyRef = useRef<string | null>(null);
 
-    // ===== 传统公文模板：主要结论 =====
-    const conclusions: { title: string; content: string }[] = [];
+    // 当切换年份或季度期次时，同步服务端传入的定稿状态
+    useEffect(() => {
+        setConclusions(initialStored?.conclusions || []);
+        setSuggestions(initialStored?.suggestions || []);
+        setIsManuallyEdited(Boolean(initialStored?.isManuallyEdited));
+        setStreamingText('');
+        setError(null);
+        setEditingTarget(null);
+        setConfirmRegen(false);
+    }, [periodKey, initialStored]);
 
-    if (growthTrend === 'up') {
-        conclusions.push({
-            title: '用工规模稳步增长。',
-            content: `${periodLabel}，全市重点工业企业在岗规模由${baseLabel}的${startEmployment.toLocaleString()}人提升至${endLabel}的${endEmployment.toLocaleString()}人，净增长${netGrowth.toLocaleString()}人（+${Math.abs(growthRate)}%${yoyClause}），工业吸纳就业基本盘稳中向好。`,
-        });
-    } else if (growthTrend === 'down') {
-        conclusions.push({
-            title: '用工规模阶段回调。',
-            content: `${periodLabel}，全市重点工业企业在岗规模由${baseLabel}的${startEmployment.toLocaleString()}人调整至${endLabel}的${endEmployment.toLocaleString()}人，较${baseLabel}回落${Math.abs(growthRate)}%${yoyClause}，需持续跟踪部分行业订单与季节性轮换波动。`,
-        });
-    } else {
-        conclusions.push({
-            title: '用工规模总体平稳。',
-            content: `${periodLabel}，全市重点工业企业在岗规模稳定在${endEmployment.toLocaleString()}人左右，较${baseLabel}变动幅度仅${Math.abs(growthRate)}%${yoyClause}，重点企业生产用工保持平稳运行。`,
-        });
-    }
-
-    conclusions.push({
-        title: '主导产业支撑稳固。',
-        content: `“一主两新三支撑”六大重点产业合计吸纳就业占全市监测总量的${topIndustriesShare}%，其中${topIndustryName}产业在岗占比达${topIndustrySharePct}%，支柱带动效应突出。`,
-    });
-
-    conclusions.push({
-        title: '园区集聚效应显著。',
-        content: `${townPair}作为核心产业集聚板块，合计吸纳就业占比达${topTownsShare}%，产城融合与工业园区规模化承载优势持续释放。`,
-    });
-
-    if (top2Growth.length >= 2) {
-        conclusions.push({
-            title: '重点赛道增势亮眼。',
-            content: `${top2Growth[0].name}产业较${baseLabel}增长${top2Growth[0].rate}%，${top2Growth[1].name}产业增长${top2Growth[1].rate}%，新质生产力培育对高质量就业的拉动作用进一步显现。`,
-        });
-    } else if (top2Growth.length === 1) {
-        conclusions.push({
-            title: '优势行业表现稳健。',
-            content: `${top2Growth[0].name}产业较${baseLabel}逆势增长${top2Growth[0].rate}%，发挥了就业增长稳定器作用；当前全市总体缺工率为${shortageRateNum.toFixed(2)}%，结构性补员需求可控。`,
-        });
-    } else {
-        conclusions.push({
-            title: '结构缺口相对温和。',
-            content: `${endLabel}全市重点企业缺工率为${shortageRateNum.toFixed(2)}%，紧缺诉求主要集中在${topShortageIndustry}等行业的一线操作与技能岗位。`,
-        });
-    }
-
-    // ===== 传统公文模板：对策建议 =====
-    const suggestions: { title: string; content: string }[] = [];
-
-    if (periodInfo?.isQuarterly && periodInfo.quarterNum) {
-        suggestions.push(QUARTER_POLICY_SUGGESTIONS[periodInfo.quarterNum]);
-    }
-
-    suggestions.push({
-        title: '深化产教融合定向育才。',
-        content:
-            talentGeneralTechPct > 0
-                ? `针对普工与技能人才急缺占比达${talentGeneralTechPct}%的结构特征，深化政校企共建产业学院与企业新型学徒制，精准开展订单式技能培训。`
-                : '紧扣园区企业技术升级需求，深化校企订单培养与岗前实训衔接，缓解结构性“技工难招”问题。',
-    });
-
-    suggestions.push({
-        title: '优化园区就业配套服务。',
-        content:
-            '围绕“融圈、联群、强市”与加快建成新时代侨乡部署，强化侯口、多祥、岳口等重点工业园区的住宿、通勤及生活配套，增强就近就地就业吸引力。',
-    });
-
-    suggestions.push({
-        title: '引导重点行业稳岗留工。',
-        content: `针对${topTurnoverIndustry}等行业人员流动相对活跃的情况，指导企业完善薪酬晋升激励、改善车间作业环境，切实降低一线熟练工流失率。`,
-    });
-
-    if (!periodInfo?.isQuarterly) {
-        suggestions.push({
-            title: '健全智慧就业监测闭环。',
-            content:
-                '依托“乐业天门”公共就业服务体系与企业用工时序监测平台，健全月度跟踪、季度研判、红黄预警与专员包保服务长效机制，不断提升人岗匹配效能。',
-        });
-    }
-
-    const handleGenerateAI = async () => {
+    const handleGenerateAI = async (overwrite = false) => {
         setIsGenerating(true);
         setError(null);
-        setAiText('');
+        setStreamingText('');
+        setEditingTarget(null);
+        setConfirmRegen(false);
 
         try {
             const response = await fetch('/api/report/conclusion', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    type: 'general',
                     context: {
                         reportTitle: periodInfo?.reportTitle,
                         periodLabel,
@@ -210,23 +212,32 @@ export function ReportConclusion(props: ReportConclusionProps) {
                         dataYear,
                         baselineLabel: baseLabel,
                         endPointLabel: endLabel,
+                        totalCompanies,
+                        avgEmployment,
+                        startEmployment,
+                        endEmployment,
+                        totalNewHires,
+                        totalResigned,
+                        netGrowth,
                         growthRate,
                         yoyGrowthRate,
                         growthTrend,
-                        startEmployment,
-                        endEmployment,
-                        netGrowth,
+                        endShortage,
+                        shortageRate,
+                        shortageRateNum: Number(shortageRateNum.toFixed(2)),
+                        turnoverRateNum,
                         topIndustriesShare,
                         topIndustryName,
                         topIndustrySharePct,
                         topTowns,
                         topTownsShare,
-                        shortageRateNum,
-                        turnoverRateNum,
                         topShortageIndustry,
                         topTurnoverIndustry,
                         talentGeneralTechPct,
                         industryGrowthRates,
+                        talentBreakdown,
+                        salaryBenchmarks,
+                        quarterlyBreakdown,
                     },
                 }),
             });
@@ -240,11 +251,18 @@ export function ReportConclusion(props: ReportConclusionProps) {
                 ) {
                     throw new Error('missing_key');
                 }
-                throw new Error(errText || '生成失败');
+                let parsedMsg = errText;
+                try {
+                    const j = JSON.parse(errText);
+                    if (j?.error) parsedMsg = j.error;
+                } catch {
+                    // keep text
+                }
+                throw new Error(parsedMsg || '生成失败');
             }
 
             const reader = response.body?.getReader();
-            if (!reader) throw new Error('无法读取响应流');
+            if (!reader) throw new Error('无法读取大模型响应流');
 
             const decoder = new TextDecoder();
             let done = false;
@@ -253,14 +271,37 @@ export function ReportConclusion(props: ReportConclusionProps) {
             while (!done) {
                 const { value, done: doneReading } = await reader.read();
                 done = doneReading;
-                const chunkValue = decoder.decode(value);
-                accumulatedText += chunkValue;
-                setAiText(accumulatedText);
+                if (value) {
+                    accumulatedText += decoder.decode(value, { stream: !done });
+                    setStreamingText(accumulatedText);
+                }
             }
 
-            localStorage.setItem(cacheKey, accumulatedText);
+            const parsed = parseConclusionMarkdown(accumulatedText);
+            if (parsed.conclusions.length > 0 && parsed.suggestions.length > 0) {
+                setConclusions(parsed.conclusions);
+                setSuggestions(parsed.suggestions);
+                setIsManuallyEdited(false);
+                setStreamingText('');
+
+                const saveRes = await saveGeneratedConclusionAction({
+                    periodKey,
+                    year: dataYear,
+                    period,
+                    conclusions: parsed.conclusions,
+                    suggestions: parsed.suggestions,
+                    overwrite,
+                });
+                if (saveRes.data) {
+                    setConclusions(saveRes.data.conclusions);
+                    setSuggestions(saveRes.data.suggestions);
+                    setIsManuallyEdited(saveRes.data.isManuallyEdited);
+                }
+            } else {
+                throw new Error('生成结果格式未完整解析，请点击重新生成');
+            }
         } catch (err: any) {
-            console.error(err);
+            console.error('[ReportConclusion] AI generation error:', err);
             if (err.message === 'missing_key') {
                 setError('key_missing');
             } else {
@@ -271,236 +312,330 @@ export function ReportConclusion(props: ReportConclusionProps) {
         }
     };
 
-    function renderMarkdown(text: string) {
-        const headingIndex = text.search(/(?:^|\n)#+\s+/);
-        if (headingIndex === -1) {
-            return isGenerating ? (
-                <div className="flex items-center gap-2 text-xs text-blue-600 font-medium pl-8 py-2 animate-pulse no-print">
-                    <Loader2 className="animate-spin" size={14} />
-                    AI 正在结合当期数据撰写公文结论…
-                </div>
-            ) : null;
+    // 若当前期次数据库中尚无缓存结论，打开报告时自动调用大模型生成初稿并持久化入库
+    useEffect(() => {
+        const hasSaved =
+            (initialStored?.conclusions?.length || 0) > 0 &&
+            (initialStored?.suggestions?.length || 0) > 0;
+        if (hasSaved) return;
+        if (autoTriggeredKeyRef.current === periodKey) return;
+        autoTriggeredKeyRef.current = periodKey;
+        void handleGenerateAI(false);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [periodKey, initialStored]);
+
+    const startEditing = (section: 'conclusions' | 'suggestions', index: number) => {
+        const list = section === 'conclusions' ? conclusions : suggestions;
+        const item = list[index];
+        if (!item) return;
+        setEditingTarget({ section, index });
+        setDraftTitle(item.title);
+        setDraftContent(item.content);
+    };
+
+    const handleSaveParagraph = async () => {
+        if (!editingTarget) return;
+        const cleanTitle = draftTitle.trim();
+        const cleanContent = draftContent.trim();
+        if (!cleanTitle || !cleanContent) return;
+
+        setSavingEdit(true);
+        setError(null);
+        try {
+            const res = await updateConclusionParagraphAction({
+                periodKey,
+                year: dataYear,
+                period,
+                section: editingTarget.section,
+                index: editingTarget.index,
+                title: cleanTitle,
+                content: cleanContent,
+                currentConclusions: conclusions,
+                currentSuggestions: suggestions,
+            });
+            if (res.error || !res.data) {
+                setError(res.error || '保存修订失败');
+                return;
+            }
+            setConclusions(res.data.conclusions);
+            setSuggestions(res.data.suggestions);
+            setIsManuallyEdited(true);
+            setEditingTarget(null);
+            setSaveToast('已保存段落定稿并同步全站');
+            setTimeout(() => setSaveToast(null), 3000);
+        } finally {
+            setSavingEdit(false);
         }
+    };
 
-        const cleanText = text.substring(headingIndex).trim();
-        const lines = cleanText.split('\n');
+    // 流式生成过程中的实时预览
+    const liveParsed = isGenerating && streamingText ? parseConclusionMarkdown(streamingText) : null;
+    const activeConclusions =
+        liveParsed && liveParsed.conclusions.length > 0 ? liveParsed.conclusions : conclusions;
+    const activeSuggestions =
+        liveParsed && liveParsed.suggestions.length > 0 ? liveParsed.suggestions : suggestions;
+    const hasStructuredContent = activeConclusions.length > 0 || activeSuggestions.length > 0;
 
-        return lines.map((line, idx) => {
-            const trimmed = line.trim();
-            if (!trimmed) return <div key={idx} className="h-2" />;
+    const renderSectionList = (
+        section: 'conclusions' | 'suggestions',
+        heading: string,
+        items: ConclusionItem[]
+    ) => {
+        if (items.length === 0) return null;
+        return (
+            <div className="mb-6">
+                <h3 className="text-sm sm:text-base font-bold text-[#2c5282] mb-3">
+                    {heading}
+                </h3>
+                <div className="text-sm sm:text-base text-slate-700 leading-relaxed space-y-2.5">
+                    {items.map((item, idx) => {
+                        const isEditingThis =
+                            isSuperAdmin &&
+                            !isGenerating &&
+                            editingTarget?.section === section &&
+                            editingTarget?.index === idx;
 
-            if (trimmed.startsWith('###') || trimmed.startsWith('##')) {
-                const headingText = trimmed.replace(/^#+\s*/, '');
-                return (
-                    <h3
-                        key={idx}
-                        className="text-sm font-bold text-[#2c5282] mt-5 mb-3 first:mt-0 font-sans print:mt-4 print:mb-2"
-                    >
-                        {headingText}
-                    </h3>
-                );
-            }
+                        if (isEditingThis) {
+                            return (
+                                <div key={idx}>
+                                    {/* 屏幕端超级管理员单段编辑器 */}
+                                    <div className="no-print print:hidden bg-slate-50/95 border border-[#2c5282]/30 rounded-xl p-4 my-2 space-y-3 shadow-xs">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-xs font-bold text-[#1e3a5f]">
+                                                正在编辑 {heading.replace(/（.）/, '')} · 第 {idx + 1} 段
+                                            </span>
+                                            <span className="text-[11px] text-slate-400">
+                                                保存后所有查阅端与导出 PDF 立即同步生效
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-semibold text-slate-600 mb-1">
+                                                加粗小标题（建议保持双分句对仗，句末带句号）
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={draftTitle}
+                                                onChange={(e) => setDraftTitle(e.target.value)}
+                                                className="w-full px-3 py-2 text-sm font-bold text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2c5282]/25 focus:border-[#2c5282]"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-semibold text-slate-600 mb-1">
+                                                段落正文
+                                            </label>
+                                            <textarea
+                                                rows={4}
+                                                value={draftContent}
+                                                onChange={(e) => setDraftContent(e.target.value)}
+                                                className="w-full px-3 py-2 text-sm text-slate-800 leading-relaxed bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2c5282]/25 focus:border-[#2c5282]"
+                                            />
+                                        </div>
+                                        <div className="flex items-center justify-end gap-2 pt-1">
+                                            <button
+                                                type="button"
+                                                disabled={savingEdit}
+                                                onClick={() => setEditingTarget(null)}
+                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 cursor-pointer"
+                                            >
+                                                <X size={13} />
+                                                取消
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={
+                                                    savingEdit ||
+                                                    !draftTitle.trim() ||
+                                                    !draftContent.trim()
+                                                }
+                                                onClick={handleSaveParagraph}
+                                                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#1e3a5f] hover:bg-[#2c5282] disabled:opacity-50 cursor-pointer"
+                                            >
+                                                {savingEdit ? (
+                                                    <Loader2 size={13} className="animate-spin" />
+                                                ) : (
+                                                    <Check size={13} />
+                                                )}
+                                                {savingEdit ? '保存中…' : '保存本段定稿'}
+                                            </button>
+                                        </div>
+                                    </div>
 
-            const numberedMatch = trimmed.match(/^(\d+)\.\s*\*\*(.*?)\*\*(.*)$/);
-            if (numberedMatch) {
-                const [, num, boldPart, normalPart] = numberedMatch;
-                return (
-                    <p
-                        key={idx}
-                        className="indent-8 mb-2 print:mb-1.5 text-sm sm:text-base text-slate-700 leading-relaxed font-sans"
-                    >
-                        {num}. <strong>{boldPart}</strong>
-                        {normalPart}
-                    </p>
-                );
-            }
+                                    {/* 打印兜底：即便编辑框未关闭直接按打印，PDF 仍输出整洁公文段落 */}
+                                    <p className="hidden print:block indent-8 mb-2 font-sans">
+                                        {idx + 1}. <strong>{item.title}</strong> {item.content}
+                                    </p>
+                                </div>
+                            );
+                        }
 
-            const boldMatch = trimmed.match(/^\*\*(.*?)\*\*(.*)$/);
-            if (boldMatch) {
-                const [, boldPart, normalPart] = boldMatch;
-                return (
-                    <p
-                        key={idx}
-                        className="indent-8 mb-2 print:mb-1.5 text-sm sm:text-base text-slate-700 leading-relaxed font-sans"
-                    >
-                        <strong>{boldPart}</strong>
-                        {normalPart}
-                    </p>
-                );
-            }
-
-            return (
-                <p
-                    key={idx}
-                    className="indent-8 mb-2 print:mb-1.5 text-sm sm:text-base text-slate-700 leading-relaxed font-sans"
-                >
-                    {trimmed}
-                </p>
-            );
-        });
-    }
+                        return (
+                            <div
+                                key={idx}
+                                className={`group relative rounded-lg transition-colors ${
+                                    isSuperAdmin && !isGenerating
+                                        ? 'hover:bg-slate-50/90 -mx-2 px-2 py-1'
+                                        : ''
+                                }`}
+                            >
+                                <p className="indent-8 font-sans pr-0 sm:pr-14">
+                                    {idx + 1}. <strong>{item.title}</strong> {item.content}
+                                </p>
+                                {isSuperAdmin && !isGenerating && (
+                                    <button
+                                        type="button"
+                                        onClick={() => startEditing(section, idx)}
+                                        title="按段编辑此条标题与正文"
+                                        className="no-print print:hidden mt-1 sm:mt-0 sm:absolute sm:top-1.5 sm:right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-[#2c5282] bg-white/95 border border-slate-200 shadow-2xs opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:bg-blue-50 hover:border-[#2c5282]/40 transition-all cursor-pointer"
+                                    >
+                                        <Pencil size={11} />
+                                        编辑
+                                    </button>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    };
 
     return (
         <section className="mb-8 print:mb-10 page-break-inside-avoid">
-            <div className="flex items-center justify-between pb-2 mb-4 border-b-2 border-[#1e3a5f]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-4 border-b-2 border-[#1e3a5f]">
                 <h2
                     style={{ fontFamily: 'var(--font-noto-serif)' }}
                     className="text-xl sm:text-2xl font-semibold text-[#1e3a5f]"
                 >
                     七、结论与建议
                 </h2>
-                <div className="flex items-center gap-2 no-print print:hidden">
-                    <button
-                        type="button"
-                        onClick={() => setMode('template')}
-                        className={`text-xs px-3 py-1 rounded-full border transition-all cursor-pointer ${
-                            mode === 'template'
-                                ? 'bg-[#1e3a5f] text-white font-medium border-[#1e3a5f]'
-                                : 'bg-transparent text-gray-500 border-gray-300 hover:bg-gray-50'
-                        }`}
-                    >
-                        传统分析
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setMode('ai')}
-                        className={`text-xs px-3 py-1.5 rounded-full border transition-all flex items-center gap-1 cursor-pointer ${
-                            mode === 'ai'
-                                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white font-medium border-amber-500 shadow-sm shadow-amber-500/10'
-                                : 'bg-transparent text-gray-500 border-gray-300 hover:bg-gray-50'
-                        }`}
-                    >
-                        <Sparkles size={12} />
-                        AI 智能研判
-                    </button>
+
+                <div className="flex items-center gap-2 flex-wrap no-print print:hidden">
+                    {saveToast && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                            <CheckCircle2 size={12} />
+                            {saveToast}
+                        </span>
+                    )}
+
+                    {isManuallyEdited && !saveToast && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1e3a5f] bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full">
+                            已人工审定
+                        </span>
+                    )}
+
+                    {isSuperAdmin && !isGenerating && hasStructuredContent && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (isManuallyEdited) {
+                                    setConfirmRegen(true);
+                                } else {
+                                    void handleGenerateAI(true);
+                                }
+                            }}
+                            className="text-xs text-slate-600 hover:text-[#1e3a5f] flex items-center gap-1 bg-white border border-slate-200 hover:border-[#2c5282]/40 px-2.5 py-1 rounded-full shadow-2xs transition-all cursor-pointer"
+                        >
+                            <RefreshCw size={12} />
+                            AI 重新生成
+                        </button>
+                    )}
                 </div>
             </div>
 
-            {mode === 'template' ? (
-                <div id="report-conclusion-export">
-                    <div className="mb-6">
-                        <h3 className="text-sm sm:text-base font-bold text-[#2c5282] mb-3">
-                            （一）主要结论
-                        </h3>
-                        <div className="text-sm sm:text-base text-slate-700 leading-relaxed space-y-2">
-                            {conclusions.map((c, i) => (
-                                <p key={i} className="indent-8 mb-2 font-sans">
-                                    {i + 1}. <strong>{c.title}</strong> {c.content}
-                                </p>
-                            ))}
-                        </div>
+            {/* 人工审定稿覆盖二次确认栏（仅超级管理员点重新生成且当前含人工修订时弹出） */}
+            {confirmRegen && isSuperAdmin && (
+                <div className="no-print print:hidden mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+                    <div className="flex items-start gap-2">
+                        <AlertCircle size={15} className="text-amber-600 shrink-0 mt-0.5" />
+                        <span>
+                            当前期次文稿包含人工编辑修订，重新调用大模型将覆盖现有 8 个段落内容，确定重新生成吗？
+                        </span>
                     </div>
-
-                    <div className="mb-6">
-                        <h3 className="text-sm sm:text-base font-bold text-[#2c5282] mb-3">
-                            （二）对策建议
-                        </h3>
-                        <div className="text-sm sm:text-base text-slate-700 leading-relaxed space-y-2">
-                            {suggestions.map((s, i) => (
-                                <p key={i} className="indent-8 mb-2 font-sans">
-                                    {i + 1}. <strong>{s.title}</strong> {s.content}
-                                </p>
-                            ))}
-                        </div>
+                    <div className="flex items-center gap-2 shrink-0 justify-end">
+                        <button
+                            type="button"
+                            onClick={() => setConfirmRegen(false)}
+                            className="px-3 py-1 rounded-md bg-white border border-amber-200 text-slate-700 hover:bg-slate-50 font-medium cursor-pointer"
+                        >
+                            取消
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => void handleGenerateAI(true)}
+                            className="px-3 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer"
+                        >
+                            确认覆盖重生成
+                        </button>
                     </div>
-                </div>
-            ) : (
-                <div className="min-h-[200px] flex flex-col justify-start">
-                    {!aiText && !isGenerating && !error ? (
-                        <div className="bg-slate-50 border border-blue-100 rounded-xl p-6 text-center space-y-4 no-print">
-                            <div className="w-12 h-12 bg-blue-100/60 rounded-full flex items-center justify-center mx-auto">
-                                <Sparkles className="text-amber-500" size={24} />
-                            </div>
-                            <div className="space-y-1">
-                                <h4 className="font-bold text-sm text-slate-800">
-                                    生成本期 AI 深度研判
-                                </h4>
-                                <p className="text-xs text-slate-500 max-w-md mx-auto">
-                                    基于「{periodLabel}」统计指标与天门市产业发展战略自动撰写公文结论与对策。
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={handleGenerateAI}
-                                className="bg-[#1e3a5f] hover:bg-blue-800 text-white px-5 py-2 rounded-full text-xs font-semibold transition-all shadow-xs flex items-center gap-1.5 mx-auto cursor-pointer"
-                            >
-                                <Sparkles size={14} />
-                                一键生成 AI 研判
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="relative">
-                            {aiText && !isGenerating && (
-                                <div className="absolute top-0 right-0 flex gap-2 no-print print:hidden z-10">
-                                    <button
-                                        type="button"
-                                        onClick={handleGenerateAI}
-                                        className="text-xs text-slate-500 hover:text-[#1e3a5f] flex items-center gap-1 bg-white border border-slate-200 px-2.5 py-1 rounded-md shadow-xs transition-all cursor-pointer"
-                                    >
-                                        <RefreshCw size={12} />
-                                        重新生成
-                                    </button>
-                                </div>
-                            )}
-
-                            <div id="report-conclusion-export" className="space-y-2">
-                                {renderMarkdown(aiText)}
-                                {isGenerating && (
-                                    <div className="flex items-center gap-2 text-xs text-blue-600 font-medium pl-8 py-2 animate-pulse no-print">
-                                        <Loader2 className="animate-spin" size={14} />
-                                        AI 正在研判并流式输出结论…
-                                    </div>
-                                )}
-                            </div>
-
-                            {error && (
-                                <div className="mt-4 no-print">
-                                    {error === 'key_missing' ? (
-                                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-800 text-xs">
-                                            <div className="flex gap-2 items-start">
-                                                <AlertCircle
-                                                    className="text-amber-500 shrink-0 mt-0.5"
-                                                    size={16}
-                                                />
-                                                <div>
-                                                    <p className="font-bold mb-1">
-                                                        提示：当前环境尚未配置大模型密钥
-                                                    </p>
-                                                    <p>
-                                                        您可直接使用左侧「标准公文研判」模式导出报告；如需启用 AI 深度撰写，可在环境变量中配置{' '}
-                                                        <code>DEEPSEEK_API_KEY</code> 或{' '}
-                                                        <code>OPENAI_API_KEY</code>。
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-rose-800 text-xs">
-                                            <div className="flex gap-2 items-start">
-                                                <AlertCircle
-                                                    className="text-rose-500 shrink-0 mt-0.5"
-                                                    size={16}
-                                                />
-                                                <div>
-                                                    <span className="font-semibold">生成出错：</span>
-                                                    {error}
-                                                    <button
-                                                        type="button"
-                                                        onClick={handleGenerateAI}
-                                                        className="mt-2 block bg-[#1e3a5f] hover:bg-blue-800 text-white px-3 py-1 rounded text-xs transition-colors cursor-pointer"
-                                                    >
-                                                        重新生成
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    )}
                 </div>
             )}
+
+            <div id="report-conclusion-export" className="min-h-[160px]">
+                {hasStructuredContent ? (
+                    <>
+                        {renderSectionList('conclusions', '（一）主要结论', activeConclusions)}
+                        {renderSectionList('suggestions', '（二）对策建议', activeSuggestions)}
+                    </>
+                ) : !isGenerating && !error ? (
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center space-y-3 no-print print:hidden">
+                        <Sparkles className="text-[#2c5282] mx-auto" size={24} />
+                        <p className="text-xs text-slate-600">
+                            本期报告尚未生成研判结论，点击下方按钮立即结合全量监测指标自动撰写。
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => void handleGenerateAI(false)}
+                            className="bg-[#1e3a5f] hover:bg-[#2c5282] text-white px-5 py-2 rounded-full text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <Sparkles size={13} />
+                            生成本期研判结论
+                        </button>
+                    </div>
+                ) : null}
+
+                {isGenerating && (
+                    <div className="flex items-center gap-2 text-xs text-[#2c5282] font-medium pl-8 py-3 animate-pulse no-print print:hidden">
+                        <Loader2 className="animate-spin" size={14} />
+                        正在依据「{periodLabel}」全量监测数据与公文标尺生成双分句三层研判结论…
+                    </div>
+                )}
+
+                {error && (
+                    <div className="mt-4 no-print print:hidden">
+                        {error === 'key_missing' ? (
+                            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-800 text-xs">
+                                <div className="flex gap-2 items-start">
+                                    <AlertCircle className="text-amber-500 shrink-0 mt-0.5" size={16} />
+                                    <div>
+                                        <p className="font-bold mb-1">提示：当前环境尚未配置大模型密钥</p>
+                                        <p>
+                                            请在环境变量中配置 <code>DEEPSEEK_API_KEY</code> 或{' '}
+                                            <code>OPENAI_API_KEY</code> 后刷新自动生成。
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-rose-800 text-xs">
+                                <div className="flex gap-2 items-start">
+                                    <AlertCircle className="text-rose-500 shrink-0 mt-0.5" size={16} />
+                                    <div>
+                                        <span className="font-semibold">操作提示：</span>
+                                        {error}
+                                        <button
+                                            type="button"
+                                            onClick={() => void handleGenerateAI(false)}
+                                            className="mt-2 block bg-[#1e3a5f] hover:bg-[#2c5282] text-white px-3 py-1 rounded text-xs transition-colors cursor-pointer"
+                                        >
+                                            重试生成
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+            </div>
 
             <footer className="mt-12 pt-6 border-t border-slate-200 text-center text-xs text-slate-400">
                 <p className="mb-1">天门市劳动就业管理局 编制</p>
