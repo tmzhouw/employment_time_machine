@@ -86,7 +86,7 @@ export async function POST(req: Request) {
                 { role: 'system', content: systemPrompt },
                 { role: 'user', content: userPrompt },
             ],
-            temperature: 0.3,
+            temperature: 0.65,
         });
 
         return result.toTextStreamResponse({
