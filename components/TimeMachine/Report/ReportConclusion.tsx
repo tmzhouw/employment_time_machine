@@ -59,6 +59,30 @@ interface ReportConclusionProps {
     isSuperAdmin?: boolean;
 }
 
+function inspectTitleSymmetry(title: string): {
+    isExact8x8: boolean;
+    label: string;
+} {
+    const cleaned = (title || '').trim().replace(/[。.！!？?]+$/, '');
+    const parts = cleaned.split(/[，,]/);
+    if (parts.length !== 2) {
+        const len = Array.from(cleaned).length;
+        return {
+            isExact8x8: false,
+            label: `当前 ${len} 字（建议“8字，8字。”双句对仗）`,
+        };
+    }
+    const leftLen = Array.from(parts[0].trim()).length;
+    const rightLen = Array.from(parts[1].trim()).length;
+    const isExact8x8 = leftLen === 8 && rightLen === 8;
+    return {
+        isExact8x8,
+        label: isExact8x8
+            ? `8 + 8 字 · 双八言已对齐`
+            : `当前 ${leftLen} + ${rightLen} 字（标准为 8 + 8 字）`,
+    };
+}
+
 /**
  * 将大模型输出的规范 Markdown 解析为结构化的主要结论与对策建议数组
  */
@@ -409,9 +433,25 @@ export function ReportConclusion(props: ReportConclusionProps) {
                                             </span>
                                         </div>
                                         <div>
-                                            <label className="block text-xs font-semibold text-slate-600 mb-1">
-                                                加粗小标题（建议保持双分句对仗，句末带句号）
-                                            </label>
+                                            {(() => {
+                                                const sym = inspectTitleSymmetry(draftTitle);
+                                                return (
+                                                    <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
+                                                        <label className="block text-xs font-semibold text-slate-600">
+                                                            加粗小标题（双八言对仗，句末带句号）
+                                                        </label>
+                                                        <span
+                                                            className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                                                                sym.isExact8x8
+                                                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                                                    : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                                            }`}
+                                                        >
+                                                            {sym.label}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })()}
                                             <input
                                                 type="text"
                                                 value={draftTitle}
