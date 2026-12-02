@@ -47,7 +47,7 @@ export default function PortalForm({
         lastReport && alreadySubmitted ? (existingShortage.tech ?? 0) : ''
     );
     const [shortageMgmt, setShortageMgmt] = useState<number | string>(
-        lastReport && alreadySubmitted ? (existingShortage.management ?? 0) : ''
+        lastReport && alreadySubmitted ? (existingShortage.management ?? existingShortage.mgmt ?? 0) : ''
     );
 
     const shortageTotal =

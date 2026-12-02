@@ -1355,9 +1355,9 @@ async function _getTownStats(filters?: { industry?: string }): Promise<TownStat[
             ? JSON.parse(row.shortage_detail)
             : (row.shortage_detail || {});
 
-        group.talent.general += detail.general || 0;
-        group.talent.tech += detail.tech || 0;
-        group.talent.mgmt += detail.mgmt || 0;
+        group.talent.general += Number(detail.general) || 0;
+        group.talent.tech += Number(detail.tech) || 0;
+        group.talent.mgmt += Number(detail.mgmt) || Number(detail.management) || Number(detail.sales) || 0;
 
         group.companies.push(row);
     });
@@ -1537,9 +1537,9 @@ async function _getIndustryStats(filters?: { town?: string }): Promise<IndustryS
             ? JSON.parse(row.shortage_detail)
             : (row.shortage_detail || {});
 
-        group.talent.general += detail.general || 0;
-        group.talent.tech += detail.tech || 0;
-        group.talent.mgmt += detail.mgmt || 0;
+        group.talent.general += Number(detail.general) || 0;
+        group.talent.tech += Number(detail.tech) || 0;
+        group.talent.mgmt += Number(detail.mgmt) || Number(detail.management) || Number(detail.sales) || 0;
 
         group.companies.push(row);
     });
@@ -1709,9 +1709,9 @@ export async function getIndustryDetail(industryName: string): Promise<IndustryD
             ? JSON.parse(row.shortage_detail)
             : (row.shortage_detail || {});
 
-        talentStructure.general += detail.general || 0;
-        talentStructure.tech += detail.tech || 0;
-        talentStructure.mgmt += detail.mgmt || 0;
+        talentStructure.general += Number(detail.general) || 0;
+        talentStructure.tech += Number(detail.tech) || 0;
+        talentStructure.mgmt += Number(detail.mgmt) || Number(detail.management) || Number(detail.sales) || 0;
     });
 
 
@@ -1754,9 +1754,9 @@ export async function getIndustryDetail(industryName: string): Promise<IndustryD
                     ? JSON.parse(row.shortage_detail)
                     : (row?.shortage_detail || {});
                 return {
-                    general: detail.general || 0,
-                    tech: detail.tech || 0,
-                    mgmt: detail.mgmt || 0
+                    general: Number(detail.general) || 0,
+                    tech: Number(detail.tech) || 0,
+                    mgmt: Number(detail.mgmt) || Number(detail.management) || Number(detail.sales) || 0
                 };
             })()
         }))
@@ -1933,9 +1933,9 @@ export async function getTownDetail(townName: string): Promise<TownDetailRespons
                     ? JSON.parse(row.shortage_detail)
                     : (row?.shortage_detail || {});
                 return {
-                    general: detail.general || 0,
-                    tech: detail.tech || 0,
-                    mgmt: detail.mgmt || 0
+                    general: Number(detail.general) || 0,
+                    tech: Number(detail.tech) || 0,
+                    mgmt: Number(detail.mgmt) || Number(detail.management) || Number(detail.sales) || 0
                 };
             })()
         }))
