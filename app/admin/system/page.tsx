@@ -4,6 +4,7 @@ import { getSystemData } from './actions';
 import SystemClient from './SystemClient';
 import { ShieldCheck } from 'lucide-react';
 import { getSession } from '@/lib/auth';
+import { GovModuleHeader } from '@/components/ui/GovPrimitives';
 
 export const metadata = {
     title: '系统管理 - 政府管理后台',
@@ -23,26 +24,35 @@ async function SystemOverview() {
 
 export default function SystemPage() {
     return (
-        <div className="p-6 md:p-8 max-w-[1600px] w-full mx-auto flex flex-col min-h-[calc(100vh-4rem)]">
-            <div className="mb-6 shrink-0">
-                <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                    <ShieldCheck className="w-7 h-7 text-blue-500" />
-                    系统管理
-                </h1>
-                <p className="text-gray-500 mt-2">
-                    全局安全策略与高危指令操作审查。此页面仅超级管理员可见。
-                </p>
-            </div>
+        <div className="space-y-5 md:space-y-6">
+            <GovModuleHeader
+                icon={ShieldCheck}
+                title="系统管理与操作审计"
+                description="全局安全策略与高危指令操作审查，全流程留痕保障政务数据资产安全追溯"
+                unitNote="最近 100 条审计记录"
+                rightSlot={
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-full">
+                        <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                        市级总管专属
+                    </span>
+                }
+            />
 
-            <div className="flex-1 min-h-0">
-                <Suspense fallback={
-                    <div className="animate-pulse space-y-4">
-                        <div className="h-full bg-gray-100 rounded-xl"></div>
+            <Suspense
+                fallback={
+                    <div className="animate-pulse space-y-5">
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+                            <div className="h-24 bg-white rounded-xl border border-slate-100" />
+                            <div className="h-24 bg-white rounded-xl border border-slate-100" />
+                            <div className="h-24 bg-white rounded-xl border border-slate-100" />
+                            <div className="h-24 bg-white rounded-xl border border-slate-100" />
+                        </div>
+                        <div className="h-96 bg-white rounded-xl border border-slate-100" />
                     </div>
-                }>
-                    <SystemOverview />
-                </Suspense>
-            </div>
+                }
+            >
+                <SystemOverview />
+            </Suspense>
         </div>
     );
 }

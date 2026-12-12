@@ -121,6 +121,8 @@ export function NavBar() {
 
     const canAccessAdmin =
         sessionUser?.role === 'SUPER_ADMIN' || sessionUser?.role === 'TOWN_ADMIN';
+    const isAdminActive = isActive('/admin', false);
+    const showAdminLink = canAccessAdmin || isAdminActive;
 
     return (
         <nav className="bg-blue-900 text-white shadow-lg sticky top-0 z-50 border-b-4 border-amber-500 print:hidden no-print">
@@ -176,12 +178,24 @@ export function NavBar() {
                     <div className="h-4 w-px bg-white/20 shrink-0" />
 
                     <div className="flex items-center gap-2 shrink-0">
-                        {canAccessAdmin && (
+                        {showAdminLink && (
                             <Link
                                 href="/admin"
-                                className="flex items-center gap-1.5 text-xs lg:text-sm px-2.5 lg:px-3 py-1.5 rounded-lg text-blue-100/90 hover:text-white hover:bg-white/10 font-medium transition-colors whitespace-nowrap"
+                                aria-current={isAdminActive ? 'page' : undefined}
+                                className={clsx(
+                                    'flex items-center gap-1.5 text-xs lg:text-sm px-3 py-1.5 rounded-full border transition-all whitespace-nowrap',
+                                    isAdminActive
+                                        ? 'bg-white/20 border-white/40 text-white font-bold shadow-xs'
+                                        : 'bg-transparent border-transparent text-blue-100/90 hover:text-white hover:bg-white/10 font-medium'
+                                )}
                             >
-                                <ShieldCheck size={15} className="text-blue-200 shrink-0" />
+                                <ShieldCheck
+                                    size={15}
+                                    className={clsx(
+                                        'shrink-0',
+                                        isAdminActive ? 'text-amber-300' : 'text-blue-200'
+                                    )}
+                                />
                                 <span>管理后台</span>
                             </Link>
                         )}
@@ -313,13 +327,22 @@ export function NavBar() {
                                 );
                             })}
 
-                            {canAccessAdmin && (
+                            {showAdminLink && (
                                 <Link
                                     href="/admin"
+                                    aria-current={isAdminActive ? 'page' : undefined}
                                     onClick={() => setIsMenuOpen(false)}
-                                    className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm bg-white/10 text-white font-medium"
+                                    className={clsx(
+                                        'flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition-colors',
+                                        isAdminActive
+                                            ? 'bg-white/15 text-white font-bold border-l-4 border-amber-400'
+                                            : 'text-blue-100 hover:bg-white/5 font-medium'
+                                    )}
                                 >
-                                    <ShieldCheck size={18} className="text-amber-300" />
+                                    <ShieldCheck
+                                        size={18}
+                                        className={isAdminActive ? 'text-amber-300' : 'text-blue-200/85'}
+                                    />
                                     <span>管理后台</span>
                                 </Link>
                             )}

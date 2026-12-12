@@ -80,38 +80,45 @@ export function GovSectionHeader({
 }
 
 /**
- * 分析工作台子模块统一页眉（干净通透的纯白顶栏，无沉重深色粗边）
+ * 分析工作台与管理后台子模块统一页眉（干净通透的纯白顶栏，支持右侧自定义插槽）
  */
 export function GovModuleHeader({
     icon: Icon,
     title,
     description,
     unitNote,
+    rightSlot,
 }: {
     icon?: React.ComponentType<{ className?: string }>;
     title: string;
     description: string;
     unitNote?: string;
     badgeText?: string;
+    rightSlot?: React.ReactNode;
 }) {
     return (
         <div className="bg-white rounded-xl border border-slate-100 shadow-xs px-5 py-4 md:px-6 md:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3.5">
+            <div className="flex items-center gap-3.5 min-w-0">
                 {Icon && (
                     <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600 shrink-0">
                         <Icon className="w-5 h-5 md:w-6 md:h-6" />
                     </div>
                 )}
-                <div>
+                <div className="min-w-0">
                     <h1 className="text-lg md:text-2xl font-bold text-slate-900 tracking-tight">
                         {title}
                     </h1>
                     <p className="text-xs md:text-sm text-slate-500 mt-0.5">{description}</p>
                 </div>
             </div>
-            {unitNote && (
-                <div className="text-xs font-medium text-blue-700 bg-blue-50 border border-blue-100 px-3 py-1.5 rounded-full shrink-0 self-start sm:self-center">
-                    {unitNote}
+            {(unitNote || rightSlot) && (
+                <div className="flex items-center gap-2 flex-wrap shrink-0 self-start sm:self-center">
+                    {unitNote && (
+                        <div className="text-xs font-medium text-blue-700 bg-blue-50 border border-blue-100 px-3 py-1.5 rounded-full shrink-0">
+                            {unitNote}
+                        </div>
+                    )}
+                    {rightSlot}
                 </div>
             )}
         </div>

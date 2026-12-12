@@ -2,6 +2,7 @@ import { getReportingStatus } from './actions';
 import AdminClient from './AdminClient';
 import { Suspense } from 'react';
 import { ClipboardList } from 'lucide-react';
+import { GovModuleHeader } from '@/components/ui/GovPrimitives';
 
 export const metadata = {
     title: '填报管理 - 政府管理后台',
@@ -38,28 +39,47 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
 
     // Extract display values
     const [yearStr, monthStr] = reportMonth.split('-');
+    const isCurrent = reportMonth === defaultMonth;
 
     return (
-        <div className="p-6 md:p-8 max-w-[1600px] w-full mx-auto flex flex-col min-h-[calc(100vh-4rem)] gap-6">
-            <div className="shrink-0">
-                <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                    <ClipboardList className="w-7 h-7 text-blue-500" />
-                    {yearStr}年{monthStr}月 填报与波动预警管理
-                </h2>
-                <p className="text-gray-500 mt-1">实时追踪所辖企业用工直报情况，对数据异动进行人工审核归档</p>
-            </div>
+        <div className="space-y-5 md:space-y-6">
+            <GovModuleHeader
+                icon={ClipboardList}
+                title={`${yearStr}年${monthStr}月 填报与波动预警管理`}
+                description="实时追踪所辖企业用工直报情况，对数据异动进行人工审核归档"
+                unitNote={`统计期：${yearStr}年${monthStr}月`}
+                rightSlot={
+                    <span
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border ${
+                            isCurrent
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                    >
+                        <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                                isCurrent ? 'bg-emerald-500' : 'bg-amber-500'
+                            }`}
+                        />
+                        {isCurrent ? '当月实时采集' : '历史月份归档'}
+                    </span>
+                }
+            />
 
-            <Suspense fallback={
-                <div className="animate-pulse space-y-6">
-                    <div className="grid grid-cols-4 gap-4">
-                        <div className="h-28 bg-gray-100 rounded-xl"></div>
-                        <div className="h-28 bg-gray-100 rounded-xl"></div>
-                        <div className="h-28 bg-gray-100 rounded-xl"></div>
-                        <div className="h-28 bg-gray-100 rounded-xl"></div>
+            <Suspense
+                fallback={
+                    <div className="animate-pulse space-y-5">
+                        <div className="h-14 bg-white rounded-2xl border border-slate-100" />
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+                            <div className="h-28 bg-white rounded-xl border border-slate-100" />
+                            <div className="h-28 bg-white rounded-xl border border-slate-100" />
+                            <div className="h-28 bg-white rounded-xl border border-slate-100" />
+                            <div className="h-28 bg-white rounded-xl border border-slate-100" />
+                        </div>
+                        <div className="h-96 bg-white rounded-xl border border-slate-100" />
                     </div>
-                    <div className="h-96 bg-gray-100 rounded-xl"></div>
-                </div>
-            }>
+                }
+            >
                 <DashboardOverview reportMonth={reportMonth} currentMonth={defaultMonth} />
             </Suspense>
         </div>

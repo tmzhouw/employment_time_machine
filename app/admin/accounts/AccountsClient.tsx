@@ -1,9 +1,22 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { UserPlus, KeyRound, Building2, ShieldCheck, Search, Users, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+    UserPlus,
+    KeyRound,
+    Building2,
+    ShieldCheck,
+    Search,
+    Users,
+    Eye,
+    ChevronLeft,
+    ChevronRight,
+    CheckCircle2,
+    AlertTriangle,
+    X,
+} from 'lucide-react';
 import {
     resetManagerPassword,
     resetViewerPassword,
@@ -33,19 +46,36 @@ function formatLoginTime(val: string | null | undefined, emptyLabel = '从未登
     return shanghaiDateTimeFormatter.format(d);
 }
 
-function SubmitButton({ label = '生成账号', pendingLabel = '创建中...' }: { label?: string; pendingLabel?: string }) {
+function SubmitButton({
+    label = '生成账号',
+    pendingLabel = '创建中…',
+}: {
+    label?: string;
+    pendingLabel?: string;
+}) {
     const { pending } = useFormStatus();
     return (
         <button
             type="submit"
             disabled={pending}
-            className={`w-full py-2.5 rounded-lg text-white font-medium shadow-xs transition-all cursor-pointer ${
-                pending ? 'bg-blue-400 cursor-wait' : 'bg-blue-600 hover:bg-blue-700 active:scale-[0.99]'
+            className={`w-full py-2.5 rounded-xl text-white text-sm font-semibold shadow-xs transition-all cursor-pointer ${
+                pending ? 'bg-blue-400 cursor-wait' : 'bg-blue-600 hover:bg-blue-700'
             }`}
         >
             {pending ? pendingLabel : label}
         </button>
     );
+}
+
+interface ConfirmDialogState {
+    title: string;
+    subtitle: string;
+    targetLabel: string;
+    targetRole: string;
+    description: string;
+    confirmText: string;
+    tone: 'danger' | 'amber' | 'emerald';
+    onConfirm: () => Promise<string>;
 }
 
 const allTabs = [
@@ -84,6 +114,48 @@ export default function AccountsClient({
     const [pwdMsg, setPwdMsg] = useState({ type: '', text: '' });
     const [entSearch, setEntSearch] = useState('');
     const [entPage, setEntPage] = useState(1);
+
+    // Unified Gov Confirm Dialog & Feedback Banner (replaces native confirm/alert)
+    const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+    const [isConfirming, setIsConfirming] = useState(false);
+    const [confirmError, setConfirmError] = useState<string | null>(null);
+    const [feedbackBanner, setFeedbackBanner] = useState<{
+        type: 'success' | 'error';
+        text: string;
+    } | null>(null);
+
+    useEffect(() => {
+        if (!confirmDialog) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !isConfirming) {
+                setConfirmDialog(null);
+                setConfirmError(null);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [confirmDialog, isConfirming]);
+
+    const openConfirmDialog = (cfg: ConfirmDialogState) => {
+        setConfirmError(null);
+        setConfirmDialog(cfg);
+    };
+
+    const executeConfirmDialog = async () => {
+        if (!confirmDialog || isConfirming) return;
+        setIsConfirming(true);
+        setConfirmError(null);
+        try {
+            const successText = await confirmDialog.onConfirm();
+            setConfirmDialog(null);
+            setFeedbackBanner({ type: 'success', text: successText });
+            router.refresh();
+        } catch (err: any) {
+            setConfirmError(err?.message || '操作失败，请稍后重试');
+        } finally {
+            setIsConfirming(false);
+        }
+    };
 
     const tabCounts: Record<string, number> = {
         viewers: viewers?.length || 0,
@@ -146,16 +218,48 @@ export default function AccountsClient({
         }
     };
 
-    const handleToggleActive = async (user: any) => {
+    const requestToggleActive = (user: any, roleLabel: string) => {
         const nextState = !user.is_active;
         const actionLabel = nextState ? '启用' : '停用';
-        if (!confirm(`确定要${actionLabel}账号 ${user.username} 吗？`)) return;
-        try {
-            await toggleUserActive(user.id, nextState);
-            router.refresh();
-        } catch (err: any) {
-            alert(`${actionLabel}失败: ${err.message}`);
-        }
+        openConfirmDialog({
+            title: `${actionLabel}系统账号`,
+            subtitle: '变更账号访问权限状态并写入操作审计日志',
+            targetLabel: user.username,
+            targetRole: roleLabel,
+            description: nextState
+                ? `确认重新启用账号「${user.username}」？启用后该账号可立即恢复正常登录访问。`
+                : `确认停用账号「${user.username}」？停用后该账号将被立即禁止登录系统。`,
+            confirmText: `确认${actionLabel}`,
+            tone: nextState ? 'emerald' : 'amber',
+            onConfirm: async () => {
+                await toggleUserActive(user.id, nextState);
+                return `已成功${actionLabel}${roleLabel}「${user.username}」`;
+            },
+        });
+    };
+
+    const requestResetPassword = ({
+        roleLabel,
+        targetName,
+        action,
+    }: {
+        roleLabel: string;
+        targetName: string;
+        action: () => Promise<any>;
+    }) => {
+        openConfirmDialog({
+            title: '强制重置登录密码',
+            subtitle: '高危账号安全操作 · 执行后自动记录审计留痕',
+            targetLabel: targetName,
+            targetRole: roleLabel,
+            description: `确认将「${targetName}」的登录密码重置为初始密码 123456？重置后建议及时通知持有人修改为高强度密码。`,
+            confirmText: '确认重置为 123456',
+            tone: 'danger',
+            onConfirm: async () => {
+                await action();
+                return `已将「${targetName}」的登录密码重置为 123456`;
+            },
+        });
     };
 
     const filteredEnterprises = useMemo(() => {
@@ -173,31 +277,62 @@ export default function AccountsClient({
         return filteredEnterprises.slice(start, start + ENT_PAGE_SIZE);
     }, [filteredEnterprises, safeEntPage]);
 
+    const entStartIdx = filteredEnterprises.length > 0 ? (safeEntPage - 1) * ENT_PAGE_SIZE + 1 : 0;
+    const entEndIdx = Math.min(safeEntPage * ENT_PAGE_SIZE, filteredEnterprises.length);
+
     return (
-        <div className="space-y-6">
-            {/* Tab Bar — 明快皇家蓝配色 */}
-            <div className="flex flex-wrap gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200/70">
+        <div className="space-y-5">
+            {feedbackBanner && (
+                <div
+                    className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-sm font-medium ${
+                        feedbackBanner.type === 'error'
+                            ? 'bg-rose-50 border-rose-200 text-rose-800'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    }`}
+                >
+                    <span className="flex items-center gap-2">
+                        {feedbackBanner.type === 'error' ? (
+                            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                        ) : (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        )}
+                        {feedbackBanner.text}
+                    </span>
+                    <button
+                        type="button"
+                        aria-label="关闭提示"
+                        onClick={() => setFeedbackBanner(null)}
+                        className="opacity-70 hover:opacity-100 cursor-pointer"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+            )}
+
+            {/* Tab Bar — 纯白通透胶囊切换条 */}
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-xs p-1.5 flex flex-wrap gap-1.5">
                 {tabs.map((tab) => {
                     const Icon = tab.icon;
                     const count = tabCounts[tab.key] || 0;
+                    const isActive = activeTab === tab.key;
                     return (
                         <button
                             key={tab.key}
                             type="button"
                             onClick={() => setActiveTab(tab.key)}
-                            className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
-                                activeTab === tab.key
-                                    ? 'bg-white text-blue-950 shadow-xs border border-slate-100'
-                                    : 'text-slate-600 hover:text-blue-900 hover:bg-white/50'
+                            className={`flex-1 min-w-[135px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                                isActive
+                                    ? 'bg-blue-600 text-white shadow-xs'
+                                    : 'text-slate-600 hover:text-blue-700 hover:bg-blue-50/60'
                             }`}
                         >
-                            <Icon className="w-4 h-4" />
+                            <Icon className="w-4 h-4 shrink-0" />
                             <span>{tab.label}</span>
                             <span
-                                className={`text-xs px-2 py-0.5 rounded-full font-bold ${
-                                    activeTab === tab.key
-                                        ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                        : 'bg-slate-200 text-slate-600'
+                                className={`gov-num text-xs px-2 py-0.5 rounded-full font-bold ${
+                                    isActive
+                                        ? 'bg-white/20 text-white'
+                                        : 'bg-slate-100 text-slate-600'
                                 }`}
                             >
                                 {count}
@@ -209,14 +344,14 @@ export default function AccountsClient({
 
             {/* Tab 0: GOV_VIEWER */}
             {activeTab === 'viewers' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                     <div className="bg-white rounded-xl shadow-xs border border-slate-100 overflow-hidden">
-                        <div className="p-5 border-b border-slate-100 bg-slate-50/80">
-                            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+                            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                                 <Eye className="w-5 h-5 text-blue-600" />
                                 新增领导/部门决策查阅账号
                             </h2>
-                            <p className="text-sm text-slate-500 mt-1">
+                            <p className="text-xs md:text-sm text-slate-500 mt-1">
                                 仅允许只读查看全市驾驶舱、全景分析与研究报告，无法进入管理后台或修改数据
                             </p>
                         </div>
@@ -230,8 +365,8 @@ export default function AccountsClient({
                                     required
                                     type="text"
                                     minLength={4}
-                                    placeholder="例如: leader_office"
-                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    placeholder="例如：leader_office"
+                                    className="w-full px-3.5 py-2 border border-slate-200 rounded-xl bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-sm text-slate-900"
                                 />
                             </div>
                             <div>
@@ -241,29 +376,32 @@ export default function AccountsClient({
                                 <input
                                     name="desc"
                                     type="text"
-                                    placeholder="例如: 市委办 / 市人社局领导查阅"
-                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    placeholder="例如：市委办 / 市人社局领导查阅"
+                                    className="w-full px-3.5 py-2 border border-slate-200 rounded-xl bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-sm text-slate-900"
                                 />
                             </div>
                             {viewerMsg.text && (
                                 <div
-                                    className={`p-3 rounded-lg text-sm ${
+                                    className={`p-3 rounded-xl text-sm font-medium ${
                                         viewerMsg.type === 'error'
-                                            ? 'bg-rose-50 text-rose-700 border border-rose-100'
-                                            : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                     }`}
                                 >
                                     {viewerMsg.text}
                                 </div>
                             )}
-                            <SubmitButton label="生成决策查阅账号" pendingLabel="创建中..." />
+                            <SubmitButton label="生成决策查阅账号" pendingLabel="创建中…" />
                         </form>
                     </div>
 
                     <div className="bg-white rounded-xl shadow-xs border border-slate-100 overflow-hidden">
-                        <div className="p-5 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between">
-                            <h3 className="font-bold text-slate-900">决策查阅账号列表 ({viewers?.length || 0})</h3>
-                            <span className="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
+                        <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+                            <h3 className="text-base font-bold text-slate-900">
+                                决策查阅账号列表（
+                                <span className="gov-num">{viewers?.length || 0}</span>）
+                            </h3>
+                            <span className="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
                                 全站只读权限
                             </span>
                         </div>
@@ -271,52 +409,57 @@ export default function AccountsClient({
                             {viewers?.map((v: any) => (
                                 <li
                                     key={v.id}
-                                    className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+                                    className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-blue-50/40 transition-colors"
                                 >
                                     <div className="min-w-0">
-                                        <p className="font-semibold text-slate-900 flex items-center gap-2">
+                                        <p className="font-semibold text-slate-900 flex items-center gap-2 text-sm">
                                             <span className="truncate">{v.username}</span>
                                             <span
-                                                className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                                                className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-semibold border ${
                                                     v.is_active
-                                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                                        : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                        : 'bg-rose-50 text-rose-700 border-rose-200'
                                                 }`}
                                             >
+                                                <span
+                                                    className={`w-1.5 h-1.5 rounded-full ${
+                                                        v.is_active ? 'bg-emerald-500' : 'bg-rose-500'
+                                                    }`}
+                                                />
                                                 {v.is_active ? '启用中' : '已停用'}
                                             </span>
                                         </p>
-                                        <p className="text-xs text-slate-500 mt-1" suppressHydrationWarning>
+                                        <p
+                                            className="gov-num text-xs text-slate-500 mt-1"
+                                            suppressHydrationWarning
+                                        >
                                             {v.last_login
-                                                ? `最后登录: ${formatLoginTime(v.last_login, '尚未登录')}`
+                                                ? `最后登录：${formatLoginTime(v.last_login, '尚未登录')}`
                                                 : '尚未登录'}
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
                                         <button
                                             type="button"
-                                            onClick={() => handleToggleActive(v)}
-                                            className={`text-xs px-2.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
+                                            onClick={() => requestToggleActive(v, '决策查阅账号')}
+                                            className={`text-xs px-2.5 py-1 rounded-full font-semibold transition-colors cursor-pointer border ${
                                                 v.is_active
-                                                    ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200'
-                                                    : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200'
+                                                    ? 'text-amber-800 bg-amber-50 hover:bg-amber-100 border-amber-200'
+                                                    : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
                                             }`}
                                         >
                                             {v.is_active ? '停用' : '启用'}
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={async () => {
-                                                if (confirm(`确定要将查阅账号 ${v.username} 的密码重置为 123456 吗？`)) {
-                                                    try {
-                                                        await resetViewerPassword(v.id);
-                                                        alert('密码已成功重置为 123456');
-                                                    } catch (e: any) {
-                                                        alert('重置失败: ' + e.message);
-                                                    }
-                                                }
-                                            }}
-                                            className="text-xs text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer"
+                                            onClick={() =>
+                                                requestResetPassword({
+                                                    roleLabel: '决策查阅账号',
+                                                    targetName: v.username,
+                                                    action: () => resetViewerPassword(v.id),
+                                                })
+                                            }
+                                            className="text-xs text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 px-2.5 py-1 rounded-full font-semibold transition-colors cursor-pointer"
                                         >
                                             重置密码
                                         </button>
@@ -324,7 +467,7 @@ export default function AccountsClient({
                                 </li>
                             ))}
                             {(!viewers || viewers.length === 0) && (
-                                <li className="p-8 text-center text-sm text-slate-500">
+                                <li className="px-6 py-12 text-center text-sm text-slate-400">
                                     暂无决策查阅账号，请在左侧按需创建
                                 </li>
                             )}
@@ -335,14 +478,16 @@ export default function AccountsClient({
 
             {/* Tab 1: Specialist Managers */}
             {activeTab === 'managers' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                     <div className="bg-white rounded-xl shadow-xs border border-slate-100 overflow-hidden">
-                        <div className="p-5 border-b border-slate-100 bg-slate-50/80">
-                            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+                            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                                 <UserPlus className="w-5 h-5 text-blue-600" />
                                 新增乡镇填报专员
                             </h2>
-                            <p className="text-sm text-slate-500 mt-1">创建可分配管辖企业的乡镇专干管理账号</p>
+                            <p className="text-xs md:text-sm text-slate-500 mt-1">
+                                创建可分配管辖企业的乡镇专干管理账号
+                            </p>
                         </div>
                         <form id="createManagerForm" action={handleCreate} className="p-5 space-y-4">
                             <div>
@@ -354,79 +499,86 @@ export default function AccountsClient({
                                     required
                                     type="text"
                                     minLength={4}
-                                    placeholder="例如: town_yuekou"
-                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    placeholder="例如：town_yuekou"
+                                    className="w-full px-3.5 py-2 border border-slate-200 rounded-xl bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-sm text-slate-900"
                                 />
                             </div>
                             {actionMsg.text && (
                                 <div
-                                    className={`p-3 rounded-lg text-sm ${
+                                    className={`p-3 rounded-xl text-sm font-medium ${
                                         actionMsg.type === 'error'
-                                            ? 'bg-rose-50 text-rose-700 border border-rose-100'
-                                            : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                     }`}
                                 >
                                     {actionMsg.text}
                                 </div>
                             )}
-                            <SubmitButton label="生成专员账号" pendingLabel="创建中..." />
+                            <SubmitButton label="生成专员账号" pendingLabel="创建中…" />
                         </form>
                     </div>
 
                     <div className="bg-white rounded-xl shadow-xs border border-slate-100 overflow-hidden">
-                        <div className="p-5 border-b border-slate-100 bg-slate-50/80">
-                            <h3 className="font-bold text-slate-900">专员列表 ({managers?.length || 0})</h3>
+                        <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+                            <h3 className="text-base font-bold text-slate-900">
+                                乡镇专员列表（<span className="gov-num">{managers?.length || 0}</span>）
+                            </h3>
                         </div>
                         <ul className="divide-y divide-slate-100 max-h-[500px] overflow-y-auto">
                             {managers?.map((m: any) => (
                                 <li
                                     key={m.id}
-                                    className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+                                    className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-blue-50/40 transition-colors"
                                 >
-                                    <div>
-                                        <p className="font-semibold text-slate-900 flex items-center gap-2">
-                                            <span>{m.username}</span>
+                                    <div className="min-w-0">
+                                        <p className="font-semibold text-slate-900 flex items-center gap-2 text-sm">
+                                            <span className="truncate">{m.username}</span>
                                             <span
-                                                className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                                                className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-semibold border ${
                                                     m.is_active
-                                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                                        : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                        : 'bg-rose-50 text-rose-700 border-rose-200'
                                                 }`}
                                             >
+                                                <span
+                                                    className={`w-1.5 h-1.5 rounded-full ${
+                                                        m.is_active ? 'bg-emerald-500' : 'bg-rose-500'
+                                                    }`}
+                                                />
                                                 {m.is_active ? '启用中' : '已停用'}
                                             </span>
                                         </p>
-                                        <p className="text-xs text-slate-500 mt-1" suppressHydrationWarning>
+                                        <p
+                                            className="gov-num text-xs text-slate-500 mt-1"
+                                            suppressHydrationWarning
+                                        >
                                             {m.last_login
-                                                ? `最后登录: ${formatLoginTime(m.last_login, '尚未登录')}`
+                                                ? `最后登录：${formatLoginTime(m.last_login, '尚未登录')}`
                                                 : '尚未登录'}
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
                                         <button
                                             type="button"
-                                            onClick={() => handleToggleActive(m)}
-                                            className={`text-xs px-2.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
+                                            onClick={() => requestToggleActive(m, '乡镇专员账号')}
+                                            className={`text-xs px-2.5 py-1 rounded-full font-semibold transition-colors cursor-pointer border ${
                                                 m.is_active
-                                                    ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200'
-                                                    : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200'
+                                                    ? 'text-amber-800 bg-amber-50 hover:bg-amber-100 border-amber-200'
+                                                    : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
                                             }`}
                                         >
                                             {m.is_active ? '停用' : '启用'}
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={async () => {
-                                                if (confirm(`确定要将专员 ${m.username} 的密码重置为 123456 吗？`)) {
-                                                    try {
-                                                        await resetManagerPassword(m.id);
-                                                        alert('密码已成功重置为 123456');
-                                                    } catch (e: any) {
-                                                        alert('重置失败: ' + e.message);
-                                                    }
-                                                }
-                                            }}
-                                            className="text-xs text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-md font-medium transition-colors shrink-0 cursor-pointer"
+                                            onClick={() =>
+                                                requestResetPassword({
+                                                    roleLabel: '乡镇专员账号',
+                                                    targetName: m.username,
+                                                    action: () => resetManagerPassword(m.id),
+                                                })
+                                            }
+                                            className="text-xs text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 px-2.5 py-1 rounded-full font-semibold transition-colors shrink-0 cursor-pointer"
                                         >
                                             重置密码
                                         </button>
@@ -434,77 +586,115 @@ export default function AccountsClient({
                                 </li>
                             ))}
                             {(!managers || managers.length === 0) && (
-                                <li className="p-6 text-center text-sm text-slate-500">暂无专员账号</li>
+                                <li className="px-6 py-12 text-center text-sm text-slate-400">
+                                    暂无专员账号
+                                </li>
                             )}
                         </ul>
                     </div>
                 </div>
             )}
 
-            {/* Tab 2: Enterprise Accounts */}
+            {/* Tab 2: Enterprise Accounts — 统一表格与分页样式 */}
             {activeTab === 'enterprises' && (
-                <div className="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
-                    <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-50/80 gap-3">
-                        <h3 className="font-semibold text-slate-800">企业登录账号总览</h3>
+                <div className="bg-white rounded-xl shadow-xs border border-slate-100 overflow-hidden">
+                    <div className="px-4 md:px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-50/70 gap-3">
+                        <h3 className="text-sm md:text-base font-bold text-slate-900">
+                            企业登录账号总览
+                        </h3>
                         <div className="relative w-full sm:w-80">
+                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                             <input
                                 type="text"
-                                placeholder="搜索企业名称或账号..."
-                                className="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none bg-white"
+                                placeholder="搜索企业名称或登录账号…"
+                                className="w-full pl-9 pr-8 py-2 min-h-[40px] border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none bg-white text-slate-900 placeholder:text-slate-400"
                                 value={entSearch}
                                 onChange={(e) => {
                                     setEntSearch(e.target.value);
                                     setEntPage(1);
                                 }}
                             />
-                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                            {entSearch && (
+                                <button
+                                    type="button"
+                                    aria-label="清空搜索"
+                                    onClick={() => {
+                                        setEntSearch('');
+                                        setEntPage(1);
+                                    }}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                >
+                                    <X className="w-3.5 h-3.5" />
+                                </button>
+                            )}
                         </div>
                     </div>
+
                     <div className="overflow-x-auto max-h-[600px]">
-                        <table className="w-full text-left text-sm whitespace-nowrap">
-                            <thead className="bg-slate-50/80 sticky top-0 z-10 shadow-xs backdrop-blur">
+                        <table className="w-full min-w-[680px] text-sm border-collapse whitespace-nowrap">
+                            <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
                                 <tr>
-                                    <th className="px-6 py-3 font-medium text-slate-500">企业名称</th>
-                                    <th className="px-6 py-3 font-medium text-slate-500">登录账号</th>
-                                    <th className="px-6 py-3 font-medium text-slate-500">状态</th>
-                                    <th className="px-6 py-3 font-medium text-slate-500">最后登录</th>
-                                    <th className="px-6 py-3 font-medium text-slate-500 w-28">操作</th>
+                                    <th className="px-5 py-3.5 text-left text-xs md:text-sm font-semibold text-slate-700 bg-slate-50">
+                                        企业名称
+                                    </th>
+                                    <th className="px-4 py-3.5 text-left text-xs md:text-sm font-semibold text-slate-700 bg-slate-50">
+                                        登录账号
+                                    </th>
+                                    <th className="px-4 py-3.5 text-left text-xs md:text-sm font-semibold text-slate-700 bg-slate-50">
+                                        状态
+                                    </th>
+                                    <th className="px-4 py-3.5 text-left text-xs md:text-sm font-semibold text-slate-700 bg-slate-50">
+                                        最后登录
+                                    </th>
+                                    <th className="px-4 py-3.5 text-center text-xs md:text-sm font-semibold text-slate-700 bg-slate-50 w-28">
+                                        操作
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                                 {paginatedEnterprises.map((e: any) => (
-                                    <tr key={e.id} className="hover:bg-slate-50 transition-colors">
-                                        <td className="px-6 py-4 font-medium text-slate-900">{e.companyName}</td>
-                                        <td className="px-6 py-4 text-slate-600 font-mono text-xs">{e.username}</td>
-                                        <td className="px-6 py-4">
+                                    <tr
+                                        key={e.id}
+                                        className="hover:bg-blue-50/40 transition-colors"
+                                    >
+                                        <td className="px-5 py-3.5 font-semibold text-slate-900">
+                                            {e.companyName}
+                                        </td>
+                                        <td className="gov-num px-4 py-3.5 text-slate-700 font-mono text-xs md:text-sm">
+                                            {e.username}
+                                        </td>
+                                        <td className="px-4 py-3.5">
                                             {e.is_active ? (
-                                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                                     启用
                                                 </span>
                                             ) : (
-                                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">
+                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                                                     停用
                                                 </span>
                                             )}
                                         </td>
-                                        <td className="px-6 py-4 text-slate-500 text-xs" suppressHydrationWarning>
+                                        <td
+                                            className="gov-num px-4 py-3.5 text-slate-500 text-xs"
+                                            suppressHydrationWarning
+                                        >
                                             {formatLoginTime(e.last_login, '从未登录')}
                                         </td>
-                                        <td className="px-6 py-4">
+                                        <td className="px-4 py-3.5 text-center whitespace-nowrap">
                                             <button
                                                 type="button"
-                                                onClick={async () => {
-                                                    if (confirm(`确定将 ${e.companyName} 的企业密码重置为 123456 吗？`)) {
-                                                        try {
-                                                            await resetEnterprisePassword(e.id);
-                                                            alert(`${e.companyName} 的密码已重置为 123456`);
-                                                        } catch (err: any) {
-                                                            alert('重置失败: ' + err.message);
-                                                        }
-                                                    }
-                                                }}
-                                                className="text-xs text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-md font-medium transition-colors cursor-pointer"
+                                                onClick={() =>
+                                                    requestResetPassword({
+                                                        roleLabel: '企业直报账号',
+                                                        targetName: `${e.companyName}（${e.username}）`,
+                                                        action: () => resetEnterprisePassword(e.id),
+                                                    })
+                                                }
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 transition-colors cursor-pointer whitespace-nowrap"
                                             >
+                                                <KeyRound className="w-3.5 h-3.5 shrink-0" />
                                                 重置密码
                                             </button>
                                         </td>
@@ -512,41 +702,52 @@ export default function AccountsClient({
                                 ))}
                                 {filteredEnterprises.length === 0 && (
                                     <tr>
-                                        <td colSpan={5} className="px-6 py-12 text-center text-slate-500">
-                                            {entSearch ? '无匹配结果' : '暂无企业账号'}
+                                        <td
+                                            colSpan={5}
+                                            className="px-6 py-14 text-center text-slate-400 text-sm"
+                                        >
+                                            {entSearch ? '当前筛选条件下暂无匹配账号' : '暂无企业账号'}
                                         </td>
                                     </tr>
                                 )}
                             </tbody>
                         </table>
                     </div>
-                    <div className="px-4 py-3 border-t border-slate-100 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-                        <span>
-                            共 {enterprises?.length || 0} 个企业账号，匹配 {filteredEnterprises.length} 条
-                            {filteredEnterprises.length > 0 &&
-                                `（当前第 ${(safeEntPage - 1) * ENT_PAGE_SIZE + 1}–${Math.min(
-                                    safeEntPage * ENT_PAGE_SIZE,
-                                    filteredEnterprises.length
-                                )} 条）`}
-                        </span>
+
+                    {/* Unified Pagination Footer */}
+                    <div className="px-4 md:px-5 py-3 bg-slate-50/90 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs md:text-sm text-slate-600">
+                        <div>
+                            共 <strong className="gov-num text-slate-900">{enterprises?.length || 0}</strong>{' '}
+                            个企业账号，匹配{' '}
+                            <strong className="gov-num text-slate-900">{filteredEnterprises.length}</strong> 条
+                            {filteredEnterprises.length > 0 && (
+                                <span>
+                                    ，当前显示第{' '}
+                                    <strong className="gov-num text-slate-800">
+                                        {entStartIdx}–{entEndIdx}
+                                    </strong>{' '}
+                                    条
+                                </span>
+                            )}
+                        </div>
                         {entTotalPages > 1 && (
                             <div className="flex items-center gap-1.5">
                                 <button
                                     type="button"
                                     disabled={safeEntPage <= 1}
                                     onClick={() => setEntPage((p) => Math.max(1, p - 1))}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-medium"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-xs font-medium transition-colors"
                                 >
                                     <ChevronLeft className="w-3.5 h-3.5" /> 上一页
                                 </button>
-                                <span className="px-2 font-semibold text-slate-700 tabular-nums">
+                                <span className="gov-num px-2.5 text-xs font-semibold text-slate-700">
                                     {safeEntPage} / {entTotalPages}
                                 </span>
                                 <button
                                     type="button"
                                     disabled={safeEntPage >= entTotalPages}
                                     onClick={() => setEntPage((p) => Math.min(entTotalPages, p + 1))}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-medium"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-xs font-medium transition-colors"
                                 >
                                     下一页 <ChevronRight className="w-3.5 h-3.5" />
                                 </button>
@@ -558,14 +759,16 @@ export default function AccountsClient({
 
             {/* Tab 3: Admin Accounts (visible to any SUPER_ADMIN) */}
             {activeTab === 'admins' && isSuperAdmin && (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                     <div className="bg-white rounded-xl shadow-xs border border-slate-100 overflow-hidden">
-                        <div className="p-5 border-b border-slate-100 bg-slate-50/80">
-                            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+                            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                                 <ShieldCheck className="w-5 h-5 text-blue-600" />
                                 新增市级总管
                             </h2>
-                            <p className="text-sm text-slate-500 mt-1">创建拥有全站系统管理权限的超管账号</p>
+                            <p className="text-xs md:text-sm text-slate-500 mt-1">
+                                创建拥有全站系统管理权限的超管账号
+                            </p>
                         </div>
                         <form id="createAdminForm" action={handleCreateAdmin} className="p-5 space-y-4">
                             <div>
@@ -577,74 +780,76 @@ export default function AccountsClient({
                                     required
                                     type="text"
                                     minLength={4}
-                                    placeholder="例如: admin_li"
-                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    placeholder="例如：admin_li"
+                                    className="w-full px-3.5 py-2 border border-slate-200 rounded-xl bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-sm text-slate-900"
                                 />
                             </div>
                             {adminActionMsg.text && (
                                 <div
-                                    className={`p-3 rounded-lg text-sm ${
+                                    className={`p-3 rounded-xl text-sm font-medium ${
                                         adminActionMsg.type === 'error'
-                                            ? 'bg-rose-50 text-rose-700 border border-rose-100'
-                                            : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                     }`}
                                 >
                                     {adminActionMsg.text}
                                 </div>
                             )}
-                            <SubmitButton label="创建管理员账号" pendingLabel="创建中..." />
+                            <SubmitButton label="创建管理员账号" pendingLabel="创建中…" />
                             <p className="text-xs text-slate-400 leading-relaxed">
-                                初始密码为 123456，建议登录后及时前往个人中心或本页右侧修改密码。
+                                初始密码为 <span className="font-mono font-semibold text-slate-600">123456</span>
+                                ，建议登录后及时前往个人中心或本页右侧修改密码。
                             </p>
                         </form>
                     </div>
 
                     <div className="bg-white rounded-xl shadow-xs border border-slate-100 overflow-hidden">
-                        <div className="p-5 border-b border-slate-100 bg-slate-50/80">
-                            <h3 className="font-bold text-slate-900 flex items-center gap-2">
-                                市级总管列表 ({admins?.length || 0})
+                        <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+                            <h3 className="text-base font-bold text-slate-900">
+                                市级总管列表（<span className="gov-num">{admins?.length || 0}</span>）
                             </h3>
                         </div>
                         <ul className="divide-y divide-slate-100 max-h-[500px] overflow-y-auto">
                             {admins?.map((a: any) => {
-                                const isCurrent = a.id === currentUserId || a.username === currentUsername;
+                                const isCurrent =
+                                    a.id === currentUserId || a.username === currentUsername;
                                 return (
                                     <li
                                         key={a.id}
-                                        className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors"
+                                        className="px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-blue-50/40 transition-colors"
                                     >
-                                        <div>
-                                            <p className="font-medium text-slate-900 flex items-center gap-2">
-                                                {a.username}
-                                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold">
+                                        <div className="min-w-0">
+                                            <p className="font-semibold text-slate-900 flex items-center gap-2 text-sm">
+                                                <span className="truncate">{a.username}</span>
+                                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold shrink-0">
                                                     市级总管
                                                 </span>
                                             </p>
-                                            <p className="text-xs text-slate-500 mt-0.5" suppressHydrationWarning>
+                                            <p
+                                                className="gov-num text-xs text-slate-500 mt-1"
+                                                suppressHydrationWarning
+                                            >
                                                 {a.last_login
-                                                    ? `最后登录: ${formatLoginTime(a.last_login, '从未登录')}`
+                                                    ? `最后登录：${formatLoginTime(a.last_login, '从未登录')}`
                                                     : '从未登录'}
                                             </p>
                                         </div>
                                         {!isCurrent ? (
                                             <button
                                                 type="button"
-                                                onClick={async () => {
-                                                    if (confirm(`确定要将管理员 ${a.username} 的密码重置为 123456 吗？`)) {
-                                                        try {
-                                                            await resetAdminPassword(a.id);
-                                                            alert('密码已成功重置为 123456');
-                                                        } catch (e: any) {
-                                                            alert('重置失败: ' + e.message);
-                                                        }
-                                                    }
-                                                }}
-                                                className="text-xs text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-md font-medium transition-colors shrink-0 cursor-pointer"
+                                                onClick={() =>
+                                                    requestResetPassword({
+                                                        roleLabel: '市级总管',
+                                                        targetName: a.username,
+                                                        action: () => resetAdminPassword(a.id),
+                                                    })
+                                                }
+                                                className="text-xs text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 px-2.5 py-1 rounded-full font-semibold transition-colors shrink-0 cursor-pointer"
                                             >
                                                 重置密码
                                             </button>
                                         ) : (
-                                            <span className="text-xs px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-medium">
+                                            <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold shrink-0">
                                                 当前账号
                                             </span>
                                         )}
@@ -652,54 +857,62 @@ export default function AccountsClient({
                                 );
                             })}
                             {(!admins || admins.length === 0) && (
-                                <li className="p-6 text-center text-sm text-slate-500">暂无管理员账号</li>
+                                <li className="px-6 py-12 text-center text-sm text-slate-400">
+                                    暂无管理员账号
+                                </li>
                             )}
                         </ul>
                     </div>
 
                     <div className="bg-white rounded-xl shadow-xs border border-slate-100 overflow-hidden">
-                        <div className="p-5 border-b border-slate-100 bg-slate-50/80">
-                            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+                            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                                 <KeyRound className="w-5 h-5 text-blue-600" />
                                 修改我的密码
                             </h2>
                         </div>
                         <form id="pwdForm" action={handlePasswordChange} className="p-5 space-y-4">
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">原密码</label>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    原密码
+                                </label>
                                 <input
                                     name="oldRaw"
                                     required
                                     type="password"
-                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="w-full px-3.5 py-2 border border-slate-200 rounded-xl bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-sm text-slate-900"
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">新密码</label>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    新密码
+                                </label>
                                 <input
                                     name="newRaw"
                                     required
                                     type="password"
                                     minLength={6}
-                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="w-full px-3.5 py-2 border border-slate-200 rounded-xl bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-sm text-slate-900"
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">确认新密码</label>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    确认新密码
+                                </label>
                                 <input
                                     name="newRawConfirm"
                                     required
                                     type="password"
                                     minLength={6}
-                                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="w-full px-3.5 py-2 border border-slate-200 rounded-xl bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-sm text-slate-900"
                                 />
                             </div>
                             {pwdMsg.text && (
                                 <div
-                                    className={`p-3 rounded-lg text-sm ${
+                                    className={`p-3 rounded-xl text-sm font-medium ${
                                         pwdMsg.type === 'error'
-                                            ? 'bg-rose-50 text-rose-700 border border-rose-100'
-                                            : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                     }`}
                                 >
                                     {pwdMsg.text}
@@ -707,11 +920,135 @@ export default function AccountsClient({
                             )}
                             <button
                                 type="submit"
-                                className="w-full py-2.5 rounded-lg text-white font-medium shadow-xs bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer"
+                                className="w-full py-2.5 rounded-xl text-white text-sm font-semibold shadow-xs bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer"
                             >
                                 确认修改
                             </button>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* 政务操作确认弹窗 — 统一皇家蓝 + 琥珀金顶栏（替代原生 confirm / alert） */}
+            {confirmDialog && (
+                <div
+                    className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in"
+                    onClick={() => {
+                        if (!isConfirming) {
+                            setConfirmDialog(null);
+                            setConfirmError(null);
+                        }
+                    }}
+                >
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={confirmDialog.title}
+                        className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden zoom-in-95"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="bg-blue-900 text-white px-6 py-4 border-b-4 border-amber-500 flex items-center justify-between">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <div className="p-2 rounded-lg bg-white/10 text-amber-400 shrink-0">
+                                    {confirmDialog.tone === 'danger' ? (
+                                        <KeyRound className="w-5 h-5" />
+                                    ) : (
+                                        <ShieldCheck className="w-5 h-5" />
+                                    )}
+                                </div>
+                                <div className="min-w-0">
+                                    <h3 className="text-base md:text-lg font-bold truncate">
+                                        {confirmDialog.title}
+                                    </h3>
+                                    <p className="text-xs text-blue-200 truncate">
+                                        {confirmDialog.subtitle}
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                aria-label="关闭弹窗"
+                                disabled={isConfirming}
+                                onClick={() => {
+                                    setConfirmDialog(null);
+                                    setConfirmError(null);
+                                }}
+                                className="p-1.5 rounded-full hover:bg-white/10 text-blue-200 hover:text-white transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-4">
+                            <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3 flex items-center justify-between gap-2">
+                                <span className="text-xs text-slate-500 font-medium shrink-0">
+                                    目标对象
+                                </span>
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <span className="text-sm font-bold text-slate-900 truncate">
+                                        {confirmDialog.targetLabel}
+                                    </span>
+                                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold shrink-0">
+                                        {confirmDialog.targetRole}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div
+                                className={`p-3.5 rounded-xl border text-sm leading-relaxed flex items-start gap-2.5 ${
+                                    confirmDialog.tone === 'danger'
+                                        ? 'bg-rose-50/70 border-rose-200 text-rose-900'
+                                        : confirmDialog.tone === 'amber'
+                                          ? 'bg-amber-50/80 border-amber-200 text-amber-900'
+                                          : 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                }`}
+                            >
+                                <AlertTriangle
+                                    className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                        confirmDialog.tone === 'danger'
+                                            ? 'text-rose-600'
+                                            : confirmDialog.tone === 'amber'
+                                              ? 'text-amber-600'
+                                              : 'text-emerald-600'
+                                    }`}
+                                />
+                                <span>{confirmDialog.description}</span>
+                            </div>
+
+                            {confirmError && (
+                                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                                    {confirmError}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                            <button
+                                type="button"
+                                disabled={isConfirming}
+                                onClick={() => {
+                                    setConfirmDialog(null);
+                                    setConfirmError(null);
+                                }}
+                                className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer disabled:opacity-40"
+                            >
+                                取消
+                            </button>
+                            <button
+                                type="button"
+                                disabled={isConfirming}
+                                onClick={executeConfirmDialog}
+                                className={`px-5 py-2 rounded-xl text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50 ${
+                                    confirmDialog.tone === 'danger'
+                                        ? 'bg-rose-600 hover:bg-rose-700'
+                                        : confirmDialog.tone === 'amber'
+                                          ? 'bg-amber-600 hover:bg-amber-700'
+                                          : 'bg-blue-600 hover:bg-blue-700'
+                                }`}
+                            >
+                                {isConfirming ? '执行中…' : confirmDialog.confirmText}
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
