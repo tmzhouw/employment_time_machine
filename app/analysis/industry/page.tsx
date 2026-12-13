@@ -91,7 +91,9 @@ export default async function IndustryAnalysisPage() {
                 <IndustryDetailTable data={industryStats} />
             </section>
 
-            <EnterpriseDetailModal data={null} />
+            <Suspense fallback={null}>
+                <EnterpriseDetailModal data={null} />
+            </Suspense>
 
             <section className="hidden md:block">
                 <Suspense fallback={<div className="h-[400px] bg-white rounded-xl animate-pulse" />}>

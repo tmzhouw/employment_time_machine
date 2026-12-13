@@ -16,7 +16,11 @@ import { DualAxisTrendChart } from '@/components/TimeMachine/DualAxisTrendChart'
 import { MetricCard } from '@/components/TimeMachine/MetricCard';
 import { NavBar } from '@/components/TimeMachine/NavBar';
 import { CockpitFilterBar } from '@/components/TimeMachine/CockpitFilterBar';
-import { EnterpriseDetailModal } from '@/components/TimeMachine/EnterpriseDetailModal';
+import { Suspense } from 'react';
+import {
+    EnterpriseDetailModal,
+    EnterpriseDetailTrigger,
+} from '@/components/TimeMachine/EnterpriseDetailModal';
 import { GovSectionHeader, ChartUnitBadge, PolicyBadge } from '@/components/ui/GovPrimitives';
 import { GOV_CHART_COLORS } from '@/lib/chart-theme';
 import clsx from 'clsx';
@@ -414,7 +418,9 @@ export default async function DashboardPage(props: PageProps) {
                 </section>
 
                 {/* 企业详情档案弹窗 */}
-                <EnterpriseDetailModal data={companyHistory} />
+                <Suspense fallback={null}>
+                    <EnterpriseDetailModal data={companyHistory} />
+                </Suspense>
             </main>
         </div>
     );
@@ -486,14 +492,13 @@ function FocusRankRow({
                     {rank}
                 </span>
                 <div className="min-w-0 flex-1">
-                    <Link
-                        href={`?company=${encodeURIComponent(name)}`}
-                        scroll={false}
+                    <EnterpriseDetailTrigger
+                        name={name}
                         title={name}
-                        className="text-sm font-semibold text-slate-900 hover:text-blue-600 hover:underline truncate block"
+                        className="text-sm font-semibold text-slate-900 hover:text-blue-600 hover:underline truncate block cursor-pointer"
                     >
                         {name}
-                    </Link>
+                    </EnterpriseDetailTrigger>
                     <div className="flex items-center gap-1.5 mt-0.5">
                         <span className="text-xs text-slate-500 truncate">{industry || '未分类'}</span>
                         <PolicyBadge industry={industry} />

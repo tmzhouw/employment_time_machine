@@ -1,8 +1,8 @@
 'use client';
 
 import { ArrowUpDown, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { PolicyBadge } from '@/components/ui/GovPrimitives';
+import { openEnterpriseModal } from '@/components/TimeMachine/EnterpriseDetailModal';
 
 export interface Company {
     name: string;
@@ -41,8 +41,6 @@ export default function EnterpriseTable({
     onPageChange,
     onSortChange,
 }: EnterpriseTableProps) {
-    const router = useRouter();
-
     const handleSort = (key: SortKey) => {
         if (sortKey === key) {
             if (sortDirection === 'asc') {
@@ -56,7 +54,7 @@ export default function EnterpriseTable({
     };
 
     const handleViewDetail = (companyName: string) => {
-        router.push(`/analysis/enterprise?company=${encodeURIComponent(companyName)}`);
+        openEnterpriseModal(companyName);
     };
 
     const SortButton = ({

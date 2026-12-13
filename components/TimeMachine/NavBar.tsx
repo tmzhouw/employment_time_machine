@@ -25,9 +25,9 @@ interface NavSessionUser {
 }
 
 const NAV_TABS = [
-    { href: '/', label: '总体概况', icon: Home, exact: true },
-    { href: '/analysis', label: '全景分析', icon: BarChart2, exact: false },
-    { href: '/report', label: '分析报告', icon: FileText, exact: false },
+    { href: '/', matchPrefix: '/', label: '总体概况', icon: Home, exact: true },
+    { href: '/analysis/enterprise', matchPrefix: '/analysis', label: '全景分析', icon: BarChart2, exact: false },
+    { href: '/report', matchPrefix: '/report', label: '分析报告', icon: FileText, exact: false },
 ];
 
 // 客户端会话内存缓存：避免每次切换导航栏都重复请求 /api/auth/session
@@ -153,7 +153,7 @@ export function NavBar() {
                     <div className="flex items-center gap-1.5 lg:gap-2">
                         {NAV_TABS.map((tab) => {
                             const Icon = tab.icon;
-                            const active = isActive(tab.href, tab.exact);
+                            const active = isActive(tab.matchPrefix, tab.exact);
                             return (
                                 <Link
                                     key={tab.href}
@@ -308,7 +308,7 @@ export function NavBar() {
 
                             {NAV_TABS.map((tab) => {
                                 const Icon = tab.icon;
-                                const active = isActive(tab.href, tab.exact);
+                                const active = isActive(tab.matchPrefix, tab.exact);
                                 return (
                                     <Link
                                         key={tab.href}

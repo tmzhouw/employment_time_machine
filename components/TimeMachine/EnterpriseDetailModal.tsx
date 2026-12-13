@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
     X,
     Building2,
@@ -27,7 +27,7 @@ import {
     Tooltip,
     Legend,
 } from 'recharts';
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import {
     fetchCompanyHistoryAction,
     revealCompanyPhoneAction,
@@ -39,15 +39,117 @@ import { PolicyBadge, ChartUnitBadge } from '@/components/ui/GovPrimitives';
 import { SecurityWatermark } from '@/components/ui/SecurityWatermark';
 import clsx from 'clsx';
 
+export const ENTERPRISE_MODAL_EVENT = 'etm:enterprise-modal-change';
+
+/**
+ * 0ms 瞬开企业档案弹窗：仅通过 History API 同步 ?company= 参数并通知已挂载的 EnterpriseDetailModal，
+ * 不触发 Next.js force-dynamic 整页服务端重算、不丢失当前筛选/滚动位置、不闪回底层页面。
+ */
+export function openEnterpriseModal(companyName: string) {
+    if (typeof window === 'undefined' || !companyName) return;
+    const url = new URL(window.location.href);
+    const current = url.searchParams.get('company');
+    url.searchParams.set('company', companyName);
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+    if (current === companyName) {
+        window.history.replaceState(window.history.state, '', nextUrl);
+    } else {
+        window.history.pushState(window.history.state, '', nextUrl);
+    }
+    window.dispatchEvent(
+        new CustomEvent(ENTERPRISE_MODAL_EVENT, { detail: { company: companyName } })
+    );
+}
+
+/**
+ * 关闭企业档案弹窗并清理 URL 中的 ?company= 参数（保留其余筛选参数、不触发整页重刷）。
+ */
+export function closeEnterpriseModal() {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('company')) {
+        url.searchParams.delete('company');
+        const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState(window.history.state, '', nextUrl);
+    }
+    window.dispatchEvent(
+        new CustomEvent(ENTERPRISE_MODAL_EVENT, { detail: { company: null } })
+    );
+}
+
+/**
+ * 供 Server Component（如首页 app/page.tsx）直接使用的企业档案触发链接：
+ * - 普通左键：0ms 瞬开弹窗，保留当前筛选参数且零整页重刷
+ * - Cmd/Ctrl/中键：保留原生 <a> 行为在新标签页打开
+ */
+export function EnterpriseDetailTrigger({
+    name,
+    href,
+    title,
+    className,
+    children,
+}: {
+    name: string;
+    href?: string;
+    title?: string;
+    className?: string;
+    children: React.ReactNode;
+}) {
+    const fallbackHref = href || `?company=${encodeURIComponent(name)}`;
+    return (
+        <a
+            href={fallbackHref}
+            title={title ?? name}
+            className={className}
+            onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return;
+                }
+                e.preventDefault();
+                openEnterpriseModal(name);
+            }}
+        >
+            {children}
+        </a>
+    );
+}
+
 export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
-    const router = useRouter();
+    const searchParams = useSearchParams();
+    const urlCompanyParam = searchParams.get('company');
+
+    const [activeCompanyName, setActiveCompanyName] = useState<string | null>(urlCompanyParam);
     const [companyData, setCompanyData] = useState<SecuredCompanyHistoryResponse | null>(null);
     const [selectedYear, setSelectedYear] = useState<string>('');
-    const [, setIsLoadingHistory] = useState(false);
+    const [isLoadingHistory, setIsLoadingHistory] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
     const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
     const [revealingPhone, setRevealingPhone] = useState(false);
     const [phoneError, setPhoneError] = useState<string | null>(null);
+    const reqSeqRef = useRef(0);
+
+    // 同步来自服务端路由 / Next Router 变更的 ?company= 参数
+    useEffect(() => {
+        setActiveCompanyName(urlCompanyParam);
+    }, [urlCompanyParam]);
+
+    // 监听 0ms 客户端事件与浏览器前进/后退（popstate）
+    useEffect(() => {
+        const handleCustomEvent = (event: Event) => {
+            const detail = (event as CustomEvent<{ company: string | null }>).detail;
+            setActiveCompanyName(detail?.company || null);
+        };
+        const handlePopState = () => {
+            const params = new URLSearchParams(window.location.search);
+            setActiveCompanyName(params.get('company'));
+        };
+        window.addEventListener(ENTERPRISE_MODAL_EVENT, handleCustomEvent);
+        window.addEventListener('popstate', handlePopState);
+        return () => {
+            window.removeEventListener(ENTERPRISE_MODAL_EVENT, handleCustomEvent);
+            window.removeEventListener('popstate', handlePopState);
+        };
+    }, []);
 
     useEffect(() => {
         const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -62,29 +164,44 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
         return Array.from(years).sort();
     }, [companyData]);
 
-    const searchParams = useSearchParams();
-    const companyName = searchParams.get('company');
+    const companyName = activeCompanyName;
     const isOpen = !!companyName;
     const modalRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
+        const seq = ++reqSeqRef.current;
         setRevealedPhone(null);
         setRevealingPhone(false);
         setPhoneError(null);
-        if (isOpen && companyName) {
-            setIsLoadingHistory(true);
-            fetchCompanyHistoryAction(companyName)
-                .then((response: SecuredCompanyHistoryResponse) => {
-                    setCompanyData(response);
-                    if (response.history.length > 0) {
-                        const years = Array.from(
-                            new Set(response.history.map((d: CompanyHistoryRecord) => d.report_month.substring(0, 4)))
-                        ).sort();
-                        setSelectedYear(years[years.length - 1]);
-                    }
-                })
-                .finally(() => setIsLoadingHistory(false));
+
+        if (!isOpen || !companyName) {
+            setCompanyData(null);
+            setSelectedYear('');
+            setIsLoadingHistory(false);
+            return;
         }
+
+        // 切换企业时立即清空上一家缓存，杜绝旧企业数据闪现
+        setCompanyData(null);
+        setSelectedYear('');
+        setIsLoadingHistory(true);
+
+        fetchCompanyHistoryAction(companyName)
+            .then((response: SecuredCompanyHistoryResponse) => {
+                if (seq !== reqSeqRef.current) return;
+                setCompanyData(response);
+                if (response.history.length > 0) {
+                    const years = Array.from(
+                        new Set(response.history.map((d: CompanyHistoryRecord) => d.report_month.substring(0, 4)))
+                    ).sort();
+                    setSelectedYear(years[years.length - 1]);
+                }
+            })
+            .finally(() => {
+                if (seq === reqSeqRef.current) {
+                    setIsLoadingHistory(false);
+                }
+            });
     }, [isOpen, companyName]);
 
     const currentYearData = useMemo(() => {
@@ -163,24 +280,31 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
         return tags;
     }, [stats, currentYearData]);
 
-    const handleClose = () => {
-        const params = new URLSearchParams(searchParams.toString());
-        params.delete('company');
-        router.replace(`?${params.toString()}`, { scroll: false });
-    };
+    const handleClose = useCallback(() => {
+        closeEnterpriseModal();
+    }, []);
 
     useEffect(() => {
+        if (!isOpen) return;
         const handleEsc = (e: KeyboardEvent) => {
             if (e.key === 'Escape') handleClose();
         };
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
         window.addEventListener('keydown', handleEsc);
-        return () => window.removeEventListener('keydown', handleEsc);
-    });
+        return () => {
+            document.body.style.overflow = prevOverflow;
+            window.removeEventListener('keydown', handleEsc);
+        };
+    }, [isOpen, handleClose]);
 
     if (!isOpen || !companyName) return null;
 
+    const matchedInitialInfo =
+        initialData?.info && initialData.info.name === companyName ? initialData.info : null;
+
     const companyInfo = companyData?.info ||
-        initialData?.info || {
+        matchedInitialInfo || {
             name: companyName,
             industry: '加载中…',
             town: '加载中…',
@@ -197,7 +321,10 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
     );
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 bg-slate-950/60 backdrop-blur-xs animate-in">
+        <div
+            className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 bg-slate-950/60 backdrop-blur-xs animate-in"
+            onClick={handleClose}
+        >
             <div
                 ref={modalRef}
                 role="dialog"
@@ -327,7 +454,12 @@ export function EnterpriseDetailModal({ data: initialData }: { data: any }) {
                 {/* Scrollable Body */}
                 <div className="overflow-y-auto p-4 md:p-6 space-y-5 bg-[#F8FAFC] flex-1 relative">
                     <SecurityWatermark mode="absolute" />
-                    {companyData?.quotaBlocked ? (
+                    {isLoadingHistory && !companyData ? (
+                        <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500">
+                            <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                            <p className="text-sm font-medium">正在加载「{companyName}」用工监测档案…</p>
+                        </div>
+                    ) : companyData?.quotaBlocked ? (
                         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 md:p-8 text-center space-y-2 my-6">
                             <AlertCircle className="w-9 h-9 text-amber-600 mx-auto" />
                             <h3 className="text-base md:text-lg font-bold text-amber-950">

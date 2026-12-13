@@ -61,7 +61,9 @@ export default async function EnterpriseLibraryPage({ searchParams }: Props) {
                 />
             </Suspense>
 
-            {selectedCompanyData && <EnterpriseDetailModal data={selectedCompanyData} />}
+            <Suspense fallback={null}>
+                <EnterpriseDetailModal data={selectedCompanyData} />
+            </Suspense>
         </div>
     );
 }

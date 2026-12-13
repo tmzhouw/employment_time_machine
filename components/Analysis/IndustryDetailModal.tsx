@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { openEnterpriseModal } from '@/components/TimeMachine/EnterpriseDetailModal';
 import { X, Factory, TrendingUp, TrendingDown, Users, MapPin } from 'lucide-react';
 import {
     ResponsiveContainer,
@@ -28,7 +28,6 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
     const [loading, setLoading] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
     const modalRef = useRef<HTMLDivElement>(null);
-    const router = useRouter();
 
     useEffect(() => {
         setIsMobile(window.innerWidth < 768);
@@ -236,7 +235,7 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
                                     {data.topCompanies.map((comp, idx) => (
                                         <div key={comp.name} className="bg-slate-50 rounded-lg p-3">
                                             <button
-                                                onClick={() => { onClose(); router.push(`?company=${encodeURIComponent(comp.name)}`); }}
+                                                onClick={() => { openEnterpriseModal(comp.name); onClose(); }}
                                                 className="text-sm font-medium text-blue-600 hover:underline text-left truncate block w-full"
                                             >
                                                 {idx + 1}. {comp.name}
@@ -273,7 +272,7 @@ export function IndustryDetailModal({ industryName, onClose }: IndustryDetailMod
                                                 >
                                                     <td className="py-3 px-4 font-medium text-slate-900">
                                                         <button
-                                                            onClick={() => { onClose(); router.push(`?company=${encodeURIComponent(comp.name)}`); }}
+                                                            onClick={() => { openEnterpriseModal(comp.name); onClose(); }}
                                                             className="text-blue-600 font-semibold hover:underline text-left"
                                                         >
                                                             {comp.name}
