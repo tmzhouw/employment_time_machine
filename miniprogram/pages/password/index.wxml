@@ -1,0 +1,143 @@
+<view class="pwd-page safe-bottom">
+  <!-- 无缝政务皇家蓝头 -->
+  <view class="gov-hero pwd-hero">
+    <view class="gov-hero-top">
+      <view class="gov-hero-pill">{{forced ? '安全初始化' : '账号安全'}}</view>
+    </view>
+    <view class="gov-hero-title">
+      {{forced ? '首次登录请设置新密码' : '修改登录密码'}}
+    </view>
+    <view class="gov-hero-meta">
+      {{forced ? '为保障报送数据安全，请先完成密码设置' : '定期更换密码，保障账号与数据安全'}}
+    </view>
+  </view>
+
+  <view class="pwd-body">
+    <!-- 强制改密安全提示卡 -->
+    <view wx:if="{{forced}}" class="forced-notice">
+      <view class="forced-notice-title">安全提醒</view>
+      <view class="forced-notice-text">
+        账号{{user.username ? ' ' + user.username + ' ' : ''}}仍在使用初始密码，设置新密码后方可进入工作台。
+      </view>
+    </view>
+
+    <view class="gov-card pwd-card">
+      <view class="gov-section-head pwd-head">
+        <view class="gov-section-title">密码设置</view>
+        <view class="gov-section-sub">新密码至少 6 位，建议包含字母与数字</view>
+      </view>
+
+      <!-- 内联错误提示 -->
+      <view wx:if="{{errorMsg}}" class="gov-cell-error pwd-error">
+        <text>{{errorMsg}}</text>
+      </view>
+
+      <!-- 主动改密：当前密码 -->
+      <view wx:if="{{!forced}}" class="field-item">
+        <view class="field-label">当前密码</view>
+        <view class="field-box">
+          <input
+            class="field-input"
+            password="{{!showCurrent}}"
+            placeholder="请输入当前登录密码"
+            placeholder-class="field-placeholder"
+            value="{{currentPassword}}"
+            confirm-type="next"
+            data-field="currentPassword"
+            data-next="newPassword"
+            bindinput="onInput"
+            bindconfirm="onFocusNext"
+            disabled="{{submitting}}"
+          />
+          <view
+            class="field-toggle"
+            hover-class="tap-active"
+            data-key="showCurrent"
+            bindtap="toggleVisibility"
+          >
+            {{showCurrent ? '隐藏' : '显示'}}
+          </view>
+        </view>
+      </view>
+
+      <!-- 新密码 -->
+      <view class="field-item">
+        <view class="field-label">新密码</view>
+        <view class="field-box">
+          <input
+            class="field-input"
+            password="{{!showNew}}"
+            placeholder="请输入至少 6 位新密码"
+            placeholder-class="field-placeholder"
+            value="{{newPassword}}"
+            focus="{{focusField === 'newPassword'}}"
+            confirm-type="next"
+            data-field="newPassword"
+            data-next="confirmPassword"
+            bindinput="onInput"
+            bindblur="onFieldBlur"
+            bindconfirm="onFocusNext"
+            disabled="{{submitting}}"
+          />
+          <view
+            class="field-toggle"
+            hover-class="tap-active"
+            data-key="showNew"
+            bindtap="toggleVisibility"
+          >
+            {{showNew ? '隐藏' : '显示'}}
+          </view>
+        </view>
+      </view>
+
+      <!-- 确认新密码 -->
+      <view class="field-item">
+        <view class="field-label">确认新密码</view>
+        <view class="field-box">
+          <input
+            class="field-input"
+            password="{{!showConfirm}}"
+            placeholder="请再次输入新密码"
+            placeholder-class="field-placeholder"
+            value="{{confirmPassword}}"
+            focus="{{focusField === 'confirmPassword'}}"
+            confirm-type="done"
+            data-field="confirmPassword"
+            bindinput="onInput"
+            bindblur="onFieldBlur"
+            bindconfirm="handleSubmit"
+            disabled="{{submitting}}"
+          />
+          <view
+            class="field-toggle"
+            hover-class="tap-active"
+            data-key="showConfirm"
+            bindtap="toggleVisibility"
+          >
+            {{showConfirm ? '隐藏' : '显示'}}
+          </view>
+        </view>
+      </view>
+
+      <button
+        class="btn-primary btn-block btn-reset pwd-submit"
+        hover-class="tap-active"
+        bindtap="handleSubmit"
+        disabled="{{submitting}}"
+      >
+        {{submitting ? '正在保存…' : (forced ? '保存并进入工作台' : '确认修改')}}
+      </button>
+    </view>
+
+    <!-- 强制态不显示返回工作台，仅提供切换账号逃生口 -->
+    <view wx:if="{{forced}}" class="switch-account-wrap">
+      <view
+        class="switch-account-link"
+        hover-class="tap-active"
+        bindtap="handleSwitchAccount"
+      >
+        不是本人账号？退出并切换
+      </view>
+    </view>
+  </view>
+</view>

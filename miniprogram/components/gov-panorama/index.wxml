@@ -1,0 +1,1108 @@
+<view class="gp-wrap">
+  <!-- 顶部无缝品牌头 -->
+  <view class="gov-hero gp-hero">
+    <view class="gov-hero-top">
+      <text class="gov-hero-pill">{{user.role === 'TOWN_ADMIN' && user.town ? user.town + ' · 六维全景分析' : '天门用工 · 六维全景分析'}}</text>
+      <view class="gov-hero-acct gp-hero-acct" hover-class="tap-active" bindtap="onGoAccount">
+        <text>账号 ›</text>
+      </view>
+    </view>
+    <view class="gov-hero-title">全景分析</view>
+    <view class="gov-hero-meta">{{heroSubtitle}}{{subTab !== 'enterprise' && updatedTimeLabel ? ' · 更新于 ' + updatedTimeLabel : ''}}</view>
+  </view>
+
+  <!-- 顶部六维一屏 6 等分切换栏（零横滑、零截字） -->
+  <view class="gp-nav-shell">
+    <view class="gp-nav-grid">
+      <view
+        wx:for="{{subTabs}}"
+        wx:key="key"
+        class="gp-nav-item {{subTab === item.key ? 'gp-nav-item-active' : ''}}"
+        hover-class="tap-active"
+        data-tab="{{item.key}}"
+        bindtap="onSwitchSubTab"
+      >
+        {{item.label}}
+      </view>
+    </view>
+  </view>
+
+  <!-- 维度 1：企业库（hidden 保持搜索筛选与滚动状态） -->
+  <view hidden="{{subTab !== 'enterprise'}}" class="gp-ent-panel">
+    <gov-enterprise
+      id="innerEntLib"
+      active="{{active && subTab === 'enterprise'}}"
+      user="{{user}}"
+      mode="library"
+    />
+  </view>
+
+  <!-- 维度 2~6 主内容区 -->
+  <view wx:if="{{subTab !== 'enterprise'}}" class="gov-body gp-dim-body">
+    <!-- 首次加载骨架屏 -->
+    <view wx:if="{{dimLoading}}" class="gp-skel-stack">
+      <view class="skeleton-card">
+        <view class="skeleton-line skeleton-line-lg"></view>
+        <view class="skeleton-line gp-skel-chart"></view>
+      </view>
+      <view class="skeleton-card">
+        <view class="skeleton-line skeleton-line-short"></view>
+        <view class="skeleton-line gp-skel-table"></view>
+      </view>
+    </view>
+
+    <!-- 请求失败重试态 -->
+    <view wx:elif="{{dimError}}" class="state-card">
+      <view class="state-icon state-icon-rose">!</view>
+      <view class="state-title">全景数据加载失败</view>
+      <view class="state-desc">{{dimError}}</view>
+      <button class="btn-primary gp-retry-btn" hover-class="tap-active" bindtap="onRetryDim">
+        重新加载
+      </button>
+    </view>
+
+    <!-- ==================== 维度 2：跨年趋势 ==================== -->
+    <block wx:elif="{{subTab === 'trends'}}">
+      <view wx:if="{{!trendsView || !trendsView.hasData}}" class="state-card">
+        <view class="state-icon">趋</view>
+        <view class="state-title">暂无跨年趋势数据</view>
+        <view class="state-desc">当前口径尚无足够的历史月报可用于跨年对比</view>
+      </view>
+
+      <block wx:else>
+        <!-- 多年度走势图 + 4 指标切换 + 月份快查条 + 4 格 YTD 汇总 -->
+        <view wx:if="{{trendsView.lineUri}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">跨年度月度走势</text>
+            <text class="gov-section-sub">支持 4 指标实时切换</text>
+          </view>
+
+          <view class="gov-seg gp-inner-seg">
+            <view
+              wx:for="{{trendMetrics}}"
+              wx:key="key"
+              class="gov-seg-item {{trendMetricKey === item.key ? 'gov-seg-active' : ''}}"
+              hover-class="tap-active"
+              data-key="{{item.key}}"
+              bindtap="onSwitchTrendMetric"
+            >
+              {{item.label}}
+            </view>
+          </view>
+
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{trendsView.lineUri}}" />
+          </view>
+
+          <!-- 月份点选快查胶囊条 -->
+          <scroll-view wx:if="{{trendsView.points.length > 0}}" class="gp-month-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
+            <view class="gp-month-pills">
+              <view
+                wx:for="{{trendsView.points}}"
+                wx:key="month"
+                class="gp-month-pill {{trendsView.selectedPointIdx === index ? 'gp-month-pill-active' : ''}}"
+                hover-class="tap-active"
+                data-index="{{index}}"
+                bindtap="onSelectTrendPoint"
+              >
+                {{item.shortLabel}}
+              </view>
+            </view>
+          </scroll-view>
+
+          <view wx:if="{{trendsView.activePoint}}" class="gp-readout-bar">
+            <text class="gp-readout-title">{{trendsView.activePoint.fullLabel}}</text>
+            <view class="gp-readout-nums gov-num">
+              <text>在岗 <text class="text-blue text-strong">{{trendsView.activePoint.employeesFormatted}}</text></text>
+              <text>缺工 <text class="text-amber text-strong">{{trendsView.activePoint.shortageFormatted}}</text></text>
+              <text>新招 <text class="text-emerald text-strong">+{{trendsView.activePoint.recruitedFormatted}}</text></text>
+              <text>流失 <text class="text-rose text-strong">-{{trendsView.activePoint.resignedFormatted}}</text></text>
+            </view>
+          </view>
+
+          <!-- 4 格 YTD 年度汇总条 -->
+          <view wx:if="{{trendsView.ytd}}" class="gp-ytd-grid">
+            <view class="gp-ytd-cell">
+              <text class="gp-ytd-lbl">最新在岗</text>
+              <text class="gp-ytd-val text-blue gov-num">{{trendsView.ytd.latestEmployeesFormatted}}</text>
+              <text class="gp-ytd-sub {{trendsView.ytd.empChangeClass}} gov-num">{{trendsView.ytd.empChangeLabel}}</text>
+            </view>
+            <view class="gp-ytd-cell">
+              <text class="gp-ytd-lbl">当前缺工</text>
+              <text class="gp-ytd-val text-amber gov-num">{{trendsView.ytd.latestShortageFormatted}}</text>
+              <text class="gp-ytd-sub">{{trendsView.ytd.latestMonthLabel}}</text>
+            </view>
+            <view class="gp-ytd-cell">
+              <text class="gp-ytd-lbl">{{trendsView.ytd.latestYear}}累计新招</text>
+              <text class="gp-ytd-val text-emerald gov-num">{{trendsView.ytd.ytdRecruitedFormatted}}</text>
+              <text class="gp-ytd-sub {{trendsView.ytd.ytdNetClass}} gov-num">{{trendsView.ytd.ytdNetLabel}}</text>
+            </view>
+            <view class="gp-ytd-cell">
+              <text class="gp-ytd-lbl">{{trendsView.ytd.latestYear}}累计流失</text>
+              <text class="gp-ytd-val text-rose gov-num">{{trendsView.ytd.ytdResignedFormatted}}</text>
+              <text class="gp-ytd-sub">年内累计口径</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 历年同比核心指标对比表（含平均缺工列） -->
+        <view wx:if="{{trendsView.yearRows.length > 0}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">历年同比核心指标</text>
+            <text class="gov-section-sub">单位：人 / %</text>
+          </view>
+          <view class="doc-table">
+            <view class="doc-thead">
+              <view class="doc-tr">
+                <view class="doc-td gp-col-yr">年份</view>
+                <view class="doc-td doc-td-right">月均在岗</view>
+                <view class="doc-td doc-td-right">同比</view>
+                <view class="doc-td doc-td-right">均缺工</view>
+                <view class="doc-td doc-td-right">净增</view>
+              </view>
+            </view>
+            <view class="doc-tbody">
+              <view
+                wx:for="{{trendsView.yearRows}}"
+                wx:key="year"
+                class="doc-tr {{index % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+              >
+                <view class="doc-td gp-col-yr text-strong gov-num">{{item.year}}</view>
+                <view class="doc-td doc-td-right gov-num">{{item.avgEmployeesFormatted}}</view>
+                <view class="doc-td doc-td-right gov-num {{item.growthClass}}">{{item.growthLabel}}</view>
+                <view class="doc-td doc-td-right gov-num text-amber">{{item.avgShortageFormatted}}</view>
+                <view class="doc-td doc-td-right gov-num {{item.netClass}}">{{item.netLabel}}</view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 季度效能双轴组合图 + 3 张极值洞察卡 -->
+        <view wx:if="{{trendsView.quarterUri}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">季度效能与缺工压力</text>
+            <text class="gov-section-sub">双柱招流 + 右轴平均缺工线</text>
+          </view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{trendsView.quarterUri}}" />
+          </view>
+          <view wx:if="{{trendsView.quarterlyPeaks}}" class="gp-peak-row">
+            <view class="gp-peak-card gp-peak-emerald">
+              <text class="gp-peak-lbl">招聘旺季</text>
+              <text class="gp-peak-q gov-num">{{trendsView.quarterlyPeaks.peakRecruitLabel}}</text>
+              <text class="gp-peak-v gov-num">{{trendsView.quarterlyPeaks.peakRecruitVal}}</text>
+            </view>
+            <view class="gp-peak-card gp-peak-rose">
+              <text class="gp-peak-lbl">流失高峰</text>
+              <text class="gp-peak-q gov-num">{{trendsView.quarterlyPeaks.peakResignLabel}}</text>
+              <text class="gp-peak-v gov-num">{{trendsView.quarterlyPeaks.peakResignVal}}</text>
+            </view>
+            <view class="gp-peak-card gp-peak-amber">
+              <text class="gp-peak-lbl">缺工压力</text>
+              <text class="gp-peak-q gov-num">{{trendsView.quarterlyPeaks.peakShortageLabel}}</text>
+              <text class="gp-peak-v gov-num">{{trendsView.quarterlyPeaks.peakShortageVal}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 月度季节性用工规律图 + 3 张结构化研判建议卡 -->
+        <view wx:if="{{trendsView.seasonalUri}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">月度季节性用工规律</text>
+            <text class="gov-section-sub">1–12 月历年均值</text>
+          </view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{trendsView.seasonalUri}}" />
+          </view>
+
+          <view wx:if="{{trendsView.seasonalInsights}}" class="gp-insight-stack">
+            <view wx:if="{{trendsView.seasonalInsights.goldenDesc}}" class="gp-insight-card gp-insight-emerald">
+              <view class="gp-insight-head">
+                <text class="gp-insight-title">招聘黄金期</text>
+                <text wx:if="{{trendsView.seasonalInsights.goldenMonth}}" class="badge badge-emerald">{{trendsView.seasonalInsights.goldenMonth}}</text>
+              </view>
+              <text class="gp-insight-desc">{{trendsView.seasonalInsights.goldenDesc}}</text>
+            </view>
+            <view wx:if="{{trendsView.seasonalInsights.riskDesc}}" class="gp-insight-card gp-insight-rose">
+              <view class="gp-insight-head">
+                <text class="gp-insight-title">流失风险期</text>
+                <text wx:if="{{trendsView.seasonalInsights.riskMonth}}" class="badge badge-rose">{{trendsView.seasonalInsights.riskMonth}}</text>
+              </view>
+              <text class="gp-insight-desc">{{trendsView.seasonalInsights.riskDesc}}</text>
+            </view>
+            <view wx:if="{{trendsView.seasonalInsights.advice}}" class="gp-insight-card gp-insight-blue">
+              <view class="gp-insight-head">
+                <text class="gp-insight-title">调度建议</text>
+              </view>
+              <text class="gp-insight-desc">{{trendsView.seasonalInsights.advice}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
+
+    <!-- ==================== 维度 3：地域分布 ==================== -->
+    <block wx:elif="{{subTab === 'geography'}}">
+      <view wx:if="{{!geoView || !geoView.hasData}}" class="state-card">
+        <view class="state-icon">域</view>
+        <view class="state-title">暂无地域分布数据</view>
+        <view class="state-desc">当前辖区口径下暂无乡镇用工统计</view>
+      </view>
+
+      <block wx:else>
+        <!-- 4 张地域汇总卡 -->
+        <view class="gp-kpi-grid">
+          <view class="gov-card gp-kpi-card">
+            <text class="gov-metric-label">全区域在岗总数</text>
+            <view class="gp-kpi-val-line">
+              <text class="gp-kpi-val text-blue gov-num">{{geoView.summary.totalEmployeesFormatted}}</text>
+              <text class="gp-kpi-unit">人</text>
+            </view>
+            <text class="gp-kpi-sub">覆盖 {{geoView.summary.totalTowns}} 个乡镇/园区</text>
+          </view>
+          <view class="gov-card gp-kpi-card">
+            <text class="gov-metric-label">全区域缺工总数</text>
+            <view class="gp-kpi-val-line">
+              <text class="gp-kpi-val text-rose gov-num">{{geoView.summary.totalShortageFormatted}}</text>
+              <text class="gp-kpi-unit">人</text>
+            </view>
+            <text class="gp-kpi-sub">企业直报急缺汇总</text>
+          </view>
+          <view
+            class="gov-card gp-kpi-card"
+            hover-class="tap-active"
+            data-name="{{geoView.summary.maxShortageName}}"
+            bindtap="onOpenTownDetail"
+          >
+            <text class="gov-metric-label">缺口最大乡镇</text>
+            <text class="gp-kpi-name text-ellipsis">{{geoView.summary.maxShortageName}}</text>
+            <text class="gp-kpi-sub text-amber gov-num">{{geoView.summary.maxShortageSub}}</text>
+          </view>
+          <view
+            class="gov-card gp-kpi-card"
+            hover-class="tap-active"
+            data-name="{{geoView.summary.maxCompanyName}}"
+            bindtap="onOpenTownDetail"
+          >
+            <text class="gov-metric-label">企业最密集乡镇</text>
+            <text class="gp-kpi-name text-ellipsis">{{geoView.summary.maxCompanyName}}</text>
+            <text class="gp-kpi-sub text-emerald gov-num">{{geoView.summary.maxCompanySub}}</text>
+          </view>
+        </view>
+
+        <!-- 可直点三色缺工预警矩形网格（替代静态单蓝树图） -->
+        <view wx:if="{{geoView.riskTiles.length > 0}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">各乡镇用工规模与缺口预警</text>
+            <text class="gov-section-sub">点任意色块查详情</text>
+          </view>
+          <view class="risk-legend-row">
+            <view class="risk-legend-item">
+              <view class="risk-legend-dot gp-dot-blue"></view>
+              <text>平稳 ≤5%</text>
+            </view>
+            <view class="risk-legend-item">
+              <view class="risk-legend-dot gp-dot-amber"></view>
+              <text>关注 5–15%</text>
+            </view>
+            <view class="risk-legend-item">
+              <view class="risk-legend-dot gp-dot-rose"></view>
+              <text>紧缺 >15%</text>
+            </view>
+          </view>
+          <view class="risk-treemap-grid">
+            <view
+              wx:for="{{geoView.riskTiles}}"
+              wx:key="name"
+              class="risk-tile {{item.isLarge ? 'risk-tile-lg' : ''}} {{item.riskClass}}"
+              hover-class="tap-active"
+              data-name="{{item.name}}"
+              bindtap="onOpenTownDetail"
+            >
+              <text class="risk-tile-name text-ellipsis">{{item.name}}</text>
+              <view>
+                <text class="risk-tile-val gov-num">{{item.employeesFormatted}}人</text>
+                <view class="risk-tile-sub gov-num">缺工率 {{item.shortageRateLabel}} · {{item.companyCount}}企</view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- TOP 10 乡镇横向排行图（规模 / 缺工率 / 流失率） -->
+        <view wx:if="{{geoView.rankChartUri}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">乡镇排行（TOP 10）</text>
+            <text class="gov-section-sub">三维度一键切换</text>
+          </view>
+          <view class="gov-seg gp-inner-seg">
+            <view
+              class="gov-seg-item {{geoRankMetric === 'employees' ? 'gov-seg-active' : ''}}"
+              hover-class="tap-active"
+              data-metric="employees"
+              bindtap="onGeoRankMetricChange"
+            >
+              用工规模
+            </view>
+            <view
+              class="gov-seg-item {{geoRankMetric === 'shortageRate' ? 'gov-seg-active' : ''}}"
+              hover-class="tap-active"
+              data-metric="shortageRate"
+              bindtap="onGeoRankMetricChange"
+            >
+              缺工率
+            </view>
+            <view
+              class="gov-seg-item {{geoRankMetric === 'turnoverRate' ? 'gov-seg-active' : ''}}"
+              hover-class="tap-active"
+              data-metric="turnoverRate"
+              bindtap="onGeoRankMetricChange"
+            >
+              流失率
+            </view>
+          </view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{geoView.rankChartUri}}" />
+          </view>
+        </view>
+
+        <!-- 全镇明细表 -->
+        <view class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">全镇用工明细排行</text>
+            <text class="gov-section-sub">点行看详情抽屉</text>
+          </view>
+
+          <view class="gov-seg gp-inner-seg">
+            <view
+              class="gov-seg-item {{geoSortBy === 'employees' ? 'gov-seg-active' : ''}}"
+              hover-class="tap-active"
+              data-sort="employees"
+              bindtap="onGeoSortChange"
+            >
+              按在岗人数
+            </view>
+            <view
+              class="gov-seg-item {{geoSortBy === 'shortage' ? 'gov-seg-active' : ''}}"
+              hover-class="tap-active"
+              data-sort="shortage"
+              bindtap="onGeoSortChange"
+            >
+              按缺工人数
+            </view>
+            <view
+              class="gov-seg-item {{geoSortBy === 'companies' ? 'gov-seg-active' : ''}}"
+              hover-class="tap-active"
+              data-sort="companies"
+              bindtap="onGeoSortChange"
+            >
+              按企业数
+            </view>
+          </view>
+
+          <view class="doc-table">
+            <view class="doc-thead">
+              <view class="doc-tr">
+                <view class="doc-td gp-col-name">乡镇/园区</view>
+                <view class="doc-td doc-td-right gp-col-sm">企业</view>
+                <view class="doc-td doc-td-right">在岗</view>
+                <view class="doc-td doc-td-right">缺工</view>
+                <view class="doc-td doc-td-right gp-col-act">详情</view>
+              </view>
+            </view>
+            <view class="doc-tbody">
+              <view
+                wx:for="{{geoView.tableRows}}"
+                wx:key="name"
+                class="doc-tr {{index % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+                hover-class="tap-active"
+                data-name="{{item.name}}"
+                bindtap="onOpenTownDetail"
+              >
+                <view class="doc-td gp-col-name text-strong text-ellipsis">{{item.name}}</view>
+                <view class="doc-td doc-td-right gp-col-sm gov-num">{{item.companyCount}}</view>
+                <view class="doc-td doc-td-right gov-num">{{item.employeesFormatted}}</view>
+                <view class="doc-td doc-td-right gov-num {{item.hasShortage ? 'text-amber' : 'text-muted'}}">{{item.shortageFormatted}}</view>
+                <view class="doc-td doc-td-right gp-col-act text-blue">查看 ›</view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
+
+    <!-- ==================== 维度 4：行业洞察 ==================== -->
+    <block wx:elif="{{subTab === 'industry'}}">
+      <view wx:if="{{!industryView || !industryView.hasData}}" class="state-card">
+        <view class="state-icon">产</view>
+        <view class="state-title">暂无行业洞察数据</view>
+        <view class="state-desc">当前口径下暂无行业用工统计</view>
+      </view>
+
+      <block wx:else>
+        <!-- 行业汇总指标卡 -->
+        <view class="gp-kpi-grid">
+          <view class="gov-card gp-kpi-card">
+            <text class="gov-metric-label">全行业在岗（{{industryView.summary.totalIndustries}} 类）</text>
+            <view class="gp-kpi-val-line">
+              <text class="gp-kpi-val text-blue gov-num">{{industryView.summary.totalEmployeesFormatted}}</text>
+              <text class="gp-kpi-unit">人</text>
+            </view>
+            <text class="gp-kpi-sub">一主两新三支撑体系</text>
+          </view>
+          <view class="gov-card gp-kpi-card">
+            <text class="gov-metric-label">全行业急缺总计</text>
+            <view class="gp-kpi-val-line">
+              <text class="gp-kpi-val text-rose gov-num">{{industryView.summary.totalShortageFormatted}}</text>
+              <text class="gp-kpi-unit">人</text>
+            </view>
+            <text class="gp-kpi-sub">重点产业缺口汇总</text>
+          </view>
+          <view
+            class="gov-card gp-kpi-card"
+            hover-class="tap-active"
+            data-name="{{industryView.summary.highestShortageName}}"
+            bindtap="onOpenIndustryDetail"
+          >
+            <text class="gov-metric-label">缺工率最高</text>
+            <text class="gp-kpi-name text-ellipsis">{{industryView.summary.highestShortageName}}</text>
+            <view class="gp-kpi-badge-row">
+              <text class="gp-kpi-sub text-amber gov-num">{{industryView.summary.highestShortageRate}}</text>
+              <text wx:if="{{industryView.summary.highestShortageTag}}" class="badge badge-blue gp-mini-tag">{{industryView.summary.highestShortageTag}}</text>
+            </view>
+          </view>
+          <view
+            class="gov-card gp-kpi-card"
+            hover-class="tap-active"
+            data-name="{{industryView.summary.highestTurnoverName}}"
+            bindtap="onOpenIndustryDetail"
+          >
+            <text class="gov-metric-label">流失率最高</text>
+            <text class="gp-kpi-name text-ellipsis">{{industryView.summary.highestTurnoverName}}</text>
+            <view class="gp-kpi-badge-row">
+              <text class="gp-kpi-sub text-rose gov-num">{{industryView.summary.highestTurnoverRate}}</text>
+              <text wx:if="{{industryView.summary.highestTurnoverTag}}" class="badge badge-amber gp-mini-tag">{{industryView.summary.highestTurnoverTag}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 可直点三色流失率预警矩形网格 -->
+        <view wx:if="{{industryView.riskTiles.length > 0}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">重点行业体量与稳岗预警</text>
+            <text class="gov-section-sub">点任意行业查详情</text>
+          </view>
+          <view class="risk-legend-row">
+            <view class="risk-legend-item">
+              <view class="risk-legend-dot gp-dot-blue"></view>
+              <text>平稳 ≤5%</text>
+            </view>
+            <view class="risk-legend-item">
+              <view class="risk-legend-dot gp-dot-amber"></view>
+              <text>流动偏高 5–10%</text>
+            </view>
+            <view class="risk-legend-item">
+              <view class="risk-legend-dot gp-dot-rose"></view>
+              <text>重点预警 >10%</text>
+            </view>
+          </view>
+          <view class="risk-treemap-grid">
+            <view
+              wx:for="{{industryView.riskTiles}}"
+              wx:key="name"
+              class="risk-tile {{item.isLarge ? 'risk-tile-lg' : ''}} {{item.riskClass}}"
+              hover-class="tap-active"
+              data-name="{{item.name}}"
+              bindtap="onOpenIndustryDetail"
+            >
+              <text class="risk-tile-name text-ellipsis">{{item.name}}</text>
+              <view>
+                <text class="risk-tile-val gov-num">{{item.employeesFormatted}}人</text>
+                <view class="risk-tile-sub gov-num">流失率 {{item.turnoverRateLabel}} · {{item.companyCount}}企</view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 4 维行业横向排行柱图 -->
+        <view wx:if="{{industryView.rankChartUri}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">行业排行</text>
+            <text class="gov-section-sub">规模 / 缺工 / 流失 / 企业</text>
+          </view>
+          <view class="gov-seg gp-inner-seg">
+            <view
+              class="gov-seg-item {{indRankMetric === 'employees' ? 'gov-seg-active' : ''}}"
+              hover-class="tap-active"
+              data-metric="employees"
+              bindtap="onIndRankMetricChange"
+            >
+              规模
+            </view>
+            <view
+              class="gov-seg-item {{indRankMetric === 'shortageRate' ? 'gov-seg-active' : ''}}"
+              hover-class="tap-active"
+              data-metric="shortageRate"
+              bindtap="onIndRankMetricChange"
+            >
+              缺工
+            </view>
+            <view
+              class="gov-seg-item {{indRankMetric === 'turnoverRate' ? 'gov-seg-active' : ''}}"
+              hover-class="tap-active"
+              data-metric="turnoverRate"
+              bindtap="onIndRankMetricChange"
+            >
+              流失
+            </view>
+            <view
+              class="gov-seg-item {{indRankMetric === 'companies' ? 'gov-seg-active' : ''}}"
+              hover-class="tap-active"
+              data-metric="companies"
+              bindtap="onIndRankMetricChange"
+            >
+              企业
+            </view>
+          </view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{industryView.rankChartUri}}" />
+          </view>
+        </view>
+
+        <!-- 6 维行业健康度雷达（允许自选最多 3 个行业） -->
+        <view wx:if="{{industryView.radarUri}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">行业 6 维健康度雷达</text>
+            <text class="gov-section-sub">自选最多 3 个行业对比</text>
+          </view>
+          <view class="gp-pool gp-radar-pool">
+            <view
+              wx:for="{{industryView.radarCandidates}}"
+              wx:key="name"
+              class="gov-pill {{item.selected ? 'gov-pill-active' : ''}} gp-pool-pill"
+              hover-class="tap-active"
+              data-name="{{item.name}}"
+              bindtap="onToggleRadarIndustry"
+            >
+              {{item.name}}
+            </view>
+          </view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{industryView.radarUri}}" />
+          </view>
+        </view>
+
+        <!-- 行业明细总表 -->
+        <view class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">各行业用工明细总表</text>
+            <text class="gov-section-sub">点行下钻龙头企业</text>
+          </view>
+          <view class="doc-table">
+            <view class="doc-thead">
+              <view class="doc-tr">
+                <view class="doc-td gp-col-ind">行业类别</view>
+                <view class="doc-td doc-td-right gp-col-sm">企业</view>
+                <view class="doc-td doc-td-right">在岗</view>
+                <view class="doc-td doc-td-right">缺工率</view>
+                <view class="doc-td doc-td-right gp-col-act">详情</view>
+              </view>
+            </view>
+            <view class="doc-tbody">
+              <view
+                wx:for="{{industryView.tableRows}}"
+                wx:key="name"
+                class="doc-tr {{index % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+                hover-class="tap-active"
+                data-name="{{item.name}}"
+                bindtap="onOpenIndustryDetail"
+              >
+                <view class="doc-td gp-col-ind">
+                  <view class="gp-ind-cell">
+                    <text class="text-strong text-ellipsis">{{item.name}}</text>
+                    <text wx:if="{{item.policyTag}}" class="gp-ind-policy">{{item.policyTag}}</text>
+                  </view>
+                </view>
+                <view class="doc-td doc-td-right gp-col-sm gov-num">{{item.companyCount}}</view>
+                <view class="doc-td doc-td-right gov-num">{{item.employeesFormatted}}</view>
+                <view class="doc-td doc-td-right gov-num {{item.hasShortage ? 'text-amber' : 'text-muted'}}">{{item.shortageRateLabel}}</view>
+                <view class="doc-td doc-td-right gp-col-act text-blue">查看 ›</view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
+
+    <!-- ==================== 维度 5：人才需求 ==================== -->
+    <block wx:elif="{{subTab === 'talent'}}">
+      <view wx:if="{{!talentView || !talentView.hasData}}" class="state-card">
+        <view class="state-icon">才</view>
+        <view class="state-title">暂无人才需求数据</view>
+        <view class="state-desc">当前口径下暂无急缺工种与薪资直报数据</view>
+      </view>
+
+      <block wx:else>
+        <!-- 5 张人才指标卡（管理/销售独立成卡！） -->
+        <view class="gp-kpi-grid">
+          <view class="gov-card gp-kpi-card">
+            <text class="gov-metric-label">急缺总人数</text>
+            <view class="gp-kpi-val-line">
+              <text class="gp-kpi-val text-rose gov-num">{{talentView.kpis.shortageFormatted}}</text>
+              <text class="gp-kpi-unit">人</text>
+            </view>
+            <text class="gp-kpi-sub">全市重点企业合计</text>
+          </view>
+          <view class="gov-card gp-kpi-card">
+            <text class="gov-metric-label">普工/操作工缺口</text>
+            <view class="gp-kpi-val-line">
+              <text class="gp-kpi-val text-blue gov-num">{{talentView.kpis.generalFormatted}}</text>
+              <text class="gp-kpi-unit">人</text>
+            </view>
+            <text class="gp-kpi-sub gov-num">占比 {{talentView.kpis.generalPct}}</text>
+          </view>
+          <view class="gov-card gp-kpi-card">
+            <text class="gov-metric-label">技能人才（技工）</text>
+            <view class="gp-kpi-val-line">
+              <text class="gp-kpi-val text-blue gov-num">{{talentView.kpis.techFormatted}}</text>
+              <text class="gp-kpi-unit">人</text>
+            </view>
+            <text class="gp-kpi-sub gov-num">占比 {{talentView.kpis.techPct}}</text>
+          </view>
+          <view class="gov-card gp-kpi-card">
+            <text class="gov-metric-label">管理/销售岗位</text>
+            <view class="gp-kpi-val-line">
+              <text class="gp-kpi-val text-emerald gov-num">{{talentView.kpis.mgmtFormatted}}</text>
+              <text class="gp-kpi-unit">人</text>
+            </view>
+            <text class="gp-kpi-sub gov-num">占比 {{talentView.kpis.mgmtPct}}</text>
+          </view>
+          <view class="gov-card gp-kpi-card gp-kpi-card-wide">
+            <view class="row-between">
+              <view>
+                <text class="gov-metric-label">近期急需计划招募</text>
+                <view class="gp-kpi-val-line">
+                  <text class="gp-kpi-val text-amber gov-num">{{talentView.kpis.plannedFormatted}}</text>
+                  <text class="gp-kpi-unit">人</text>
+                </view>
+              </view>
+              <text class="badge badge-amber">企业直报计划</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 急缺工种占比空心圆环图 -->
+        <view wx:if="{{talentView.donutUri}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">急缺工种类型分布</text>
+            <text class="gov-section-sub">普工 / 技工 / 管理销售</text>
+          </view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{talentView.donutUri}}" />
+          </view>
+        </view>
+
+        <!-- TOP8 行业三类工种缺口横向堆叠柱状图（完整行业名不截断） -->
+        <view wx:if="{{talentView.stackUri}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">重点行业急缺工种构成（TOP 8）</text>
+            <text class="gov-section-sub">单位：人</text>
+          </view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{talentView.stackUri}}" />
+          </view>
+        </view>
+
+        <!-- 各行业三类岗位月均薪资分组柱状图（含少样本提示与空态说明卡） -->
+        <view class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">各行业三类岗位月均薪资</text>
+            <text class="gov-section-sub">剔除 0 元空白样本</text>
+          </view>
+          <view class="gp-salary-strip">
+            <view class="gp-salary-item">
+              <text class="gp-salary-lbl">普工均薪</text>
+              <text class="gp-salary-val gov-num">{{talentView.kpis.generalSalaryLabel}}</text>
+            </view>
+            <view class="gp-salary-item">
+              <text class="gp-salary-lbl">技工均薪</text>
+              <text class="gp-salary-val text-blue gov-num">{{talentView.kpis.techSalaryLabel}}</text>
+            </view>
+            <view class="gp-salary-item">
+              <text class="gp-salary-lbl">管理均薪</text>
+              <text class="gp-salary-val text-amber gov-num">{{talentView.kpis.mgmtSalaryLabel}}</text>
+            </view>
+          </view>
+
+          <view wx:if="{{talentView.lowSalarySampleTip}}" class="gp-sample-tip">
+            当前周期有 {{talentView.salaryIndustryCount}} 个行业填报了有效薪资样本（共 {{talentView.salarySampleCount}} 份），其余空白样本已自动剔除。
+          </view>
+
+          <view wx:if="{{talentView.salaryUri}}" class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{talentView.salaryUri}}" />
+          </view>
+          <view wx:else class="gp-salary-empty">
+            <text class="gp-salary-empty-title">当前周期薪酬样本持续采集中</text>
+            <text class="gp-salary-empty-desc">平台计算均值时严格剔除 0 元与未填报样本，待企业直报完善后自动渲染对比柱图。</text>
+          </view>
+        </view>
+
+        <!-- 各行业计划招募排行横向柱状图 -->
+        <view wx:if="{{talentView.plannedUri}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">各行业计划招募排行</text>
+            <text class="gov-section-sub">近期急需招工规模</text>
+          </view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{talentView.plannedUri}}" />
+          </view>
+        </view>
+
+        <!-- 分行业紧缺/计划招募/月薪明细表（点击行直弹行业详情抽屉） -->
+        <view wx:if="{{talentView.industryTableRows.length > 0}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">分行业紧缺与薪资明细表</text>
+            <text class="gov-section-sub">点击行业行查看重点企业</text>
+          </view>
+          <view class="doc-table">
+            <view class="doc-thead">
+              <view class="doc-tr">
+                <view class="doc-td gp-col-ind">行业类别</view>
+                <view class="doc-td doc-td-right gp-col-sm">急缺</view>
+                <view class="doc-td doc-td-right">技工占比</view>
+                <view class="doc-td doc-td-right">招募</view>
+                <view class="doc-td doc-td-right">参考均薪</view>
+              </view>
+            </view>
+            <view class="doc-tbody">
+              <view
+                wx:for="{{talentView.industryTableRows}}"
+                wx:key="name"
+                class="doc-tr {{index % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+                hover-class="tap-active"
+                data-name="{{item.name}}"
+                bindtap="onOpenIndustryDetail"
+              >
+                <view class="doc-td gp-col-ind">
+                  <view class="gp-ind-cell">
+                    <text class="text-strong text-blue text-ellipsis">{{item.name}}</text>
+                    <text wx:if="{{item.policyTag}}" class="gp-ind-policy">{{item.policyTag}}</text>
+                  </view>
+                </view>
+                <view class="doc-td doc-td-right gp-col-sm gov-num {{item.hasShortage ? 'text-rose' : 'text-muted'}}">{{item.shortageFormatted}}</view>
+                <view class="doc-td doc-td-right gov-num">{{item.techShareLabel}}</view>
+                <view class="doc-td doc-td-right gov-num text-amber">{{item.plannedFormatted}}</view>
+                <view class="doc-td doc-td-right gov-num">{{item.salaryBrief}}</view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
+
+    <!-- ==================== 维度 6：横向对比 ==================== -->
+    <block wx:elif="{{subTab === 'comparison'}}">
+      <view class="gov-card">
+        <view class="gov-section-head">
+          <text class="gov-section-title">对比模式与对象选择</text>
+          <text class="gov-section-sub">支持 2–5 项同屏对比</text>
+        </view>
+
+        <view class="gov-seg gp-inner-seg">
+          <view
+            class="gov-seg-item {{compareMode === 'industry' ? 'gov-seg-active' : ''}}"
+            hover-class="tap-active"
+            data-mode="industry"
+            bindtap="onSwitchCompareMode"
+          >
+            行业对比
+          </view>
+          <view
+            class="gov-seg-item {{compareMode === 'town' ? 'gov-seg-active' : ''}}"
+            hover-class="tap-active"
+            data-mode="town"
+            bindtap="onSwitchCompareMode"
+          >
+            乡镇对比
+          </view>
+        </view>
+
+        <!-- 候选池超过 8 项时提供轻量搜索框 -->
+        <view wx:if="{{compareView && compareView.totalPoolCount > 8}}" class="gp-cmp-search">
+          <input
+            class="gp-cmp-input"
+            type="text"
+            value="{{compareSearch}}"
+            placeholder="输入名称快速筛选候选{{compareMode === 'town' ? '乡镇' : '行业'}}"
+            placeholder-class="gp-cmp-placeholder"
+            bindinput="onCompareSearchInput"
+          />
+          <view
+            wx:if="{{compareSearch}}"
+            class="gp-cmp-clear"
+            hover-class="tap-active"
+            bindtap="onClearCompareSearch"
+          >
+            清空
+          </view>
+        </view>
+
+        <!-- 多选对象胶囊池（支持折叠展开） -->
+        <view wx:if="{{compareView && compareView.visiblePills.length > 0}}" class="gp-pool">
+          <view
+            wx:for="{{compareView.visiblePills}}"
+            wx:key="name"
+            class="gov-pill {{item.selected ? 'gov-pill-active' : ''}} gp-pool-pill"
+            hover-class="tap-active"
+            data-name="{{item.name}}"
+            bindtap="onToggleCompareItem"
+          >
+            {{item.name}}
+          </view>
+        </view>
+
+        <view
+          wx:if="{{compareView && compareView.needFold}}"
+          class="gp-pool-toggle"
+          hover-class="tap-active"
+          bindtap="onToggleComparePool"
+        >
+          {{comparePoolExpanded ? '收起候选列表 ▴' : '展开全部 ' + compareView.totalPoolCount + ' 项 ▾'}}
+        </view>
+      </view>
+
+      <view wx:if="{{!compareView || !compareView.hasData}}" class="state-card">
+        <view class="state-icon">比</view>
+        <view class="state-title">暂无对比结果</view>
+        <view class="state-desc">请从上方选择 2–5 个重点行业或乡镇进行横向研判</view>
+      </view>
+
+      <block wx:else>
+        <!-- 顶部 4 张进度条可视化对战卡 -->
+        <view wx:if="{{compareView.battleCards.length > 0}}" class="gp-battle-grid">
+          <view wx:for="{{compareView.battleCards}}" wx:key="title" class="battle-card">
+            <view class="battle-title">{{item.title}}</view>
+            <view wx:for="{{item.items}}" wx:for-item="row" wx:key="name" class="battle-row">
+              <view class="battle-row-head">
+                <text class="battle-name">{{row.name}}</text>
+                <text class="battle-val {{row.valClass}} gov-num">{{row.valLabel}}</text>
+              </view>
+              <view class="battle-bar-track">
+                <view
+                  wx:if="{{row.pct > 0}}"
+                  class="battle-bar-fill"
+                  style="width: {{row.pct}}%; background: {{row.barBg}};"
+                ></view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 多对象并排指标对照表（补齐年度增长率 / 全年新招 / 全年流失 / 净增长） -->
+        <view class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">核心指标并排对照表</text>
+            <text class="gov-section-sub">已选 {{compareView.tableRows.length}} 项</text>
+          </view>
+
+          <!-- 表 A：规模与紧缺/流失率 -->
+          <view class="doc-table">
+            <view class="doc-thead">
+              <view class="doc-tr">
+                <view class="doc-td gp-col-cmp">对比对象</view>
+                <view class="doc-td doc-td-right gp-col-sm">企业</view>
+                <view class="doc-td doc-td-right">在岗</view>
+                <view class="doc-td doc-td-right">缺工率</view>
+                <view class="doc-td doc-td-right">流失率</view>
+              </view>
+            </view>
+            <view class="doc-tbody">
+              <view
+                wx:for="{{compareView.tableRows}}"
+                wx:key="name"
+                class="doc-tr {{index % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+              >
+                <view class="doc-td gp-col-cmp">
+                  <view class="gp-cmp-name-cell">
+                    <view class="gp-color-dot" style="background-color: {{item.color}};"></view>
+                    <text class="text-strong text-ellipsis">{{item.name}}</text>
+                  </view>
+                </view>
+                <view class="doc-td doc-td-right gp-col-sm gov-num">{{item.companyCount}}</view>
+                <view class="doc-td doc-td-right gov-num">{{item.employeesFormatted}}</view>
+                <view class="doc-td doc-td-right gov-num text-amber">{{item.shortageRateLabel}}</view>
+                <view class="doc-td doc-td-right gov-num text-rose">{{item.turnoverRateLabel}}</view>
+              </view>
+            </view>
+          </view>
+
+          <!-- 表 B：年度增长率 / 全年新招 / 全年流失 / 净增长 -->
+          <view class="doc-table gp-cmp-table2">
+            <view class="doc-thead">
+              <view class="doc-tr">
+                <view class="doc-td gp-col-cmp">对比对象</view>
+                <view class="doc-td doc-td-right">年增长</view>
+                <view class="doc-td doc-td-right">年新招</view>
+                <view class="doc-td doc-td-right">年流失</view>
+                <view class="doc-td doc-td-right">净增长</view>
+              </view>
+            </view>
+            <view class="doc-tbody">
+              <view
+                wx:for="{{compareView.tableRows}}"
+                wx:key="name"
+                class="doc-tr {{index % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+              >
+                <view class="doc-td gp-col-cmp">
+                  <view class="gp-cmp-name-cell">
+                    <view class="gp-color-dot" style="background-color: {{item.color}};"></view>
+                    <text class="text-strong text-ellipsis">{{item.name}}</text>
+                  </view>
+                </view>
+                <view class="doc-td doc-td-right gov-num {{item.growthClass}}">{{item.growthLabel}}</view>
+                <view class="doc-td doc-td-right gov-num text-blue">{{item.recruitedFormatted}}</view>
+                <view class="doc-td doc-td-right gov-num text-rose">{{item.resignedFormatted}}</view>
+                <view class="doc-td doc-td-right gov-num {{item.netClass}}">{{item.netLabel}}</view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 多对象月度用工曲线对比图 -->
+        <view wx:if="{{compareView.lineUri}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">月度用工趋势对比曲线</text>
+            <text class="gov-section-sub">近 12 期同屏走势</text>
+          </view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{compareView.lineUri}}" />
+          </view>
+        </view>
+
+        <!-- 五维能力雷达对比图 -->
+        <view wx:if="{{compareView.radarUri}}" class="gov-card">
+          <view class="gov-section-head">
+            <text class="gov-section-title">五维综合能力雷达对比</text>
+            <text class="gov-section-sub">0–100 归一化评分</text>
+          </view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" mode="widthFix" src="{{compareView.radarUri}}" />
+          </view>
+        </view>
+      </block>
+    </block>
+  </view>
+
+  <!-- ==================== 乡镇 / 行业详情半屏抽屉（含年度增长% / 全年流失 / 双轴图） ==================== -->
+  <view
+    wx:if="{{sheetOpen}}"
+    class="sheet-mask gp-sheet-mask"
+    catchtouchmove="noop"
+    bindtap="onCloseSheet"
+  >
+    <view class="sheet-panel gp-sheet-panel" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="gp-sheet-head">
+        <view class="gp-sheet-title-wrap">
+          <text class="gp-sheet-title text-ellipsis">{{sheetTitle}}</text>
+          <text class="gp-sheet-sub">{{sheetData ? sheetData.subtitle : (sheetType === 'town' ? '乡镇用工运行详情' : '行业用工运行详情')}}</text>
+        </view>
+        <view class="gp-sheet-close" hover-class="tap-active" bindtap="onCloseSheet">关闭</view>
+      </view>
+
+      <scroll-view class="gp-sheet-scroll" scroll-y>
+        <view class="gp-sheet-content">
+          <view wx:if="{{sheetLoading}}" class="gp-sheet-skel">
+            <view class="skeleton-line skeleton-line-lg"></view>
+            <view class="skeleton-line gp-skel-chart"></view>
+            <view class="skeleton-line gp-skel-table"></view>
+          </view>
+
+          <view wx:elif="{{sheetError}}" class="state-card">
+            <view class="state-icon state-icon-rose">!</view>
+            <view class="state-title">详情加载失败</view>
+            <view class="state-desc">{{sheetError}}</view>
+            <button class="btn-primary gp-retry-btn" hover-class="tap-active" bindtap="onRetrySheet">
+              重新加载
+            </button>
+          </view>
+
+          <block wx:elif="{{sheetData}}">
+            <!-- 4 格核心指标条（对齐 Web Modal：月均用工 / 年度增长% / 全年新招 / 全年流失） -->
+            <view class="gp-sheet-stats">
+              <view class="gp-sheet-stat">
+                <text class="gp-sheet-stat-val text-blue gov-num">{{sheetData.employeesFormatted}}</text>
+                <text class="gp-sheet-stat-lbl">月均在岗</text>
+              </view>
+              <view class="gp-sheet-stat">
+                <text class="gp-sheet-stat-val {{sheetData.growthClass}} gov-num">{{sheetData.growthLabel}}</text>
+                <text class="gp-sheet-stat-lbl">年度增长</text>
+              </view>
+              <view class="gp-sheet-stat">
+                <text class="gp-sheet-stat-val text-emerald gov-num">+{{sheetData.recruitedFormatted}}</text>
+                <text class="gp-sheet-stat-lbl">全年新招</text>
+              </view>
+              <view class="gp-sheet-stat">
+                <text class="gp-sheet-stat-val text-rose gov-num">-{{sheetData.resignedFormatted}}</text>
+                <text class="gp-sheet-stat-lbl">全年流失</text>
+              </view>
+            </view>
+
+            <!-- 双轴月度走势图（在岗柱 + 新招/流失双折线） -->
+            <view wx:if="{{sheetData.trendUri}}" class="gp-sheet-block">
+              <text class="gp-sheet-block-title">月度用工与招流趋势</text>
+              <view class="doc-chart-frame">
+                <image class="doc-svg-img" mode="widthFix" src="{{sheetData.trendUri}}" />
+              </view>
+            </view>
+
+            <!-- 主导产业 / 乡镇分布 -->
+            <view wx:if="{{sheetData.breakdownRows.length > 0}}" class="gp-sheet-block">
+              <text class="gp-sheet-block-title">{{sheetData.breakdownTitle}}</text>
+              <view class="gov-bar-list">
+                <view wx:for="{{sheetData.breakdownRows}}" wx:key="name" class="gov-bar-item">
+                  <view class="gov-bar-head">
+                    <text class="text-ellipsis flex-1">{{item.name}}</text>
+                    <text class="gov-num">{{item.valueFormatted}}人（{{item.pctLabel}}）</text>
+                  </view>
+                  <view class="gov-bar-track">
+                    <view wx:if="{{item.barPct > 0}}" class="gov-bar-fill" style="width: {{item.barPct}}%;"></view>
+                  </view>
+                </view>
+              </view>
+            </view>
+
+            <!-- 重点 / 龙头企业（点击直达企业档案） -->
+            <view wx:if="{{sheetData.topCompanies.length > 0}}" class="gp-sheet-block">
+              <view class="row-between gp-sheet-block-head">
+                <text class="gp-sheet-block-title">{{sheetData.companiesTitle}}</text>
+                <text class="gov-section-sub">点击进企业档案</text>
+              </view>
+              <view class="gp-sheet-comp-list">
+                <view
+                  wx:for="{{sheetData.topCompanies}}"
+                  wx:key="name"
+                  class="gp-sheet-comp-item"
+                  hover-class="tap-active"
+                  data-company-id="{{item.companyId}}"
+                  data-name="{{item.name}}"
+                  bindtap="onOpenArchive"
+                >
+                  <view class="gp-sheet-comp-top">
+                    <text class="gp-sheet-comp-name text-ellipsis">{{index + 1}}. {{item.name}}</text>
+                    <text class="gp-sheet-comp-link">档案 ›</text>
+                  </view>
+                  <view class="gp-sheet-comp-meta gov-num">
+                    <text>月均 {{item.employeesFormatted}}人</text>
+                    <text>· 新招 +{{item.recruitedFormatted}}</text>
+                    <text>· 流失 -{{item.resignedFormatted}}</text>
+                    <text wx:if="{{item.shortage > 0}}" class="text-amber">· 急缺 {{item.shortageFormatted}}</text>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </block>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,69 @@
+<view class="gov-home-shell page-with-tabbar">
+  <!-- 全屏防截图溯源动态暗水印层 -->
+  <view
+    wx:if="{{watermarkStyle}}"
+    class="watermark-layer"
+    style="{{watermarkStyle}}"
+  ></view>
+
+  <!-- 面板 1：总体概况驾驶舱 -->
+  <view hidden="{{activeTab !== 'brief'}}">
+    <gov-brief
+      id="govBrief"
+      active="{{activeTab === 'brief'}}"
+      bind:switchtab="onChildSwitchTab"
+      bind:userloaded="onUserLoaded"
+    />
+  </view>
+
+  <!-- 面板 2：六维全景分析 -->
+  <view hidden="{{activeTab !== 'panorama'}}">
+    <gov-panorama
+      id="govPanorama"
+      active="{{activeTab === 'panorama'}}"
+      user="{{user}}"
+      target-sub-tab="{{panoramaSubTab}}"
+    />
+  </view>
+
+  <!-- 面板 3：A4 公文分析报告（只读） -->
+  <view hidden="{{activeTab !== 'report'}}">
+    <gov-report
+      id="govReport"
+      active="{{activeTab === 'report'}}"
+    />
+  </view>
+
+  <!-- 面板 4（管理员专属）：直报催报与快捷审核调度 -->
+  <view wx:if="{{canAdmin}}" hidden="{{activeTab !== 'dispatch'}}">
+    <gov-enterprise
+      id="govDispatch"
+      active="{{activeTab === 'dispatch'}}"
+      user="{{user}}"
+      mode="dispatch"
+    />
+  </view>
+
+  <!-- 政务端底部导航（领导 3 栏：总体概况/全景分析/分析报告；管理员 4 栏：概况/全景/报告/调度） -->
+  <view class="gov-tabbar">
+    <view class="gov-tabbar-inner">
+      <view
+        wx:for="{{tabs}}"
+        wx:key="key"
+        class="gov-tab-item {{activeTab === item.key ? 'gov-tab-active' : ''}}"
+        hover-class="tap-active"
+        data-tab="{{item.key}}"
+        bindtap="onTabTap"
+      >
+        <view class="gov-tab-pill-wrap">
+          <image
+            class="gov-tab-svg"
+            src="{{activeTab === item.key ? item.activeIcon : item.icon}}"
+            mode="aspectFit"
+          />
+        </view>
+        <text class="gov-tab-label">{{item.label}}</text>
+      </view>
+    </view>
+  </view>
+</view>

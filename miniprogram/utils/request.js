@@ -1,0 +1,198 @@
+const config = require('../config');
+
+const TOKEN_KEY = 'etm_mp_token';
+const USER_KEY = 'etm_mp_user';
+
+// 全局 401 防重入锁：并发请求同时 401 时只触发一次 clearSession + reLaunch
+let _redirecting401 = false;
+
+function syncGlobalUser(user) {
+  try {
+    const app = getApp();
+    if (app && app.globalData) {
+      app.globalData.user = user;
+    }
+  } catch (e) {
+    // getApp may be unavailable during early launch
+  }
+}
+
+function getToken() {
+  try {
+    return wx.getStorageSync(TOKEN_KEY) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function getStoredUser() {
+  try {
+    return wx.getStorageSync(USER_KEY) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveSession(token, user) {
+  try {
+    if (token) wx.setStorageSync(TOKEN_KEY, token);
+    wx.setStorageSync(USER_KEY, user || null);
+  } catch (e) {
+    // ignore storage write error
+  }
+  _redirecting401 = false;
+  syncGlobalUser(user || null);
+}
+
+function updateStoredUser(patch) {
+  const current = getStoredUser() || {};
+  const next = Object.assign({}, current, patch || {});
+  try {
+    wx.setStorageSync(USER_KEY, next);
+  } catch (e) {
+    // ignore storage write error
+  }
+  syncGlobalUser(next);
+  return next;
+}
+
+function clearSession() {
+  try {
+    wx.removeStorageSync(TOKEN_KEY);
+    wx.removeStorageSync(USER_KEY);
+  } catch (e) {
+    // ignore storage remove error
+  }
+  syncGlobalUser(null);
+}
+
+function routeByUserRole(user) {
+  if (!user || !user.role) {
+    wx.reLaunch({ url: '/pages/login/index' });
+    return;
+  }
+  if (user.mustChangePassword) {
+    wx.reLaunch({ url: '/pages/password/index?forced=1' });
+    return;
+  }
+  if (user.role === 'ENTERPRISE') {
+    wx.reLaunch({ url: '/pages/enterprise/main/index' });
+  } else {
+    wx.reLaunch({ url: '/pages/gov/home/index' });
+  }
+}
+
+function getWxLoginCode() {
+  return new Promise((resolve) => {
+    wx.login({
+      timeout: 5000,
+      success(res) {
+        resolve((res && res.code) || '');
+      },
+      fail() {
+        resolve('');
+      },
+    });
+  });
+}
+
+function handle401(payload) {
+  if (_redirecting401) return;
+  _redirecting401 = true;
+  clearSession();
+  wx.showToast({ title: (payload && payload.error) || '登录已过期，请重新登录', icon: 'none' });
+  setTimeout(() => {
+    wx.reLaunch({
+      url: '/pages/login/index',
+      complete() {
+        // 释放锁，避免后续重新登录后永久锁死
+        setTimeout(() => {
+          _redirecting401 = false;
+        }, 800);
+      },
+    });
+  }, 300);
+}
+
+/**
+ * @param {{ path: string, method?: string, data?: any, headers?: object, timeout?: number, skipAuthRedirect?: boolean }} options
+ * @returns {Promise<any>}
+ */
+function request(options) {
+  const opts = options || {};
+  const token = getToken();
+  const url = `${config.API_BASE_URL}${opts.path || ''}`;
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  return new Promise((resolve, reject) => {
+    wx.request({
+      url,
+      method: opts.method || 'GET',
+      data: opts.data,
+      header: headers,
+      timeout: opts.timeout || 15000,
+      success(res) {
+        const status = res.statusCode || 500;
+        const payload = res.data || {};
+        if (status === 401 && !opts.skipAuthRedirect) {
+          handle401(payload);
+          const err = new Error(payload.error || '登录已过期，请重新登录');
+          err.status = 401;
+          reject(err);
+          return;
+        }
+        if (status >= 200 && status < 300) {
+          resolve(payload);
+        } else {
+          const err = new Error(payload.error || `请求失败 (${status})`);
+          err.status = status;
+          err.payload = payload;
+          reject(err);
+        }
+      },
+      fail(err) {
+        const e = new Error(
+          err && err.errMsg && err.errMsg.indexOf('url not in domain list') !== -1
+            ? '域名未加入合法列表，本地调试请在开发者工具勾选“不校验合法域名”'
+            : '网络连接异常，请检查服务器地址或网络状态'
+        );
+        e.status = 0;
+        e.network = true;
+        reject(e);
+      },
+    });
+  });
+}
+
+/**
+ * 触感反馈：政务场景按用户反馈关闭震动（亦避免开发者工具模拟器画面晃动）。
+ * 保留函数签名供各页调用，内部为静默空实现。
+ */
+// eslint-disable-next-line no-unused-vars
+function haptic(type = 'light') {}
+
+/** 隐藏一级页左上角微信自动注入的「返回首页」圆钮 */
+function hideHomeButton() {
+  try {
+    if (typeof wx.hideHomeButton === 'function') wx.hideHomeButton();
+  } catch (e) {
+    // ignore
+  }
+}
+
+module.exports = {
+  API_BASE_URL: config.API_BASE_URL,
+  getToken,
+  getStoredUser,
+  saveSession,
+  updateStoredUser,
+  clearSession,
+  routeByUserRole,
+  getWxLoginCode,
+  request,
+  haptic,
+  hideHomeButton,
+};

@@ -1,0 +1,465 @@
+.ent-main {
+  min-height: 100vh;
+  background-color: #F8FAFC;
+}
+
+.ent-hero {
+  padding-bottom: 76rpx;
+}
+
+.hero-title-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 22rpx;
+}
+
+.hero-company-name {
+  margin-top: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.hero-status-badge {
+  flex-shrink: 0;
+}
+
+.hero-acct-arrow {
+  font-size: 28rpx;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+.hero-sync-time {
+  margin-left: 8rpx;
+  color: #BFDBFE;
+  font-size: 24rpx;
+}
+
+/* ---------- 退回整改卡 ---------- */
+.reject-card {
+  background-color: #FFF1F2;
+  border: 2rpx solid #FECDD3;
+  border-radius: 22rpx;
+  padding: 24rpx 26rpx;
+}
+
+.reject-head {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-bottom: 12rpx;
+}
+
+.reject-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #9F1239;
+}
+
+.reject-reason {
+  font-size: 26rpx;
+  line-height: 1.6;
+  color: #BE123C;
+}
+
+/* ---------- 草稿恢复条 ---------- */
+.draft-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 18rpx 24rpx;
+  border-radius: 18rpx;
+  background-color: #EFF6FF;
+  border: 2rpx solid #BFDBFE;
+}
+
+.draft-bar-text {
+  flex: 1;
+  font-size: 24rpx;
+  color: #1E40AF;
+  line-height: 1.45;
+}
+
+.draft-bar-clear {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  height: 52rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1D4ED8;
+  background-color: #FFFFFF;
+  border: 2rpx solid #BFDBFE;
+}
+
+/* ---------- 表单卡与内联提示 ---------- */
+.form-card-head {
+  padding: 28rpx 28rpx 8rpx;
+}
+
+.form-head-inner {
+  margin-bottom: 12rpx;
+}
+
+.form-seq-title {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.form-seq-badge {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 12rpx;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
+  color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4rpx 10rpx rgba(29, 78, 216, 0.2);
+}
+
+.form-seq-text {
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #0F172A;
+}
+
+.base-readonly-num {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #334155;
+}
+
+.computed-cell {
+  background-color: #F8FAFC;
+}
+
+.computed-total {
+  font-size: 36rpx;
+  font-weight: 700;
+}
+
+.shortage-subtotal-cell {
+  background-color: #FFFBEB;
+}
+
+.shortage-subtotal-label {
+  color: #92400E;
+}
+
+.shortage-subtotal-num {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #D97706;
+}
+
+.salary-cell-input {
+  width: 260rpx;
+}
+
+.form-inline-alert {
+  margin: 12rpx 28rpx 24rpx;
+}
+
+.fluctuation-tip {
+  padding: 16rpx 20rpx;
+  border-radius: 14rpx;
+  background-color: #FFFBEB;
+  border: 2rpx solid #FDE68A;
+  font-size: 24rpx;
+  line-height: 1.55;
+  color: #92400E;
+}
+
+/* ---------- 已提交态：电子报送回执单 ---------- */
+.receipt-card {
+  padding: 30rpx 28rpx 32rpx;
+}
+
+.receipt-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+}
+
+.receipt-head-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.receipt-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.receipt-sub {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.receipt-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16rpx;
+}
+
+.receipt-kpi-box {
+  background-color: #F8FAFC;
+  border-radius: 18rpx;
+  padding: 22rpx 20rpx;
+  text-align: center;
+}
+
+.receipt-kpi-primary {
+  background-color: #EFF6FF;
+}
+
+.receipt-kpi-val {
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #0F172A;
+}
+
+.receipt-kpi-label {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.receipt-divider {
+  height: 2rpx;
+  background-color: #F1F5F9;
+  margin: 26rpx 0 20rpx;
+}
+
+.receipt-section-title {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 8rpx;
+}
+
+.receipt-cells {
+  margin: 0 -28rpx;
+}
+
+.receipt-cell {
+  min-height: 84rpx;
+  padding: 16rpx 28rpx;
+}
+
+.receipt-val {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.receipt-val-amber {
+  color: #D97706;
+}
+
+.receipt-note {
+  margin-top: 24rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 16rpx;
+  background-color: #F8FAFC;
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: #64748B;
+}
+
+.receipt-history-btn {
+  margin-top: 24rpx;
+}
+
+/* ---------- 历月回执卡片 ---------- */
+.history-card {
+  padding: 26rpx 28rpx;
+}
+
+.history-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+}
+
+.history-month-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.history-month {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.history-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  height: 48rpx;
+  padding: 0 16rpx 0 20rpx;
+  border-radius: 999rpx;
+  background-color: #EFF6FF;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1D4ED8;
+  flex-shrink: 0;
+}
+
+.history-chevron {
+  width: 12rpx;
+  height: 12rpx;
+  margin-top: -6rpx;
+  border-right: 3rpx solid #1D4ED8;
+  border-bottom: 3rpx solid #1D4ED8;
+  transform: rotate(45deg);
+  transition: transform 0.2s ease, margin 0.2s ease;
+}
+
+.history-chevron-up {
+  margin-top: 6rpx;
+  transform: rotate(-135deg);
+}
+
+.history-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12rpx;
+  padding: 18rpx 12rpx;
+  border-radius: 16rpx;
+  background-color: #F8FAFC;
+}
+
+.history-kpi {
+  text-align: center;
+}
+
+.history-kpi-num {
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.history-kpi-lab {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.history-detail {
+  margin-top: 22rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx solid #F1F5F9;
+}
+
+.history-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16rpx 24rpx;
+}
+
+.detail-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 8rpx 0;
+}
+
+.detail-label {
+  font-size: 25rpx;
+  color: #64748B;
+}
+
+.detail-val {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.history-reject-box {
+  margin-top: 18rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 14rpx;
+  background-color: #FFF1F2;
+  border: 2rpx solid #FECDD3;
+}
+
+.history-reject-label {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #9F1239;
+  margin-bottom: 6rpx;
+}
+
+.history-reject-text {
+  font-size: 24rpx;
+  line-height: 1.55;
+  color: #BE123C;
+}
+
+/* ---------- 底部吸附汇总操作栏补充 ---------- */
+.action-summary-line {
+  margin-top: 4rpx;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.action-summary-key {
+  font-size: 25rpx;
+  color: #334155;
+}
+
+.action-summary-num {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #1E3A8A;
+}
+
+.action-summary-amber {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #D97706;
+}
+
+.action-err-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #BE123C;
+}
+
+.action-err-sub {
+  margin-top: 4rpx;
+  font-size: 24rpx;
+  color: #E11D48;
+}
+
+.action-submit-btn {
+  min-width: 220rpx;
+  height: 84rpx;
+  font-size: 28rpx;
+}
+

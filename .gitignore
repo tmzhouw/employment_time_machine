@@ -48,6 +48,7 @@ next-env.d.ts
 backups/
 *.sql
 *.sql.gz
+!db/migrations/*.sql
 *.dump
 data/*.xls
 data/*.xlsx

@@ -1,0 +1,399 @@
+<view class="ar-page safe-bottom">
+  <!-- 全屏防截图动态暗水印层 -->
+  <view wx:if="{{watermarkStyle}}" class="watermark-layer" style="{{watermarkStyle}}"></view>
+
+  <!-- 加载期骨架屏 -->
+  <view wx:if="{{loading}}" class="ar-skeleton-wrap">
+    <view class="gov-hero ar-hero-skel">
+      <view class="skeleton-line ar-skel-pill"></view>
+      <view class="skeleton-line ar-skel-h1"></view>
+      <view class="skeleton-line ar-skel-sub"></view>
+    </view>
+    <view class="gov-body gov-hero-overlap">
+      <view class="skeleton-card ar-skel-card">
+        <view class="skeleton-line ar-skel-line-md"></view>
+        <view class="skeleton-line ar-skel-line-lg"></view>
+      </view>
+      <view class="skeleton-card ar-skel-card">
+        <view class="skeleton-line ar-skel-line-md"></view>
+        <view class="skeleton-line ar-skel-block"></view>
+      </view>
+      <view class="skeleton-card ar-skel-card">
+        <view class="skeleton-line ar-skel-line-md"></view>
+        <view class="skeleton-line ar-skel-block"></view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 错误 / 越权提示态 -->
+  <view wx:elif="{{errorMsg}}" class="ar-error-wrap">
+    <view class="state-card">
+      <view class="state-icon {{isForbidden ? 'state-icon-amber' : 'state-icon-rose'}}">{{isForbidden ? '锁' : '!'}}</view>
+      <view class="state-title">{{isForbidden ? '无权访问该企业档案' : '企业档案加载失败'}}</view>
+      <view class="state-desc">{{errorMsg}}</view>
+      <view class="ar-error-actions">
+        <button
+          wx:if="{{!isForbidden}}"
+          class="btn-primary btn-block ar-error-btn"
+          hover-class="tap-active"
+          bindtap="onRetryTap"
+        >
+          重新加载
+        </button>
+        <button
+          class="btn-ghost btn-block ar-error-btn"
+          hover-class="tap-active"
+          bindtap="onBackTap"
+        >
+          返回上一页
+        </button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 档案正文 -->
+  <block wx:elif="{{company}}">
+    <!-- 顶部皇家蓝无缝企业名片 -->
+    <view class="gov-hero">
+      <view class="gov-hero-top">
+        <text class="gov-hero-pill">{{company.policyTag || '重点监测企业'}}</text>
+        <text wx:if="{{latest && latest.statusLabel}}" class="badge {{latest.statusBadgeClass}}">{{latest.statusLabel}}</text>
+      </view>
+      <view class="gov-hero-title">{{company.name}}</view>
+      <view class="gov-hero-meta">{{company.town}} · {{company.industry}}</view>
+
+      <!-- 智能画像诊断标签 -->
+      <view wx:if="{{profilingTags.length > 0}}" class="ar-tag-row">
+        <text wx:for="{{profilingTags}}" wx:key="key" class="ar-profile-tag {{item.tagClass}}">{{item.label}}</text>
+      </view>
+
+      <view class="ar-hero-period">
+        最新期次 {{latest ? latest.monthLabel : '暂无月报'}}
+      </view>
+
+      <!-- 联络员与一键拨号毛玻璃横条（嵌入蓝色头部，首屏直出年度概览） -->
+      <view class="ar-hero-contact">
+        <view class="ar-hc-info">
+          <view class="ar-hc-line">
+            <text class="ar-hc-text text-ellipsis">联络人：{{company.contactPerson || '未登记'}} · {{company.hasPhone ? company.contactPhone : '暂未登记联系电话'}}</text>
+          </view>
+          <text wx:if="{{company.phoneRevealed}}" class="ar-hc-audit">已审计留痕 · 点右侧即可拨号或隐藏</text>
+        </view>
+
+        <view wx:if="{{company.hasPhone}}" class="ar-hc-actions">
+          <block wx:if="{{company.phoneRevealed}}">
+            <view class="ar-hc-btn ar-hc-btn-dial" hover-class="tap-active" bindtap="onMakePhoneCall">拨号</view>
+            <view class="ar-hc-btn" hover-class="tap-active" bindtap="onCopyPhone">复制</view>
+            <view class="ar-hc-btn" hover-class="tap-active" bindtap="onHidePhoneTap">隐藏</view>
+          </block>
+          <view
+            wx:elif="{{company.canRevealPhone}}"
+            class="ar-hc-btn ar-hc-btn-dial"
+            hover-class="tap-active"
+            bindtap="onRevealPhoneTap"
+          >
+            {{revealingPhone ? '获取中…' : '查看并拨号'}}
+          </view>
+          <text wx:else class="ar-hc-mask-pill">脱敏保护</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="gov-body gov-hero-overlap">
+      <!-- 跨年份胶囊切换条 + 年度 4 项同比统计卡（上提为首张叠压主卡） -->
+      <view wx:if="{{availableYears.length > 0 || yearStats}}" class="gov-card ar-card">
+        <view class="gov-section-head ar-sec-head">
+          <view class="ar-sec-title-col">
+            <text class="gov-section-title">年度用工运行概览</text>
+            <text class="gov-section-sub">{{activeYear ? activeYear + '年度同比表现' : '年度统计口径'}}</text>
+          </view>
+        </view>
+
+        <view wx:if="{{availableYears.length > 0 && availableYears.length <= 4}}" class="year-grid-4 ar-year-grid">
+          <view
+            wx:for="{{availableYears}}"
+            wx:key="*this"
+            class="year-grid-pill ar-year-grid-pill {{activeYear === item ? 'ar-year-grid-active' : ''}}"
+            hover-class="tap-active"
+            data-year="{{item}}"
+            bindtap="onSwitchYear"
+          >
+            {{item}}年
+          </view>
+        </view>
+        <scroll-view wx:elif="{{availableYears.length > 4}}" class="ar-year-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
+          <view class="gov-pill-row ar-year-row">
+            <view
+              wx:for="{{availableYears}}"
+              wx:key="*this"
+              class="gov-pill {{activeYear === item ? 'gov-pill-active' : ''}} ar-year-pill"
+              hover-class="tap-active"
+              data-year="{{item}}"
+              bindtap="onSwitchYear"
+            >
+              {{item}}年
+            </view>
+          </view>
+        </scroll-view>
+
+        <view wx:if="{{yearStats}}" class="ar-kpi-grid ar-yoy-grid">
+          <view class="ar-kpi-cell">
+            <text class="ar-kpi-label">年度用工净增</text>
+            <view class="ar-kpi-val-row">
+              <text class="ar-kpi-val {{yearStats.netToneClass}} gov-num">{{yearStats.netGrowthFormatted}}</text>
+              <text class="ar-kpi-unit">人</text>
+            </view>
+            <text class="ar-yoy-sub">全年招流净变化</text>
+          </view>
+          <view class="ar-kpi-cell">
+            <text class="ar-kpi-label">年度缺工峰值</text>
+            <view class="ar-kpi-val-row">
+              <text class="ar-kpi-val {{yearStats.hasPeakShortage ? 'ar-val-amber' : ''}} gov-num">{{yearStats.peakShortageFormatted}}</text>
+              <text class="ar-kpi-unit">人</text>
+            </view>
+            <text class="ar-yoy-sub">年内单月最高缺口</text>
+          </view>
+          <view class="ar-kpi-cell">
+            <text class="ar-kpi-label">年度累计新招</text>
+            <view class="ar-kpi-val-row">
+              <text class="ar-kpi-val ar-val-primary gov-num">{{yearStats.totalRecruitedFormatted}}</text>
+              <text class="ar-kpi-unit">人</text>
+            </view>
+            <text wx:if="{{yearStats.recruitedYoYLabel}}" class="ar-yoy-badge {{yearStats.recruitedYoYClass}} gov-num">{{yearStats.recruitedYoYLabel}}</text>
+            <text wx:else class="ar-yoy-sub">无上年同比基准</text>
+          </view>
+          <view class="ar-kpi-cell">
+            <text class="ar-kpi-label">年度累计流失</text>
+            <view class="ar-kpi-val-row">
+              <text class="ar-kpi-val ar-val-rose gov-num">{{yearStats.totalResignedFormatted}}</text>
+              <text class="ar-kpi-unit">人</text>
+            </view>
+            <text wx:if="{{yearStats.resignedYoYLabel}}" class="ar-yoy-badge {{yearStats.resignedYoYClass}} gov-num">{{yearStats.resignedYoYLabel}}</text>
+            <text wx:else class="ar-yoy-sub">无上年同比基准</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 核心复合图 1：在岗规模与缺工月度走势（当年蓝实线 + 上年同期灰虚线 + 右轴缺工红柱 + 月份点选条） -->
+      <view wx:if="{{stockChartUri}}" class="gov-card ar-card">
+        <view class="gov-section-head ar-sec-head">
+          <view class="ar-sec-title-col">
+            <text class="gov-section-title">在岗规模与缺工月度走势</text>
+            <text class="gov-section-sub">{{activeYear ? activeYear + '年' : ''}}实线 vs 上年同期虚线 · 红柱为当月缺工</text>
+          </view>
+        </view>
+        <view class="doc-chart-frame">
+          <image class="doc-svg-img" mode="widthFix" src="{{stockChartUri}}" />
+        </view>
+
+        <!-- 月份点选快查胶囊条 -->
+        <scroll-view wx:if="{{compareRows.length > 0}}" class="ar-month-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
+          <view class="ar-month-pills">
+            <view
+              wx:for="{{compareRows}}"
+              wx:key="month"
+              class="ar-month-pill {{selectedMonthIndex === index ? 'ar-month-pill-active' : ''}}"
+              hover-class="tap-active"
+              data-index="{{index}}"
+              bindtap="onSelectMonth"
+            >
+              {{item.label}}
+            </view>
+          </view>
+        </scroll-view>
+
+        <!-- 选中月份精确数值读数条 -->
+        <view wx:if="{{activeMonthPoint}}" class="ar-readout-box">
+          <view class="ar-readout-head">
+            <text class="ar-readout-month">{{activeMonthPoint.monthFullLabel}} 精确明细</text>
+            <text class="ar-readout-net {{activeMonthPoint.netToneClass}} gov-num">净增 {{activeMonthPoint.netGrowthFormatted}}人</text>
+          </view>
+          <view class="ar-readout-grid">
+            <view class="ar-readout-cell">
+              <text class="ar-readout-lbl">本期在岗</text>
+              <text class="ar-readout-val ar-val-primary gov-num">{{activeMonthPoint.employeesFormatted}}</text>
+            </view>
+            <view class="ar-readout-cell">
+              <text class="ar-readout-lbl">上年同期</text>
+              <text class="ar-readout-val gov-num">{{activeMonthPoint.prevYearFormatted}}</text>
+            </view>
+            <view class="ar-readout-cell">
+              <text class="ar-readout-lbl">当月缺工</text>
+              <text class="ar-readout-val ar-val-rose gov-num">{{activeMonthPoint.shortageFormatted}}</text>
+            </view>
+            <view class="ar-readout-cell">
+              <text class="ar-readout-lbl">新招/流失</text>
+              <text class="ar-readout-val gov-num">+{{activeMonthPoint.recruitedFormatted}}/-{{activeMonthPoint.resignedFormatted}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 核心复合图 2：月度新招与流失动态（新招绿柱 + 流失琥珀柱 + 净增折线） -->
+      <view wx:if="{{flowChartUri}}" class="gov-card ar-card">
+        <view class="gov-section-head ar-sec-head">
+          <view class="ar-sec-title-col">
+            <text class="gov-section-title">月度新招与流失动态</text>
+            <text class="gov-section-sub">绿柱新招 / 琥珀柱流失 / 蓝线当月净增</text>
+          </view>
+        </view>
+        <view class="doc-chart-frame">
+          <image class="doc-svg-img" mode="widthFix" src="{{flowChartUri}}" />
+        </view>
+      </view>
+
+      <!-- 卡片 2：当期核心用工与岗位缺口/薪资画像 -->
+      <view class="gov-card ar-card">
+        <view class="gov-section-head ar-sec-head">
+          <view class="ar-sec-title-col">
+            <text class="gov-section-title">当期用工与缺口</text>
+            <text wx:if="{{latest}}" class="gov-section-sub">{{latest.monthLabel}} 报送口径</text>
+          </view>
+          <text
+            wx:if="{{latest}}"
+            class="badge {{latest.hasShortage ? 'badge-amber' : 'badge-emerald'}} gov-num"
+          >
+            {{latest.hasShortage ? '急缺 ' + latest.shortageFormatted + ' 人' : '暂无急缺'}}
+          </text>
+        </view>
+
+        <view wx:if="{{!latest}}" class="ar-inline-empty">
+          <text class="ar-inline-empty-text">暂无最新月度填报数据</text>
+        </view>
+
+        <block wx:else>
+          <view class="ar-kpi-grid">
+            <view class="ar-kpi-cell">
+              <text class="ar-kpi-label">实有在岗</text>
+              <view class="ar-kpi-val-row">
+                <text class="ar-kpi-val ar-val-primary gov-num">{{latest.employeesFormatted}}</text>
+                <text class="ar-kpi-unit">人</text>
+              </view>
+            </view>
+            <view class="ar-kpi-cell">
+              <text class="ar-kpi-label">本期新招</text>
+              <view class="ar-kpi-val-row">
+                <text class="ar-kpi-val ar-val-emerald gov-num">+{{latest.recruitedFormatted}}</text>
+                <text class="ar-kpi-unit">人</text>
+              </view>
+            </view>
+            <view class="ar-kpi-cell">
+              <text class="ar-kpi-label">本期流失</text>
+              <view class="ar-kpi-val-row">
+                <text class="ar-kpi-val ar-val-rose gov-num">-{{latest.resignedFormatted}}</text>
+                <text class="ar-kpi-unit">人</text>
+              </view>
+            </view>
+            <view class="ar-kpi-cell">
+              <text class="ar-kpi-label">计划招募</text>
+              <view class="ar-kpi-val-row">
+                <text class="ar-kpi-val ar-val-amber gov-num">{{latest.plannedFormatted}}</text>
+                <text class="ar-kpi-unit">人</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- 三类岗位急缺人数 + 参考月薪对照 -->
+          <view class="ar-sub-block">
+            <view class="ar-sub-head">
+              <text class="ar-sub-title">分岗位急缺与参考月薪</text>
+              <text class="ar-sub-desc">普工 / 技工 / 管理销售</text>
+            </view>
+
+            <view class="gov-bar-list ar-job-list">
+              <view wx:for="{{latest.jobRows}}" wx:key="key" class="gov-bar-item ar-job-item">
+                <view class="gov-bar-head ar-job-head">
+                  <text class="ar-job-name">{{item.label}}</text>
+                  <view class="ar-job-right">
+                    <text class="ar-job-shortage gov-num">急缺 {{item.shortageFormatted}} 人</text>
+                    <text class="ar-job-sep">·</text>
+                    <text class="ar-job-salary {{item.hasSalary ? '' : 'ar-salary-muted'}} gov-num">{{item.salaryLabel}}</text>
+                  </view>
+                </view>
+                <view class="gov-bar-track">
+                  <view wx:if="{{item.barPct > 0}}" class="{{item.barClass}}" style="width: {{item.barPct}}%;"></view>
+                </view>
+              </view>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <!-- 卡片 3：可折叠历月明细台账 -->
+      <view class="gov-card ar-card">
+        <view
+          class="ar-collapse-head"
+          hover-class="tap-active"
+          bindtap="onToggleMonthlyDetail"
+        >
+          <view class="ar-sec-title-col">
+            <text class="gov-section-title">历月用工明细台账</text>
+            <text class="gov-section-sub">近 12 期在岗规模、环比变化与招流记录</text>
+          </view>
+          <view class="ar-collapse-btn">
+            <text class="ar-collapse-txt">{{showMonthlyDetail ? '收起' : '展开'}}（{{historyRows.length}}期）</text>
+          </view>
+        </view>
+
+        <view wx:if="{{showMonthlyDetail}}" class="ar-collapse-body">
+          <view wx:if="{{historyRows.length === 0}}" class="ar-inline-empty">
+            <text class="ar-inline-empty-text">暂无近 12 个月历史记录</text>
+          </view>
+
+          <block wx:else>
+            <view wx:if="{{historySummary}}" class="ar-trend-summary">
+              <view class="ar-ts-item">
+                <text class="ar-ts-label">峰值在岗</text>
+                <text class="ar-ts-val gov-num">{{historySummary.peakEmployeesFormatted}}人</text>
+              </view>
+              <view class="ar-ts-item">
+                <text class="ar-ts-label">期初至期末</text>
+                <text class="ar-ts-val {{historySummary.netPositive ? 'ar-val-emerald' : (historySummary.netNegative ? 'ar-val-rose' : '')}} gov-num">{{historySummary.netLabel}}</text>
+              </view>
+              <view class="ar-ts-item">
+                <text class="ar-ts-label">月均急缺</text>
+                <text class="ar-ts-val ar-val-amber gov-num">{{historySummary.avgShortageFormatted}}人</text>
+              </view>
+            </view>
+
+            <view class="ar-history-list">
+              <view
+                wx:for="{{historyRows}}"
+                wx:key="month"
+                class="ar-history-row {{item.isLatest ? 'ar-history-row-latest' : ''}}"
+              >
+                <view class="ar-h-top">
+                  <view class="ar-h-month-wrap">
+                    <text class="ar-h-month gov-num">{{item.shortMonth}}</text>
+                    <text wx:if="{{item.isLatest}}" class="ar-latest-tag">最新</text>
+                  </view>
+                  <view class="ar-h-nums">
+                    <text class="ar-h-emp gov-num">{{item.employeesFormatted}}人</text>
+                    <text wx:if="{{item.deltaLabel}}" class="ar-h-delta {{item.deltaClass}} gov-num">{{item.deltaLabel}}</text>
+                    <text class="ar-h-shortage {{item.hasShortage ? 'ar-h-shortage-hot' : ''}} gov-num">
+                      {{item.hasShortage ? '缺' + item.shortageFormatted + '人' : '无缺口'}}
+                    </text>
+                  </view>
+                </view>
+
+                <view class="ar-dual-bars">
+                  <view class="gov-bar-track ar-emp-track">
+                    <view wx:if="{{item.employeesPct > 0}}" class="gov-bar-fill" style="width: {{item.employeesPct}}%;"></view>
+                  </view>
+                  <view wx:if="{{hasAnyShortage}}" class="gov-bar-track ar-shortage-track">
+                    <view wx:if="{{item.shortagePct > 0}}" class="gov-bar-fill gov-bar-fill-amber" style="width: {{item.shortagePct}}%;"></view>
+                  </view>
+                </view>
+
+                <view class="ar-h-foot">
+                  <text class="ar-h-flow gov-num">新招 +{{item.recruitedFormatted}} · 流失 -{{item.resignedFormatted}}</text>
+                  <text wx:if="{{item.statusLabel}}" class="ar-h-status">{{item.statusLabel}}</text>
+                </view>
+              </view>
+            </view>
+          </block>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

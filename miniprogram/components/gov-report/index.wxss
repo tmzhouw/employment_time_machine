@@ -1,0 +1,631 @@
+.gov-report {
+  min-height: 100vh;
+  padding-bottom: 32rpx;
+  box-sizing: border-box;
+}
+
+.rpt-hero-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.rpt-meta-sync {
+  color: rgba(219, 234, 254, 0.85);
+}
+
+/* 顶部期次切换台（4 年份与下方 4 季度 1:1 上下对齐 + 年度整行条） */
+.rpt-picker-card {
+  padding: 20rpx 22rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  box-sizing: border-box;
+}
+
+.rpt-year-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10rpx;
+  padding: 0 8rpx;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.rpt-year-cell {
+  height: 58rpx;
+  border-radius: 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #475569;
+  background-color: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  box-sizing: border-box;
+}
+
+.rpt-year-cell-active {
+  color: #FFFFFF;
+  background-color: #1e3a5f;
+  border-color: #1e3a5f;
+  box-shadow: 0 4rpx 12rpx rgba(30, 58, 95, 0.2);
+}
+
+.rpt-year-chip {
+  height: 54rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #475569;
+  background-color: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.rpt-year-chip-active {
+  color: #FFFFFF;
+  background-color: #1e3a5f;
+  border-color: #1e3a5f;
+}
+
+/* 4 季度四宫格分段栏（与上方 rpt-year-grid 1:1 列宽对齐） */
+.rpt-quarter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10rpx;
+  background-color: #F1F5F9;
+  padding: 8rpx;
+  border-radius: 16rpx;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.rpt-quarter-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14rpx 6rpx;
+  border-radius: 12rpx;
+  color: #334155;
+  text-align: center;
+}
+
+.rpt-quarter-active {
+  background-color: #1e3a5f;
+  color: #FFFFFF;
+  box-shadow: 0 4rpx 12rpx rgba(30, 58, 95, 0.2);
+}
+
+.rpt-quarter-disabled {
+  opacity: 0.45;
+  color: #94A3B8;
+}
+
+.rpt-quarter-name {
+  font-size: 25rpx;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.rpt-quarter-sub {
+  font-size: 24rpx;
+  color: #64748B;
+  margin-top: 4rpx;
+  line-height: 1.15;
+}
+
+.rpt-qsub-active {
+  color: #CBD5E1;
+}
+
+.rpt-qsub-amber {
+  color: #b8860b;
+  font-weight: 600;
+}
+
+/* 年度综合报告整行条 */
+.rpt-annual-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 14rpx;
+  background-color: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  color: #334155;
+}
+
+.rpt-annual-active {
+  background-color: #1e3a5f;
+  border-color: #1e3a5f;
+  color: #FFFFFF;
+}
+
+.rpt-annual-disabled {
+  opacity: 0.45;
+}
+
+.rpt-annual-left {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
+.rpt-annual-star {
+  font-size: 26rpx;
+  color: #b8860b;
+}
+
+.rpt-star-active {
+  color: #FACC15;
+}
+
+.rpt-annual-label {
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.rpt-annual-sub {
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.rpt-asub-active {
+  color: #CBD5E1;
+}
+
+.rpt-annual-badge {
+  padding: 4rpx 14rpx;
+  border-radius: 8rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.rpt-abadge-active {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+}
+
+.rpt-abadge-done {
+  background-color: #F0F4FF;
+  color: #1e3a5f;
+}
+
+.rpt-abadge-ongoing {
+  background-color: #FFFBEB;
+  color: #b8860b;
+  border: 2rpx solid #FDE68A;
+}
+
+.rpt-period-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.rpt-period-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 4rpx 2rpx;
+}
+
+/* 骨架屏尺寸辅助 */
+.sk-w45 { width: 45%; }
+.sk-w50 { width: 50%; }
+.sk-w55 { width: 55%; }
+.sk-w80 { width: 80%; }
+.sk-w85 { width: 85%; }
+.sk-w95 { width: 95%; }
+.sk-w100 { width: 100%; }
+.sk-h36 { height: 36rpx; }
+.sk-h120 { height: 140rpx; }
+
+.rpt-retry-wrap {
+  width: 280rpx;
+  margin: 28rpx auto 0;
+}
+
+/* A4 公文白皮书正文排版 */
+.rpt-paper {
+  display: flex;
+  flex-direction: column;
+  gap: 32rpx;
+}
+
+.doc-cover-meta-line {
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+/* 摘要中性灰底盒（1:1 Web ReportSummary） */
+.rpt-summary-box {
+  background-color: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  border-radius: 10rpx;
+  padding: 24rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.rpt-summary-p {
+  font-size: 26rpx;
+  line-height: 1.82;
+  color: #334155;
+  text-align: justify;
+}
+
+.rpt-abstract-text {
+  font-size: 26rpx;
+  line-height: 1.8;
+  color: #334155;
+  white-space: pre-line;
+}
+
+.rpt-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.rpt-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+/* 一、总体概况 6 指标盒（白底 + 淡蓝细框，1:1 Web OverviewCard） */
+.rpt-ov-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14rpx;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.rpt-ov-card {
+  padding: 20rpx 18rpx;
+  border-radius: 10rpx;
+  background-color: #FFFFFF;
+  border: 2rpx solid #DBEAFE;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.rpt-ov-label {
+  font-size: 24rpx;
+  color: #64748B;
+  font-weight: 500;
+}
+
+.rpt-ov-val {
+  font-size: 38rpx;
+  font-weight: 700;
+  margin-top: 8rpx;
+  line-height: 1.2;
+}
+
+.rpt-ov-unit {
+  font-size: 24rpx;
+  color: #64748B;
+  margin-top: 6rpx;
+}
+
+/* 语义色（深海军蓝 + 古铜金） */
+.rpt-tone-navy { color: #1e3a5f; }
+.rpt-tone-steel { color: #2c5282; }
+.rpt-tone-bronze { color: #b8860b; }
+.rpt-td-bold { font-weight: 600; color: #0F172A; }
+.rpt-td-link { font-weight: 600; color: #1e3a5f; text-decoration: underline; }
+.rpt-td-muted { color: #64748B; }
+
+/* 宽表横向滚动提示 */
+.rpt-table-head-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.rpt-scroll-hint {
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.rpt-table-scroll {
+  width: 100%;
+}
+
+.rpt-wide-table {
+  min-width: 960rpx;
+}
+
+.rpt-ind-table {
+  min-width: 720rpx;
+}
+
+.rpt-q-col-name { flex: 1.35; min-width: 150rpx; }
+.rpt-q-col-span { flex: 0.9; min-width: 96rpx; }
+.rpt-q-col-num { flex: 1; min-width: 112rpx; }
+.rpt-q-col-pct { flex: 0.9; min-width: 98rpx; }
+
+.rpt-col-grow { flex: 1.8; min-width: 0; }
+.rpt-col-val { flex: 1.1; min-width: 132rpx; }
+.rpt-col-sm { flex: 0.9; min-width: 96rpx; }
+.rpt-col-pct { flex: 0.85; min-width: 90rpx; }
+
+.rpt-c-col-name { flex: 2.1; min-width: 220rpx; }
+.rpt-c-col-num { flex: 0.95; min-width: 108rpx; }
+
+.rpt-ongoing-tag {
+  margin-left: 8rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  background-color: #EFF6FF;
+  color: #1e3a5f;
+  font-size: 24rpx;
+  font-weight: 500;
+}
+
+/* 第二章：月份点选明细条（补齐静态 SVG Tooltip） */
+.rpt-month-inspect {
+  background-color: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  border-radius: 12rpx;
+  padding: 16rpx 18rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.rpt-inspect-readout {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  font-size: 24rpx;
+  color: #334155;
+}
+
+.rpt-inspect-m {
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  background-color: #1e3a5f;
+  color: #FFFFFF;
+  font-weight: 700;
+  margin-right: 4rpx;
+}
+
+.rpt-inspect-sep {
+  color: #CBD5E1;
+}
+
+.rpt-inspect-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.rpt-inspect-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.rpt-inspect-pill {
+  height: 50rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  background-color: #FFFFFF;
+  border: 2rpx solid #CBD5E1;
+  color: #475569;
+  font-size: 24rpx;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rpt-inspect-pill-active {
+  background-color: #1e3a5f;
+  border-color: #1e3a5f;
+  color: #FFFFFF;
+}
+
+/* 第四章：六大产业专卡 */
+.rpt-ind-head {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 18rpx;
+}
+
+.rpt-ind-title-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.rpt-ind-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1e3a5f;
+  line-height: 1.35;
+}
+
+.rpt-ind-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 8rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+.rpt-ind-metric {
+  background-color: #FFFFFF;
+  border: 2rpx solid #E2E8F0;
+  border-radius: 12rpx;
+  padding: 16rpx 12rpx;
+  text-align: center;
+}
+
+.rpt-ind-mval {
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.rpt-ind-mlabel {
+  font-size: 24rpx;
+  color: #64748B;
+  margin-top: 6rpx;
+}
+
+.rpt-ind-subblock {
+  margin-top: 22rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.rpt-ind-subhead-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.rpt-ind-subhead {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: #334155;
+}
+
+.rpt-tap-hint {
+  font-size: 24rpx;
+  color: #2c5282;
+  flex-shrink: 0;
+}
+
+.rpt-ind-foot {
+  font-size: 24rpx;
+  color: #475569;
+  text-align: right;
+  margin-top: -8rpx;
+}
+
+.rpt-ind-towns {
+  margin-top: 18rpx;
+  font-size: 25rpx;
+  line-height: 1.65;
+  color: #334155;
+}
+
+.rpt-ind-note {
+  margin-top: 10rpx;
+  font-size: 25rpx;
+  line-height: 1.7;
+  color: #475569;
+}
+
+/* 第五章图表副标题 */
+.rpt-chart-sub {
+  font-size: 24rpx;
+  color: #64748B;
+  margin-top: -6rpx;
+}
+
+/* 第六章：计划招募框与空态 */
+.rpt-planned-banner {
+  padding: 18rpx 22rpx;
+  border-radius: 10rpx;
+  background-color: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
+.rpt-planned-label {
+  font-size: 25rpx;
+  color: #334155;
+  font-weight: 600;
+}
+
+.rpt-planned-val {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #b8860b;
+}
+
+.rpt-empty-doc-box {
+  padding: 28rpx 20rpx;
+  border-radius: 10rpx;
+  background-color: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  text-align: center;
+  font-size: 25rpx;
+  color: #64748B;
+}
+
+/* 第七章：GB/T 9704 白纸首行缩进公文直排（只读） */
+.rpt-conc-badge {
+  font-family: "PingFang SC", -apple-system, sans-serif;
+  flex-shrink: 0;
+}
+
+.rpt-conc-audit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.rpt-conc-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  margin-top: 6rpx;
+}
+
+.rpt-pending-box {
+  background-color: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  border-radius: 12rpx;
+  padding: 28rpx 22rpx;
+  text-align: center;
+}
+
+.rpt-pending-badge-row {
+  margin-bottom: 12rpx;
+}
+
+.rpt-pending-text {
+  font-size: 26rpx;
+  line-height: 1.7;
+  color: #475569;
+}
+
+.rpt-paper-footer {
+  margin-top: 8rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: #94A3B8;
+}

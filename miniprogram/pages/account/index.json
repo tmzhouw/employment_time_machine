@@ -1,0 +1,11 @@
+{
+  "navigationBarTitleText": "账号与安全",
+  "navigationBarBackgroundColor": "#1E3A8A",
+  "navigationBarTextStyle": "white",
+  "backgroundColorTop": "#1E3A8A",
+  "backgroundColorBottom": "#F8FAFC",
+  "backgroundTextStyle": "light",
+  "usingComponents": {
+    "account-panel": "/components/account-panel/index"
+  }
+}

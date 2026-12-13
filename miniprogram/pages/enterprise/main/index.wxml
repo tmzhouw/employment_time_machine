@@ -1,0 +1,769 @@
+<view class="ent-main">
+  <!-- ==================== 面板 1：本月直报 ==================== -->
+  <view
+    hidden="{{activeTab !== 'report'}}"
+    class="{{(!loading && !loadError && !alreadySubmitted) ? 'page-with-actionbar' : 'page-with-tabbar'}}"
+  >
+    <!-- 无缝政务蓝品牌头 -->
+    <view class="gov-hero ent-hero">
+      <view class="gov-hero-top">
+        <view class="gov-hero-pill">
+          {{displayMonth ? displayMonth + ' 用工直报' : '当期用工直报'}}
+        </view>
+        <view
+          class="gov-hero-acct"
+          hover-class="tap-active"
+          bindtap="goAccount"
+        >
+          <text>账号设置</text>
+          <text class="hero-acct-arrow">›</text>
+        </view>
+      </view>
+      <view class="hero-title-row">
+        <view class="gov-hero-title hero-company-name">
+          {{(company && company.name) || (user && user.companyName) || '重点监测企业'}}
+        </view>
+        <view
+          wx:if="{{hasLoadedOnce}}"
+          class="badge {{statusBadgeClass}} hero-status-badge"
+        >
+          {{statusText}}
+        </view>
+      </view>
+      <view class="gov-hero-meta">
+        <text>{{companyMetaLine || '天门市重点工业企业用工直报通道'}}</text>
+        <text wx:if="{{cacheTimeLabel}}" class="hero-sync-time">
+          · 更新于 {{cacheTimeLabel}}
+        </text>
+      </view>
+    </view>
+
+    <view class="gov-body gov-hero-overlap">
+      <!-- 骨架屏加载态（未加载完成前禁止编辑） -->
+      <block wx:if="{{loading && !hasLoadedOnce}}">
+        <view class="skeleton-card">
+          <view class="skeleton-line skeleton-line-lg"></view>
+          <view class="skeleton-line"></view>
+          <view class="skeleton-line skeleton-line-short"></view>
+        </view>
+        <view class="skeleton-card">
+          <view class="skeleton-line skeleton-line-lg"></view>
+          <view class="skeleton-line"></view>
+          <view class="skeleton-line"></view>
+          <view class="skeleton-line skeleton-line-short"></view>
+        </view>
+      </block>
+
+      <!-- 错误重试态 -->
+      <view wx:elif="{{loadError && !hasLoadedOnce}}" class="state-card">
+        <view class="state-icon state-icon-rose">!</view>
+        <view class="state-title">直报数据加载失败</view>
+        <view class="state-desc">{{loadError}}</view>
+        <button
+          class="btn-primary btn-reset"
+          hover-class="tap-active"
+          bindtap="retryLoad"
+        >
+          重新加载
+        </button>
+      </view>
+
+      <!-- ===== 已提交态：正式「电子报送回执单」只读视图 ===== -->
+      <block wx:elif="{{alreadySubmitted}}">
+        <view class="gov-card receipt-card">
+          <view class="receipt-top">
+            <view class="receipt-head-left">
+              <view class="receipt-title">电子报送回执单</view>
+              <view class="receipt-sub">
+                {{displayMonth}} · {{justSubmitted ? '刚刚提交成功' : (receipt.updatedAtLabel ? '提交于 ' + receipt.updatedAtLabel : '已入库归档')}}
+              </view>
+            </view>
+            <view class="badge {{statusBadgeClass}}">{{statusText}}</view>
+          </view>
+
+          <!-- 四项核心人数回执网格 -->
+          <view class="receipt-kpi-grid">
+            <view class="receipt-kpi-box">
+              <view class="receipt-kpi-val gov-num">{{receipt.baseEmployees}}</view>
+              <view class="receipt-kpi-label">上月基数(人)</view>
+            </view>
+            <view class="receipt-kpi-box">
+              <view class="receipt-kpi-val gov-num text-emerald">+{{receipt.recruitedNew}}</view>
+              <view class="receipt-kpi-label">本月新招(人)</view>
+            </view>
+            <view class="receipt-kpi-box">
+              <view class="receipt-kpi-val gov-num text-rose">-{{receipt.resignedTotal}}</view>
+              <view class="receipt-kpi-label">本月流失(人)</view>
+            </view>
+            <view class="receipt-kpi-box receipt-kpi-primary">
+              <view class="receipt-kpi-val gov-num text-blue">{{receipt.employeesTotal}}</view>
+              <view class="receipt-kpi-label">月末在岗(人)</view>
+            </view>
+          </view>
+
+          <!-- 急缺与计划招募明细 -->
+          <view class="receipt-divider"></view>
+          <view class="receipt-section-title">急缺工种与招聘计划</view>
+          <view class="gov-cell-group receipt-cells">
+            <view class="gov-cell receipt-cell">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">普工急缺</view>
+              </view>
+              <view class="gov-cell-right">
+                <text class="receipt-val gov-num">{{receipt.shortageGeneral}} 人</text>
+              </view>
+            </view>
+            <view class="gov-cell receipt-cell">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">技工急缺</view>
+              </view>
+              <view class="gov-cell-right">
+                <text class="receipt-val gov-num">{{receipt.shortageTech}} 人</text>
+              </view>
+            </view>
+            <view class="gov-cell receipt-cell">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">管理及销售急缺</view>
+              </view>
+              <view class="gov-cell-right">
+                <text class="receipt-val gov-num">{{receipt.shortageMgmt}} 人</text>
+              </view>
+            </view>
+            <view class="gov-cell receipt-cell">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">当期急缺合计</view>
+              </view>
+              <view class="gov-cell-right">
+                <text class="receipt-val receipt-val-amber gov-num">{{receipt.shortageTotal}} 人</text>
+              </view>
+            </view>
+            <view class="gov-cell receipt-cell">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">下月计划招募</view>
+              </view>
+              <view class="gov-cell-right">
+                <text class="receipt-val gov-num">{{receipt.plannedRecruitment}} 人</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- 参考月薪明细 -->
+          <view class="receipt-divider"></view>
+          <view class="receipt-section-title">岗位参考月薪</view>
+          <view class="gov-cell-group receipt-cells">
+            <view class="gov-cell receipt-cell">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">普工参考月薪</view>
+              </view>
+              <view class="gov-cell-right">
+                <text class="receipt-val gov-num">{{receipt.salaryGeneralText}}</text>
+              </view>
+            </view>
+            <view class="gov-cell receipt-cell">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">技工参考月薪</view>
+              </view>
+              <view class="gov-cell-right">
+                <text class="receipt-val gov-num">{{receipt.salaryTechText}}</text>
+              </view>
+            </view>
+            <view class="gov-cell receipt-cell">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">管理参考月薪</view>
+              </view>
+              <view class="gov-cell-right">
+                <text class="receipt-val gov-num">{{receipt.salaryMgmtText}}</text>
+              </view>
+            </view>
+          </view>
+
+          <view class="receipt-note">
+            本期月报已报送并锁定。如需更正，请联系辖区就业服务专干退回后重新填报。
+          </view>
+
+          <button
+            class="btn-ghost btn-block btn-reset receipt-history-btn"
+            hover-class="tap-active"
+            bindtap="goHistoryTab"
+          >
+            查看历月归档回执（近 {{history.length}} 期）
+          </button>
+        </view>
+      </block>
+
+      <!-- ===== 待填报 / 退回重报态：清爽单行 Cell 表单 ===== -->
+      <block wx:else>
+        <!-- 退回原因整改卡 -->
+        <view wx:if="{{rejectReason}}" class="reject-card">
+          <view class="reject-head">
+            <view class="badge badge-rose">退回待整改</view>
+            <view class="reject-title">请核实修改后重新提交</view>
+          </view>
+          <view class="reject-reason">{{rejectReason}}</view>
+        </view>
+
+        <!-- 草稿恢复轻提示条 -->
+        <view wx:if="{{draftRestored}}" class="draft-bar">
+          <text class="draft-bar-text">已恢复上次未提交草稿，填写内容将自动暂存</text>
+          <view
+            class="draft-bar-clear"
+            hover-class="tap-active"
+            bindtap="clearSavedDraft"
+          >清空</view>
+        </view>
+
+        <!-- 区块 1：在岗人数与流动 -->
+        <view class="gov-card gov-card-flush">
+          <view class="form-card-head">
+            <view class="gov-section-head form-head-inner">
+              <view class="form-seq-title">
+                <view class="form-seq-badge">一</view>
+                <text class="form-seq-text">在岗与人员流动</text>
+              </view>
+              <view class="gov-section-sub">自动核算月末实有在岗</view>
+            </view>
+          </view>
+
+          <view class="gov-cell-group">
+            <!-- 上月基数（有历史只读 / 首次填报可录） -->
+            <view wx:if="{{hasHistoricalBase}}" class="gov-cell">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">上月在岗基数</view>
+                <view class="gov-cell-desc">系统依据上期归档数据自动带入</view>
+              </view>
+              <view class="gov-cell-right">
+                <text class="base-readonly-num gov-num">{{baseEmployees}}</text>
+                <text class="gov-cell-unit">人</text>
+              </view>
+            </view>
+
+            <view wx:else class="gov-cell {{focusField === 'manualBase' ? 'gov-cell-focus' : ''}}">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">上月在岗基数</view>
+                <view class="gov-cell-desc">首次直报请填写上月末实有在岗人数</view>
+              </view>
+              <view class="gov-cell-right">
+                <input
+                  class="gov-cell-input"
+                  type="number"
+                  placeholder="0"
+                  placeholder-class="gov-cell-input-placeholder"
+                  value="{{manualBase}}"
+                  focus="{{focusField === 'manualBase'}}"
+                  confirm-type="next"
+                  data-field="manualBase"
+                  bindinput="onFieldInput"
+                  bindfocus="onFieldFocus"
+                  bindblur="onFieldBlur"
+                  bindconfirm="onFieldConfirm"
+                />
+                <text class="gov-cell-unit">人</text>
+              </view>
+            </view>
+
+            <!-- 1. 本月新招 -->
+            <view class="gov-cell {{focusField === 'recruitedNew' ? 'gov-cell-focus' : ''}}">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">本月新招人数</view>
+                <view class="gov-cell-desc">当月新入职并上岗员工数</view>
+              </view>
+              <view class="gov-cell-right">
+                <input
+                  class="gov-cell-input"
+                  type="number"
+                  placeholder="0"
+                  placeholder-class="gov-cell-input-placeholder"
+                  value="{{recruitedNew}}"
+                  focus="{{focusField === 'recruitedNew'}}"
+                  confirm-type="next"
+                  data-field="recruitedNew"
+                  bindinput="onFieldInput"
+                  bindfocus="onFieldFocus"
+                  bindblur="onFieldBlur"
+                  bindconfirm="onFieldConfirm"
+                />
+                <text class="gov-cell-unit">人</text>
+              </view>
+            </view>
+
+            <!-- 2. 本月流失 -->
+            <view class="gov-cell {{focusField === 'resignedTotal' ? 'gov-cell-focus' : ''}}">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">本月流失人数</view>
+                <view class="gov-cell-desc">当月离职、辞退或退休人数</view>
+              </view>
+              <view class="gov-cell-right">
+                <input
+                  class="gov-cell-input"
+                  type="number"
+                  placeholder="0"
+                  placeholder-class="gov-cell-input-placeholder"
+                  value="{{resignedTotal}}"
+                  focus="{{focusField === 'resignedTotal'}}"
+                  confirm-type="next"
+                  data-field="resignedTotal"
+                  bindinput="onFieldInput"
+                  bindfocus="onFieldFocus"
+                  bindblur="onFieldBlur"
+                  bindconfirm="onFieldConfirm"
+                />
+                <text class="gov-cell-unit">人</text>
+              </view>
+            </view>
+
+            <!-- 月末核算结果行 -->
+            <view class="gov-cell computed-cell">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">自动核算月末在岗</view>
+                <view class="gov-cell-desc">上月基数 + 本月新招 − 本月流失</view>
+              </view>
+              <view class="gov-cell-right">
+                <text
+                  class="computed-total gov-num {{isNegativeError ? 'text-rose' : 'text-blue'}}"
+                >
+                  {{currentTotal}}
+                </text>
+                <text class="gov-cell-unit">人</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- 显式内联红色校验提示（严禁静默算成 0） -->
+          <view wx:if="{{isNegativeError}}" class="gov-cell-error form-inline-alert">
+            <text>{{negativeErrorText}}</text>
+          </view>
+
+          <!-- 波动 >= 30% 温和复核提示 -->
+          <view
+            wx:elif="{{fluctuationWarning}}"
+            class="fluctuation-tip form-inline-alert"
+          >
+            <text>
+              在岗人数较上月波动 {{fluctuationPct}}%，请复核新招与流失人数是否准确。
+            </text>
+          </view>
+        </view>
+
+        <!-- 区块 2：急缺工种与招聘计划 -->
+        <view class="gov-card gov-card-flush">
+          <view class="form-card-head">
+            <view class="gov-section-head form-head-inner">
+              <view class="form-seq-title">
+                <view class="form-seq-badge">二</view>
+                <text class="form-seq-text">急缺工种与招聘计划</text>
+              </view>
+              <view class="gov-section-sub">无缺口可留空或填 0</view>
+            </view>
+          </view>
+
+          <view class="gov-cell-group">
+            <!-- 3. 普工急缺 -->
+            <view class="gov-cell {{focusField === 'shortageGeneral' ? 'gov-cell-focus' : ''}}">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">普工急缺</view>
+                <view class="gov-cell-desc">一线操作工、包装工、装配工等</view>
+              </view>
+              <view class="gov-cell-right">
+                <input
+                  class="gov-cell-input"
+                  type="number"
+                  placeholder="0"
+                  placeholder-class="gov-cell-input-placeholder"
+                  value="{{shortageGeneral}}"
+                  focus="{{focusField === 'shortageGeneral'}}"
+                  confirm-type="next"
+                  data-field="shortageGeneral"
+                  bindinput="onFieldInput"
+                  bindfocus="onFieldFocus"
+                  bindblur="onFieldBlur"
+                  bindconfirm="onFieldConfirm"
+                />
+                <text class="gov-cell-unit">人</text>
+              </view>
+            </view>
+
+            <!-- 4. 技工急缺 -->
+            <view class="gov-cell {{focusField === 'shortageTech' ? 'gov-cell-focus' : ''}}">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">技工急缺</view>
+                <view class="gov-cell-desc">电工、焊工、数控、机修、质检等</view>
+              </view>
+              <view class="gov-cell-right">
+                <input
+                  class="gov-cell-input"
+                  type="number"
+                  placeholder="0"
+                  placeholder-class="gov-cell-input-placeholder"
+                  value="{{shortageTech}}"
+                  focus="{{focusField === 'shortageTech'}}"
+                  confirm-type="next"
+                  data-field="shortageTech"
+                  bindinput="onFieldInput"
+                  bindfocus="onFieldFocus"
+                  bindblur="onFieldBlur"
+                  bindconfirm="onFieldConfirm"
+                />
+                <text class="gov-cell-unit">人</text>
+              </view>
+            </view>
+
+            <!-- 5. 管理及销售急缺 -->
+            <view class="gov-cell {{focusField === 'shortageMgmt' ? 'gov-cell-focus' : ''}}">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">管理及销售急缺</view>
+                <view class="gov-cell-desc">生产管理、研发、行政及营销等</view>
+              </view>
+              <view class="gov-cell-right">
+                <input
+                  class="gov-cell-input"
+                  type="number"
+                  placeholder="0"
+                  placeholder-class="gov-cell-input-placeholder"
+                  value="{{shortageMgmt}}"
+                  focus="{{focusField === 'shortageMgmt'}}"
+                  confirm-type="next"
+                  data-field="shortageMgmt"
+                  bindinput="onFieldInput"
+                  bindfocus="onFieldFocus"
+                  bindblur="onFieldBlur"
+                  bindconfirm="onFieldConfirm"
+                />
+                <text class="gov-cell-unit">人</text>
+              </view>
+            </view>
+
+            <!-- 6. 计划招募 -->
+            <view class="gov-cell {{focusField === 'plannedRecruitment' ? 'gov-cell-focus' : ''}}">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">下月计划招募</view>
+                <view class="gov-cell-desc">预计未来一个月对外招聘总人数</view>
+              </view>
+              <view class="gov-cell-right">
+                <input
+                  class="gov-cell-input"
+                  type="number"
+                  placeholder="0"
+                  placeholder-class="gov-cell-input-placeholder"
+                  value="{{plannedRecruitment}}"
+                  focus="{{focusField === 'plannedRecruitment'}}"
+                  confirm-type="next"
+                  data-field="plannedRecruitment"
+                  bindinput="onFieldInput"
+                  bindfocus="onFieldFocus"
+                  bindblur="onFieldBlur"
+                  bindconfirm="onFieldConfirm"
+                />
+                <text class="gov-cell-unit">人</text>
+              </view>
+            </view>
+
+            <!-- 当期急缺自动汇总小计行 -->
+            <view class="gov-cell shortage-subtotal-cell">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label shortage-subtotal-label">当期急缺自动汇总</view>
+                <view class="gov-cell-desc">普工 + 技工 + 管理及销售急缺合计</view>
+              </view>
+              <view class="gov-cell-right">
+                <text class="shortage-subtotal-num gov-num">{{shortageTotal}}</text>
+                <text class="gov-cell-unit">人</text>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 区块 3：参考月薪（选填） -->
+        <view class="gov-card gov-card-flush">
+          <view class="form-card-head">
+            <view class="gov-section-head form-head-inner">
+              <view class="form-seq-title">
+                <view class="form-seq-badge">三</view>
+                <text class="form-seq-text">岗位参考月薪</text>
+              </view>
+              <view class="gov-section-sub">选填 · 用于全市薪酬指数监测</view>
+            </view>
+          </view>
+
+          <view class="gov-cell-group">
+            <!-- 7. 普工参考月薪 -->
+            <view class="gov-cell {{focusField === 'salaryGeneral' ? 'gov-cell-focus' : ''}}">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">普工参考月薪</view>
+                <view class="gov-cell-desc">一线普工平均实发月薪</view>
+              </view>
+              <view class="gov-cell-right">
+                <input
+                  class="gov-cell-input salary-cell-input"
+                  type="number"
+                  placeholder="如 4500（选填）"
+                  placeholder-class="gov-cell-input-placeholder"
+                  value="{{salaryGeneral}}"
+                  focus="{{focusField === 'salaryGeneral'}}"
+                  confirm-type="next"
+                  data-field="salaryGeneral"
+                  bindinput="onFieldInput"
+                  bindfocus="onFieldFocus"
+                  bindblur="onFieldBlur"
+                  bindconfirm="onFieldConfirm"
+                />
+                <text class="gov-cell-unit">元</text>
+              </view>
+            </view>
+
+            <!-- 8. 技工参考月薪 -->
+            <view class="gov-cell {{focusField === 'salaryTech' ? 'gov-cell-focus' : ''}}">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">技工参考月薪</view>
+                <view class="gov-cell-desc">技能岗位平均实发月薪</view>
+              </view>
+              <view class="gov-cell-right">
+                <input
+                  class="gov-cell-input salary-cell-input"
+                  type="number"
+                  placeholder="如 6500（选填）"
+                  placeholder-class="gov-cell-input-placeholder"
+                  value="{{salaryTech}}"
+                  focus="{{focusField === 'salaryTech'}}"
+                  confirm-type="next"
+                  data-field="salaryTech"
+                  bindinput="onFieldInput"
+                  bindfocus="onFieldFocus"
+                  bindblur="onFieldBlur"
+                  bindconfirm="onFieldConfirm"
+                />
+                <text class="gov-cell-unit">元</text>
+              </view>
+            </view>
+
+            <!-- 9. 管理参考月薪（最后一项 confirm-type="done"） -->
+            <view class="gov-cell {{focusField === 'salaryMgmt' ? 'gov-cell-focus' : ''}}">
+              <view class="gov-cell-main">
+                <view class="gov-cell-label">管理参考月薪</view>
+                <view class="gov-cell-desc">管理与营销岗位平均月薪</view>
+              </view>
+              <view class="gov-cell-right">
+                <input
+                  class="gov-cell-input salary-cell-input"
+                  type="number"
+                  placeholder="如 5500（选填）"
+                  placeholder-class="gov-cell-input-placeholder"
+                  value="{{salaryMgmt}}"
+                  focus="{{focusField === 'salaryMgmt'}}"
+                  confirm-type="done"
+                  data-field="salaryMgmt"
+                  bindinput="onFieldInput"
+                  bindfocus="onFieldFocus"
+                  bindblur="onFieldBlur"
+                  bindconfirm="onFieldConfirm"
+                />
+                <text class="gov-cell-unit">元</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- 薪资单位温和复核提示（0 < val < 500） -->
+          <view
+            wx:if="{{salaryUnitWarning}}"
+            class="fluctuation-tip form-inline-alert"
+          >
+            <text>薪资单位为元/月，请确认是否漏填位数</text>
+          </view>
+        </view>
+      </block>
+    </view>
+  </view>
+
+  <!-- ==================== 面板 2：历月回执 ==================== -->
+  <view hidden="{{activeTab !== 'history'}}" class="page-with-tabbar">
+    <view class="gov-hero ent-hero">
+      <view class="gov-hero-top">
+        <view class="gov-hero-pill">
+          {{history.length ? '电子归档台账 · 近 ' + history.length + ' 期' : '电子归档台账'}}
+        </view>
+        <view
+          class="gov-hero-acct"
+          hover-class="tap-active"
+          bindtap="goAccount"
+        >
+          <text>账号设置</text>
+          <text class="hero-acct-arrow">›</text>
+        </view>
+      </view>
+      <view class="gov-hero-title">历月报送回执</view>
+      <view class="gov-hero-meta">
+        {{(company && company.name) || (user && user.companyName) || '重点监测企业'}} · 点击期次查看明细
+      </view>
+    </view>
+
+    <view class="gov-body gov-hero-overlap">
+      <!-- 骨架屏 -->
+      <block wx:if="{{loading && !hasLoadedOnce}}">
+        <view class="skeleton-card">
+          <view class="skeleton-line skeleton-line-lg"></view>
+          <view class="skeleton-line"></view>
+          <view class="skeleton-line skeleton-line-short"></view>
+        </view>
+      </block>
+
+      <!-- 空态 -->
+      <view wx:elif="{{history.length === 0}}" class="state-card">
+        <view class="state-icon">档</view>
+        <view class="state-title">暂无历月报送记录</view>
+        <view class="state-desc">
+          完成本月直报后，回执将自动归档至此，可回溯近 12 期明细。
+        </view>
+        <button
+          class="btn-primary btn-reset"
+          hover-class="tap-active"
+          bindtap="goReportTab"
+        >
+          前往填报本月数据
+        </button>
+      </view>
+
+      <!-- 近 12 期可展开回执卡片 -->
+      <block wx:else>
+        <view
+          wx:for="{{history}}"
+          wx:key="reportMonth"
+          class="gov-card history-card"
+          hover-class="tap-active"
+          data-month="{{item.reportMonth}}"
+          bindtap="toggleHistoryItem"
+        >
+          <view class="history-top">
+            <view class="history-month-wrap">
+              <text class="history-month gov-num">{{item.monthLabel}}</text>
+              <view class="badge {{item.statusBadgeClass}}">
+                {{item.statusText}}
+              </view>
+            </view>
+            <view class="history-toggle">
+              <text>{{expandedMonth === item.reportMonth ? '收起' : '明细'}}</text>
+              <view class="history-chevron {{expandedMonth === item.reportMonth ? 'history-chevron-up' : ''}}"></view>
+            </view>
+          </view>
+
+          <view class="history-kpi-row">
+            <view class="history-kpi">
+              <view class="history-kpi-num gov-num text-blue">{{item.employeesTotal}}</view>
+              <view class="history-kpi-lab">月末在岗</view>
+            </view>
+            <view class="history-kpi">
+              <view class="history-kpi-num gov-num text-emerald">+{{item.recruitedNew}}</view>
+              <view class="history-kpi-lab">本月新招</view>
+            </view>
+            <view class="history-kpi">
+              <view class="history-kpi-num gov-num text-rose">-{{item.resignedTotal}}</view>
+              <view class="history-kpi-lab">本月流失</view>
+            </view>
+            <view class="history-kpi">
+              <view class="history-kpi-num gov-num text-amber">{{item.shortageTotal}}</view>
+              <view class="history-kpi-lab">当期急缺</view>
+            </view>
+          </view>
+
+          <!-- 展开详情：工种缺口 + 参考月薪 + 退回原因 -->
+          <view
+            wx:if="{{expandedMonth === item.reportMonth}}"
+            class="history-detail"
+          >
+            <view class="history-detail-grid">
+              <view class="detail-item">
+                <text class="detail-label">普工急缺</text>
+                <text class="detail-val gov-num">{{item.shortageGeneral}} 人</text>
+              </view>
+              <view class="detail-item">
+                <text class="detail-label">技工急缺</text>
+                <text class="detail-val gov-num">{{item.shortageTech}} 人</text>
+              </view>
+              <view class="detail-item">
+                <text class="detail-label">管理急缺</text>
+                <text class="detail-val gov-num">{{item.shortageMgmt}} 人</text>
+              </view>
+              <view class="detail-item">
+                <text class="detail-label">计划招募</text>
+                <text class="detail-val gov-num">{{item.plannedRecruitment}} 人</text>
+              </view>
+              <view class="detail-item">
+                <text class="detail-label">普工月薪</text>
+                <text class="detail-val gov-num">{{item.salaryGeneralText}}</text>
+              </view>
+              <view class="detail-item">
+                <text class="detail-label">技工月薪</text>
+                <text class="detail-val gov-num">{{item.salaryTechText}}</text>
+              </view>
+              <view class="detail-item">
+                <text class="detail-label">管理月薪</text>
+                <text class="detail-val gov-num">{{item.salaryMgmtText}}</text>
+              </view>
+              <view wx:if="{{item.updatedAtLabel}}" class="detail-item">
+                <text class="detail-label">更新时刻</text>
+                <text class="detail-val gov-num">{{item.updatedAtLabel}}</text>
+              </view>
+            </view>
+
+            <view wx:if="{{item.rejectReason}}" class="history-reject-box">
+              <view class="history-reject-label">退回整改说明</view>
+              <view class="history-reject-text">{{item.rejectReason}}</view>
+            </view>
+          </view>
+        </view>
+      </block>
+    </view>
+  </view>
+
+  <!-- ==================== 底部吸附汇总操作栏（置于 tabbar 上方） ==================== -->
+  <view
+    wx:if="{{activeTab === 'report' && !loading && !loadError && !alreadySubmitted && hasLoadedOnce}}"
+    class="gov-action-bar gov-action-bar-above-tabbar"
+  >
+    <view class="gov-action-summary">
+      <block wx:if="{{isNegativeError}}">
+        <view class="action-err-title">人数核算异常</view>
+        <view class="action-err-sub">请核对本月离职人数</view>
+      </block>
+      <block wx:else>
+        <view class="gov-action-label">实时汇总预览</view>
+        <view class="action-summary-line">
+          <text class="action-summary-key">月末在岗 </text>
+          <text class="action-summary-num gov-num">{{currentTotal}}</text>
+          <text class="action-summary-key"> 人 · 急缺 </text>
+          <text class="action-summary-amber gov-num">{{shortageTotal}}</text>
+          <text class="action-summary-key"> 人</text>
+        </view>
+      </block>
+    </view>
+
+    <button
+      class="btn-primary btn-reset action-submit-btn"
+      hover-class="tap-active"
+      bindtap="handleSubmit"
+      disabled="{{submitting || isNegativeError}}"
+    >
+      {{submitting ? '提交中…' : '提交月报'}}
+    </button>
+  </view>
+
+  <!-- ==================== 底部固定双栏导航（本月直报 | 历月回执） ==================== -->
+  <view class="gov-tabbar">
+    <view class="gov-tabbar-inner">
+      <view
+        wx:for="{{tabs}}"
+        wx:key="key"
+        class="gov-tab-item {{activeTab === item.key ? 'gov-tab-active' : ''}}"
+        hover-class="tap-active"
+        data-tab="{{item.key}}"
+        bindtap="switchTab"
+      >
+        <view class="gov-tab-pill-wrap">
+          <image
+            class="gov-tab-svg"
+            src="{{activeTab === item.key ? item.activeIcon : item.icon}}"
+            mode="aspectFit"
+          />
+        </view>
+        <view class="gov-tab-label">{{item.label}}</view>
+      </view>
+    </view>
+  </view>
+</view>

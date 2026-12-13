@@ -1,0 +1,239 @@
+<view class="login-page safe-bottom">
+  <!-- 无缝政务皇家蓝品牌头 -->
+  <view class="gov-hero login-hero">
+    <view class="login-brand-row">
+      <view class="login-logo-box">
+        <image
+          class="login-logo"
+          src="/assets/logo-employment.png"
+          mode="aspectFit"
+        />
+      </view>
+      <view class="login-brand-copy">
+        <view class="gov-hero-pill">{{orgName}}</view>
+        <view class="gov-hero-title login-brand-title">{{appName}}</view>
+      </view>
+    </view>
+    <view class="gov-hero-meta">重点企业月度用工直报 · 全市用工移动决策简报</view>
+  </view>
+
+  <view class="login-body">
+    <!-- 仅当未预检且正在静默核验时展示骨架/加载卡片 -->
+    <view wx:if="{{checkingSilent}}" class="gov-card silent-card">
+      <view class="spinner"></view>
+      <view class="silent-title">正在安全核验微信身份…</view>
+      <view class="silent-desc">已绑定账号将自动进入专属工作台</view>
+    </view>
+
+    <!-- 清爽登录卡片 -->
+    <view wx:else class="gov-card auth-card">
+      <!-- 正式环境未配微信时直接展示账号登录标题，不暴露联调开关 -->
+      <view
+        wx:if="{{wechatConfigured || isDevOrTrial}}"
+        class="gov-seg login-seg"
+      >
+        <view
+          class="gov-seg-item {{loginTab === 'quick' ? 'gov-seg-active' : ''}}"
+          hover-class="tap-active"
+          bindtap="switchTab"
+          data-tab="quick"
+        >
+          微信快捷登录
+        </view>
+        <view
+          class="gov-seg-item {{loginTab === 'password' ? 'gov-seg-active' : ''}}"
+          hover-class="tap-active"
+          bindtap="switchTab"
+          data-tab="password"
+        >
+          账号密码登录
+        </view>
+      </view>
+      <view wx:else class="gov-section-head login-single-head">
+        <view class="gov-section-title">统一身份认证</view>
+        <view class="gov-section-sub">支持企业 HR 手机号及政务账号登录</view>
+      </view>
+
+      <!-- 内联错误提示 -->
+      <view wx:if="{{errorMsg}}" class="gov-cell-error login-error">
+        <text>{{errorMsg}}</text>
+      </view>
+
+      <!-- 面板 1：企业微信手机号一键授权 -->
+      <view wx:if="{{loginTab === 'quick'}}" class="quick-panel">
+        <view class="panel-desc">
+          已在企业名录登记手机号的 HR 联络员，授权微信手机号即可免密进入当月直报。
+        </view>
+
+        <button
+          wx:if="{{wechatConfigured}}"
+          class="btn-primary btn-block btn-reset"
+          hover-class="tap-active"
+          open-type="getPhoneNumber"
+          bindgetphonenumber="handleWeChatPhoneLogin"
+          bindagreeprivacyauthorization="handleAgreePrivacy"
+          disabled="{{submitting}}"
+        >
+          {{submitting ? '正在核验手机号…' : '微信手机号一键登录'}}
+        </button>
+
+        <!-- 严格环境隔离：仅 develop / trial 环境展示本地联调提示 -->
+        <view wx:elif="{{isDevOrTrial}}" class="dev-tip-box">
+          <view class="dev-tip-title">开发 / 体验环境联调提示</view>
+          <view class="dev-tip-text">
+            服务端尚未配置小程序 AppID 密钥，请改用「账号密码登录」联调。
+          </view>
+          <button
+            class="btn-primary btn-block btn-reset mt-24"
+            hover-class="tap-active"
+            bindtap="switchTab"
+            data-tab="password"
+          >
+            切换至账号密码登录
+          </button>
+        </view>
+
+        <view
+          class="helper-link"
+          hover-class="tap-active"
+          bindtap="switchTab"
+          data-tab="password"
+        >
+          代填报送或政务账号？改用账号密码登录 ›
+        </view>
+      </view>
+
+      <!-- 面板 2：账号密码登录 -->
+      <view wx:else class="pwd-panel">
+        <view class="input-group">
+          <view class="input-label">登录账号</view>
+          <view class="input-box">
+            <image
+              class="input-prefix-icon"
+              src="{{userIcon}}"
+              mode="aspectFit"
+            />
+            <input
+              class="input-control"
+              type="text"
+              placeholder="请输入 HR 手机号或政务查阅账号"
+              placeholder-class="input-placeholder"
+              value="{{username}}"
+              confirm-type="next"
+              bindinput="onUsernameInput"
+              bindconfirm="onUsernameConfirm"
+              disabled="{{submitting}}"
+            />
+          </view>
+        </view>
+
+        <view class="input-group">
+          <view class="input-label">登录密码</view>
+          <view class="input-box input-box-pwd">
+            <image
+              class="input-prefix-icon"
+              src="{{lockIcon}}"
+              mode="aspectFit"
+            />
+            <input
+              class="input-control"
+              password="{{!showPassword}}"
+              placeholder="请输入登录密码"
+              placeholder-class="input-placeholder"
+              value="{{password}}"
+              focus="{{focusPassword}}"
+              confirm-type="done"
+              bindinput="onPasswordInput"
+              bindblur="onPasswordBlur"
+              bindconfirm="handlePasswordLogin"
+              disabled="{{submitting}}"
+            />
+            <view
+              class="pwd-toggle"
+              hover-class="tap-active"
+              bindtap="toggleShowPassword"
+            >
+              {{showPassword ? '隐藏' : '显示'}}
+            </view>
+          </view>
+        </view>
+
+        <view
+          wx:if="{{wechatConfigured}}"
+          class="bind-row"
+          hover-class="tap-active"
+          bindtap="toggleBindWeChat"
+        >
+          <view class="checkbox {{bindWeChat ? 'checkbox-checked' : ''}}">
+            <text wx:if="{{bindWeChat}}" class="checkbox-tick">✓</text>
+          </view>
+          <text class="bind-label">绑定当前微信号（下次打开自动免密进入）</text>
+        </view>
+
+        <button
+          class="btn-primary btn-block btn-reset login-submit-btn"
+          hover-class="tap-active"
+          bindtap="handlePasswordLogin"
+          disabled="{{submitting}}"
+        >
+          {{submitting ? '正在登录…' : '登录'}}
+        </button>
+      </view>
+
+      <view class="card-footer">
+        忘记密码或更换联络员，请联系辖区就业服务专干重置
+      </view>
+    </view>
+
+    <!-- 隐私合规与审计说明 -->
+    <view class="compliance-foot">
+      <view class="compliance-row">
+        <text class="compliance-text">登录即代表您已知悉并同意</text>
+        <view
+          class="compliance-link"
+          hover-class="tap-active"
+          bindtap="openPrivacyContract"
+        >{{privacyContractName}}</view>
+      </view>
+      <view class="security-note">
+        政务监测与企业直报统一认证入口 · 全程操作审计留痕
+      </view>
+    </view>
+  </view>
+
+  <!-- 微信隐私保护指引弹窗（按需触发） -->
+  <view wx:if="{{showPrivacyModal}}" class="privacy-mask">
+    <view class="gov-card privacy-modal">
+      <view class="privacy-title">用户隐私保护提示</view>
+      <view class="privacy-desc">
+        为完成企业联络员身份核验与手机号一键登录，需在您阅读并同意隐私保护指引后，方可调用相关微信接口。
+      </view>
+      <view
+        class="privacy-link-row"
+        hover-class="tap-active"
+        bindtap="openPrivacyContract"
+      >
+        <text class="privacy-link-text">查看{{privacyContractName}}</text>
+        <view class="gov-cell-arrow"></view>
+      </view>
+      <view class="privacy-actions">
+        <button
+          class="btn-ghost btn-reset privacy-btn"
+          hover-class="tap-active"
+          bindtap="handleDeclinePrivacy"
+        >
+          暂不同意
+        </button>
+        <button
+          id="agree-privacy-btn"
+          class="btn-primary btn-reset privacy-btn"
+          hover-class="tap-active"
+          open-type="agreePrivacyAuthorization"
+          bindagreeprivacyauthorization="handleAgreePrivacy"
+        >
+          同意并继续
+        </button>
+      </view>
+    </view>
+  </view>
+</view>

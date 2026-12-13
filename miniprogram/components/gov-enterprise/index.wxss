@@ -1,0 +1,608 @@
+.ge-wrap {
+  min-height: 100%;
+  padding-bottom: 32rpx;
+  box-sizing: border-box;
+}
+
+.ge-wrap-lib {
+  padding-bottom: 12rpx;
+}
+
+.ge-lib-body {
+  padding: 0 28rpx 16rpx;
+  box-sizing: border-box;
+}
+
+.ge-hero-acct {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 50rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.14);
+  border: 2rpx solid rgba(255, 255, 255, 0.26);
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+/* 管理员调度卡片 */
+.ge-dispatch-card {
+  padding: 28rpx;
+  box-sizing: border-box;
+}
+
+.ge-progress-track {
+  margin: 0 0 22rpx;
+}
+
+.ge-stat-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  background-color: #F8FAFC;
+  border-radius: 18rpx;
+  padding: 20rpx 12rpx;
+}
+
+.ge-stat-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+}
+
+.ge-stat-val {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.2;
+}
+
+.ge-stat-label {
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.ge-val-emerald {
+  color: #047857;
+}
+
+.ge-val-amber {
+  color: #D97706;
+}
+
+.ge-val-blue {
+  color: #1D4ED8;
+}
+
+.ge-val-rose {
+  color: #BE123C;
+}
+
+.ge-val-muted {
+  color: #64748B;
+}
+
+.ge-dispatch-action {
+  margin-top: 22rpx;
+}
+
+.ge-copy-btn {
+  height: 84rpx;
+  font-size: 28rpx;
+}
+
+.ge-all-done-tip {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 16rpx 20rpx;
+  background-color: #ECFDF5;
+  border-radius: 16rpx;
+}
+
+.ge-all-done-text {
+  font-size: 25rpx;
+  color: #065F46;
+  font-weight: 500;
+}
+
+/* 分段切换器与筛选区由 .gov-body 统一提供 24rpx 纵向节奏 */
+.ge-seg {
+  background-color: #E2E8F0;
+}
+
+.ge-filter-block {
+  display: flex;
+  flex-direction: column;
+}
+
+.ge-search-box {
+  display: flex;
+  align-items: center;
+  background-color: #FFFFFF;
+  border: 2rpx solid #E2E8F0;
+  border-radius: 22rpx;
+  padding: 0 22rpx;
+  min-height: 88rpx;
+  box-shadow: 0 4rpx 16rpx rgba(15, 23, 42, 0.03);
+  box-sizing: border-box;
+}
+
+/* 线性放大镜图标（纯 CSS） */
+.ge-search-icon {
+  position: relative;
+  width: 32rpx;
+  height: 32rpx;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+
+.ge-search-icon::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22rpx;
+  height: 22rpx;
+  border: 4rpx solid #64748B;
+  border-radius: 50%;
+}
+
+.ge-search-icon::after {
+  content: "";
+  position: absolute;
+  right: 2rpx;
+  bottom: 4rpx;
+  width: 12rpx;
+  height: 4rpx;
+  border-radius: 4rpx;
+  background-color: #64748B;
+  transform: rotate(45deg);
+}
+
+.ge-search-input {
+  flex: 1;
+  height: 84rpx;
+  font-size: 28rpx;
+  color: #0F172A;
+}
+
+.ge-search-placeholder {
+  color: #94A3B8;
+  font-size: 26rpx;
+}
+
+.ge-search-clear {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #475569;
+  background-color: #F1F5F9;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  margin-left: 12rpx;
+  flex-shrink: 0;
+}
+
+.ge-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 16rpx;
+}
+
+.ge-pill-item {
+  font-size: 25rpx;
+}
+
+.ge-reset-pill {
+  padding: 10rpx 20rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1D4ED8;
+}
+
+/* 高级筛选面板 */
+.ge-adv-panel {
+  margin-top: 16rpx;
+  padding: 22rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+  box-sizing: border-box;
+}
+
+.ge-adv-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  box-sizing: border-box;
+}
+
+.ge-adv-label {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.ge-adv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.ge-adv-chip {
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  background-color: #F1F5F9;
+  color: #334155;
+  font-size: 24rpx;
+  font-weight: 500;
+  border: 2rpx solid transparent;
+  box-sizing: border-box;
+}
+
+.ge-adv-chip-active {
+  background-color: #EFF6FF;
+  color: #1D4ED8;
+  border-color: #BFDBFE;
+  font-weight: 700;
+}
+
+/* 企业库 4 格筛选联动汇总卡（CSS Grid + 显式 border-box 根治自定义组件单列错位） */
+.ge-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ge-sum-card {
+  width: auto;
+  min-width: 0;
+  padding: 20rpx 22rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  box-sizing: border-box;
+}
+
+.ge-sum-lbl {
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.ge-sum-val-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4rpx;
+}
+
+.ge-sum-val {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.2;
+}
+
+/* 骨架屏 */
+.ge-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.ge-skel-item {
+  padding: 28rpx;
+}
+
+.ge-skel-title {
+  width: 58%;
+  height: 36rpx;
+  margin-bottom: 16rpx;
+}
+
+.ge-skel-meta {
+  width: 42%;
+  height: 26rpx;
+  margin-bottom: 22rpx;
+}
+
+.ge-skel-metrics {
+  width: 100%;
+  height: 88rpx;
+}
+
+/* 空态与错态 */
+.ge-state-card {
+  margin-top: 12rpx;
+}
+
+.ge-retry-btn {
+  margin-top: 24rpx;
+  min-width: 280rpx;
+  height: 80rpx;
+  font-size: 28rpx;
+}
+
+/* 列表元信息栏 */
+.ge-list-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+  padding: 0 4rpx;
+}
+
+.ge-list-meta-text {
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.ge-list-meta-hint {
+  font-size: 24rpx;
+  color: #94A3B8;
+}
+
+/* 待审核卡片列表 */
+.ge-review-list,
+.ge-company-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ge-review-card {
+  padding: 28rpx;
+  margin-bottom: 20rpx;
+  box-sizing: border-box;
+}
+
+.ge-review-card-warn {
+  border-color: #FCD34D;
+  box-shadow: 0 4rpx 20rpx rgba(245, 158, 11, 0.1);
+}
+
+.ge-review-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.ge-review-title-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.ge-company-name {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.35;
+}
+
+.ge-company-sub {
+  font-size: 24rpx;
+  color: #64748B;
+  line-height: 1.4;
+}
+
+.ge-month-badge,
+.ge-status-badge {
+  flex-shrink: 0;
+}
+
+.ge-warn-banner {
+  margin-top: 18rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 14rpx;
+  background-color: #FFFBEB;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.ge-warn-dot {
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 999rpx;
+  background-color: #F59E0B;
+  color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ge-warn-text {
+  flex: 1;
+  font-size: 24rpx;
+  color: #92400E;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* 上期 -> 本期对比 */
+.ge-shift-box {
+  margin-top: 20rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 18rpx;
+  background-color: #F8FAFC;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.ge-shift-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.ge-shift-label {
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.ge-shift-num {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #334155;
+}
+
+.ge-shift-num-now {
+  color: #1E3A8A;
+}
+
+.ge-shift-arrow {
+  font-size: 28rpx;
+  color: #94A3B8;
+  font-weight: 700;
+}
+
+.ge-shift-badge-wrap {
+  flex-shrink: 0;
+}
+
+.ge-unit {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: #64748B;
+  margin-left: 4rpx;
+}
+
+/* 三项核心指标 */
+.ge-review-metrics,
+.ge-company-metrics {
+  margin-top: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #F8FAFC;
+  border-radius: 18rpx;
+  padding: 18rpx 12rpx;
+}
+
+.ge-metric-cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.ge-metric-label {
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.ge-metric-val {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+/* 审核操作双按钮 */
+.ge-review-actions {
+  margin-top: 22rpx;
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+
+.ge-btn-reject {
+  flex: 1;
+  height: 82rpx;
+  padding: 0 20rpx;
+  font-size: 28rpx;
+  color: #BE123C;
+  background-color: #FFF1F2;
+  border: 2rpx solid #FECDD3;
+  border-radius: 18rpx;
+}
+
+.ge-btn-approve {
+  flex: 1.3;
+  height: 82rpx;
+  padding: 0 20rpx;
+  font-size: 28rpx;
+  border-radius: 18rpx;
+}
+
+/* 企业名录卡片 */
+.ge-company-card {
+  padding: 26rpx 28rpx;
+  margin-bottom: 20rpx;
+  box-sizing: border-box;
+}
+
+.ge-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.ge-card-tags {
+  margin-top: 10rpx;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.ge-policy-tag {
+  font-size: 24rpx;
+}
+
+.ge-card-foot {
+  margin-top: 18rpx;
+  padding-top: 16rpx;
+  border-top: 2rpx solid #F1F5F9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ge-foot-month {
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.ge-foot-link {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #1D4ED8;
+}
+
+/* 分页区 */
+.ge-pager {
+  padding: 12rpx 0 24rpx;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.ge-load-more-btn {
+  height: 84rpx;
+  font-size: 28rpx;
+}
+
+.ge-end-text {
+  font-size: 24rpx;
+  color: #94A3B8;
+}

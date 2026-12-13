@@ -1,0 +1,656 @@
+<view class="gov-report report-page-bg">
+  <!-- 深海军蓝公文报告品牌头（与 #1e3a5f 导航栏无缝融合） -->
+  <view class="gov-hero doc-hero-navy">
+    <view class="gov-hero-top">
+      <view class="gov-hero-pill">公文白皮书 · 只读归档</view>
+      <view
+        class="gov-hero-acct"
+        hover-class="tap-active"
+        bindtap="onOpenAccount"
+      >账号 ›</view>
+    </view>
+    <view class="gov-hero-title">用工情况分析报告</view>
+    <view class="gov-hero-meta rpt-hero-meta-row">
+      <text>{{(header && header.periodLabel) || '全年 / 季度监测专题公文'}}</text>
+      <text wx:if="{{switching}}" class="rpt-meta-sync">· 切换期次中…</text>
+      <text wx:elif="{{updatedTimeLabel}}" class="rpt-meta-sync">· 更新于 {{updatedTimeLabel}}</text>
+    </view>
+  </view>
+
+  <view class="gov-body gov-hero-overlap">
+    <!-- 顶部期次切换台（4 年份四等分与下方 4 季度 1:1 垂直对齐 + 年度整行条） -->
+    <view wx:if="{{years.length > 0 || quarterOptions.length > 0 || annualOption || extraOptions.length > 0}}" class="gov-card rpt-picker-card">
+      <view wx:if="{{years.length > 0}}" class="rpt-year-grid">
+        <view
+          wx:for="{{years}}"
+          wx:key="*this"
+          class="rpt-year-cell {{activeYear === item ? 'rpt-year-cell-active' : ''}}"
+          hover-class="tap-active"
+          data-year="{{item}}"
+          bindtap="onSelectYear"
+        >{{item}}年</view>
+      </view>
+
+      <!-- 4 季度四宫格分段栏 -->
+      <view wx:if="{{quarterOptions.length > 0}}" class="rpt-quarter-grid">
+        <view
+          wx:for="{{quarterOptions}}"
+          wx:key="value"
+          class="rpt-quarter-cell {{!item.available ? 'rpt-quarter-disabled' : (activePeriod === item.value ? 'rpt-quarter-active' : '')}}"
+          hover-class="{{item.available ? 'tap-active' : 'none'}}"
+          data-period="{{item.value}}"
+          data-disabled="{{!item.available}}"
+          bindtap="onSelectPeriod"
+        >
+          <view class="rpt-quarter-name">{{item.shortLabel}}</view>
+          <view wx:if="{{item.subText}}" class="gov-num rpt-quarter-sub {{activePeriod === item.value ? 'rpt-qsub-active' : (item.subIsAmber ? 'rpt-qsub-amber' : '')}}">{{item.subText}}</view>
+        </view>
+      </view>
+
+      <!-- 年度综合报告整行条 -->
+      <view
+        wx:if="{{annualOption}}"
+        class="rpt-annual-bar {{!annualOption.available ? 'rpt-annual-disabled' : (activePeriod === annualOption.value ? 'rpt-annual-active' : '')}}"
+        hover-class="{{annualOption.available ? 'tap-active' : 'none'}}"
+        data-period="{{annualOption.value}}"
+        data-disabled="{{!annualOption.available}}"
+        bindtap="onSelectPeriod"
+      >
+        <view class="rpt-annual-left">
+          <text class="rpt-annual-star {{activePeriod === annualOption.value ? 'rpt-star-active' : ''}}">★</text>
+          <text class="rpt-annual-label">{{annualOption.label}}</text>
+          <text wx:if="{{annualOption.subLabel}}" class="gov-num rpt-annual-sub {{activePeriod === annualOption.value ? 'rpt-asub-active' : ''}}">({{annualOption.subLabel}})</text>
+        </view>
+        <view
+          wx:if="{{annualOption.statusBadge}}"
+          class="rpt-annual-badge {{activePeriod === annualOption.value ? 'rpt-abadge-active' : (annualOption.isComplete ? 'rpt-abadge-done' : 'rpt-abadge-ongoing')}}"
+        >{{annualOption.statusBadge}}</view>
+      </view>
+
+      <!-- 兼容兜底：其他期次胶囊 -->
+      <scroll-view wx:if="{{extraOptions.length > 0}}" class="rpt-period-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
+        <view class="rpt-period-pills">
+          <view
+            wx:for="{{extraOptions}}"
+            wx:key="value"
+            class="rpt-year-chip {{activePeriod === item.value ? 'rpt-year-chip-active' : ''}}"
+            hover-class="tap-active"
+            data-period="{{item.value}}"
+            bindtap="onSelectPeriod"
+          >{{item.label}}</view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <!-- 首次加载骨架屏 -->
+    <block wx:if="{{loading && !hasData && !errorMsg}}">
+      <view class="skeleton-card">
+        <view class="skeleton-line sk-h36 sk-w80"></view>
+        <view class="skeleton-line sk-w55"></view>
+        <view class="skeleton-line sk-h120 sk-w100"></view>
+      </view>
+      <view class="skeleton-card">
+        <view class="skeleton-line sk-w45"></view>
+        <view class="skeleton-line sk-w95"></view>
+        <view class="skeleton-line sk-w85"></view>
+      </view>
+      <view class="skeleton-card">
+        <view class="skeleton-line sk-w50"></view>
+        <view class="skeleton-line sk-h120 sk-w100"></view>
+      </view>
+    </block>
+
+    <!-- 错误态 -->
+    <view wx:elif="{{errorMsg && !hasData}}" class="state-card">
+      <view class="state-icon state-icon-rose">!</view>
+      <view class="state-title">分析报告加载失败</view>
+      <view class="state-desc">{{errorMsg}}</view>
+      <view class="rpt-retry-wrap">
+        <button
+          class="btn-reset btn-primary btn-block"
+          hover-class="tap-active"
+          bindtap="onRetryTap"
+        >重新加载</button>
+      </view>
+    </view>
+
+    <!-- 1:1 Web A4 宋体公文白皮书画布 -->
+    <view wx:elif="{{hasData}}" class="a4-paper rpt-paper">
+      <!-- 公文封面抬头（宋体衬线大标题） -->
+      <view wx:if="{{header}}" class="doc-cover">
+        <view class="doc-cover-title">{{header.title}}</view>
+        <view class="doc-cover-rule"></view>
+        <view wx:if="{{header.subtitle}}" class="doc-cover-sub">{{header.subtitle}}</view>
+        <view class="doc-cover-meta">
+          <view class="doc-cover-meta-line">编制单位：{{orgName}}</view>
+          <view wx:if="{{header.periodLabel}}" class="doc-cover-meta-line">统计期次：{{header.periodLabel}}</view>
+          <view class="doc-cover-meta-line">报告日期：{{reportDateLabel}}</view>
+        </view>
+      </view>
+
+      <!-- 摘 要（1:1 复刻 ReportSummary：一级章标题 + 中性灰框 + 10+ 处古铜金高亮） -->
+      <view wx:if="{{summaryRich || abstractText}}" class="rpt-chapter">
+        <view class="doc-h2">摘 要</view>
+        <view wx:if="{{summaryRich}}" class="rpt-summary-box">
+          <view class="rpt-summary-p">
+            <text>本报告立足{{summaryRich.periodText}}对天门市</text>
+            <text class="data-highlight">{{summaryRich.totalCompanies}}家</text>
+            <text>重点工业企业的用工情况实时跟踪调查，结合乐业天门、天门直聘网等公共就业服务数据，对全市用工现状、产业特色、人才需求及发展趋势进行了系统分析。</text>
+          </view>
+          <view class="rpt-summary-p">
+            <text>调查显示，截至{{summaryRich.endLabel}}全市重点工业企业用工总规模达</text>
+            <text class="data-highlight">{{summaryRich.endEmployeesFmt}}人</text>
+            <block wx:if="{{summaryRich.hasAvg}}">
+              <text>（期内月均在岗</text>
+              <text class="data-highlight">{{summaryRich.avgEmployeesFmt}}人</text>
+              <text>）</text>
+            </block>
+            <text>。{{summaryRich.scopeText}}累计新招员工</text>
+            <text class="data-highlight">{{summaryRich.newHiresFmt}}人</text>
+            <block wx:if="{{summaryRich.hasResigned}}">
+              <text>，离职流失</text>
+              <text class="data-highlight">{{summaryRich.resignedFmt}}人</text>
+            </block>
+            <text>，{{summaryRich.netPrefix}}</text>
+            <text class="data-highlight">{{summaryRich.netAbsFmt}}人</text>
+            <text>，{{summaryRich.growthWord}}达</text>
+            <text class="data-highlight">{{summaryRich.growthAbsPct}}</text>
+            <block wx:if="{{summaryRich.hasYoy}}">
+              <text>，较上年同期{{summaryRich.yoyWord}}</text>
+              <text class="data-highlight">{{summaryRich.yoyAbsPct}}</text>
+            </block>
+            <block wx:if="{{summaryRich.shortageRate}}">
+              <text>，{{summaryRich.endLabel}}总体缺工率为</text>
+              <text class="data-highlight">{{summaryRich.shortageRate}}</text>
+            </block>
+            <text>。</text>
+          </view>
+          <view class="rpt-summary-p rpt-summary-last">
+            <text>按照“一主两新三支撑”产业布局，六大重点产业共吸纳就业超过</text>
+            <text class="data-highlight">{{summaryRich.topIndustriesShare}}%</text>
+            <text>。{{summaryRich.townText}}作为主要产业集聚区，合计吸纳就业占比达</text>
+            <text class="data-highlight">{{summaryRich.topTownsShare}}%</text>
+            <text>。{{summaryRich.seasonalTheme ? ' ' + summaryRich.seasonalTheme : ''}}</text>
+          </view>
+        </view>
+        <view wx:else class="rpt-summary-box">
+          <view class="rpt-abstract-text">{{abstractText}}</view>
+        </view>
+      </view>
+
+      <!-- 一、总体概况 -->
+      <view wx:if="{{overview}}" class="rpt-chapter">
+        <view class="doc-h2">一、总体概况</view>
+
+        <!-- 6 张白底淡蓝框指标卡（新招/净增/同比 3 项统一古铜金高亮） -->
+        <view class="rpt-ov-grid">
+          <view class="rpt-ov-card">
+            <view class="rpt-ov-label">调查企业数</view>
+            <view class="gov-num rpt-ov-val rpt-tone-navy">{{overview.totalCompaniesFmt}}</view>
+            <view class="rpt-ov-unit">家</view>
+          </view>
+          <view class="rpt-ov-card">
+            <view class="rpt-ov-label">{{overview.endLabel}}在岗规模</view>
+            <view class="gov-num rpt-ov-val rpt-tone-navy">{{overview.endEmployeesFmt}}</view>
+            <view class="rpt-ov-unit">月均 {{overview.avgEmployeesFmt}} 人</view>
+          </view>
+          <view class="rpt-ov-card">
+            <view class="rpt-ov-label">{{overview.scopeText}}新招人数</view>
+            <view class="gov-num rpt-ov-val rpt-tone-bronze">{{overview.totalNewHiresFmt}}</view>
+            <view class="rpt-ov-unit">流失 {{overview.totalResignedFmt}} 人</view>
+          </view>
+          <view class="rpt-ov-card">
+            <view class="rpt-ov-label">{{overview.endLabel}}缺工率</view>
+            <view class="gov-num rpt-ov-val rpt-tone-navy">{{overview.shortageRate}}</view>
+            <view class="rpt-ov-unit">紧缺度</view>
+          </view>
+          <view class="rpt-ov-card">
+            <view class="rpt-ov-label">较{{overview.baseLabel}}净增长</view>
+            <view class="gov-num rpt-ov-val rpt-tone-bronze">{{overview.netGrowthSigned}}</view>
+            <view class="rpt-ov-unit">人（{{overview.growthRateSigned}}）</view>
+          </view>
+          <view class="rpt-ov-card">
+            <view class="rpt-ov-label">同比变化率</view>
+            <view class="gov-num rpt-ov-val {{overview.hasYoy ? 'rpt-tone-bronze' : 'rpt-tone-navy'}}">{{overview.yoyDisplay}}</view>
+            <view class="rpt-ov-unit">{{overview.yoySub}}</view>
+          </view>
+        </view>
+
+        <view class="doc-p">
+          <text>{{titleScope}}，天门市重点工业企业用工市场总体保持{{overview.growthToneWord}}态势。{{overview.scopeText}}累计新招员工</text>
+          <text class="doc-strong gov-num">{{overview.totalNewHiresFmt}}</text>
+          <text>人，较{{overview.baseLabel}}{{overview.netGrowthPositive ? '净增长' : '减少'}}</text>
+          <text class="doc-strong gov-num">{{overview.netGrowthAbsFmt}}</text>
+          <text>人</text>
+          <block wx:if="{{overview.hasYoy}}">
+            <text>，较上年同期{{overview.yoyPositive ? '增长' : '回落'}}</text>
+            <text class="doc-strong gov-num">{{overview.yoyAbsPct}}</text>
+          </block>
+          <text>。从数据来看，企业用工规模{{overview.growthPositive ? '稳步巩固，显示出我市工业经济发展的良好韧性。' : '出现阶段性波动，需持续关注重点企业订单与用工需求变化。'}}</text>
+        </view>
+
+        <!-- 表1：分季度用工核心指标对比（年度/多季报告展示） -->
+        <view wx:if="{{quarterlyRows.length > 0}}" class="rpt-block">
+          <view class="rpt-table-head-bar">
+            <view class="doc-h3">表1：{{activeYear}}年分季度用工核心指标对比</view>
+            <text class="rpt-scroll-hint">← 左右滑动查看8列 →</text>
+          </view>
+          <scroll-view class="rpt-table-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
+            <view class="doc-table rpt-wide-table">
+              <view class="doc-thead">
+                <view class="doc-tr">
+                  <view class="doc-td rpt-q-col-name">季度期次</view>
+                  <view class="doc-td rpt-q-col-span">月份</view>
+                  <view class="doc-td doc-td-right rpt-q-col-num">季末在岗</view>
+                  <view class="doc-td doc-td-right rpt-q-col-num">季内月均</view>
+                  <view class="doc-td doc-td-right rpt-q-col-num">累计新招</view>
+                  <view class="doc-td doc-td-right rpt-q-col-num">累计流失</view>
+                  <view class="doc-td doc-td-right rpt-q-col-pct">缺工率</view>
+                  <view class="doc-td doc-td-right rpt-q-col-pct">环比</view>
+                </view>
+              </view>
+              <view class="doc-tbody">
+                <view
+                  wx:for="{{quarterlyRows}}"
+                  wx:key="key"
+                  class="doc-tr {{index % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+                >
+                  <view class="doc-td rpt-q-col-name rpt-td-bold">
+                    <text>{{item.label}}</text>
+                    <text wx:if="{{!item.isComplete}}" class="rpt-ongoing-tag">进行中</text>
+                  </view>
+                  <view class="doc-td rpt-q-col-span rpt-td-muted">{{item.monthSpan}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-q-col-num rpt-tone-navy rpt-td-bold">{{item.endEmployeesFmt}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-q-col-num">{{item.avgEmployeesFmt}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-q-col-num rpt-tone-bronze rpt-td-bold">{{item.newHiresFmt}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-q-col-num">{{item.attritionFmt}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-q-col-pct">{{item.shortageRate}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-q-col-pct rpt-tone-navy rpt-td-bold">{{item.qoqText}}</view>
+                </view>
+              </view>
+            </view>
+          </scroll-view>
+        </view>
+      </view>
+
+      <!-- 二、月度趋势分析（纯折线图1 + 双色柱图2 + 月份点选明细条） -->
+      <view wx:if="{{lineTrendSvg || barTrendSvg || trendParas.length > 0}}" class="rpt-chapter">
+        <view class="doc-h2">二、月度趋势分析</view>
+
+        <view wx:if="{{lineTrendSvg}}" class="rpt-block">
+          <view class="doc-h3">图1：{{titleScope}}员工总数变化趋势</view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" src="{{lineTrendSvg}}" mode="widthFix" />
+          </view>
+        </view>
+
+        <view wx:if="{{barTrendSvg}}" class="rpt-block">
+          <view class="doc-h3">图2：{{titleScope}}招聘与流失对比</view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" src="{{barTrendSvg}}" mode="widthFix" />
+          </view>
+        </view>
+
+        <!-- 月份点选明细条（补齐静态 SVG Tooltip 交互） -->
+        <view wx:if="{{trendMonths.length > 0}}" class="rpt-month-inspect">
+          <view wx:if="{{selectedTrendPoint}}" class="rpt-inspect-readout">
+            <text class="rpt-inspect-m">{{selectedTrendPoint.month}}</text>
+            <text class="rpt-inspect-kv">在岗 <text class="gov-num rpt-tone-navy rpt-td-bold">{{selectedTrendPoint.totalFmt}}</text>人</text>
+            <text class="rpt-inspect-sep">·</text>
+            <text class="rpt-inspect-kv">新招 <text class="gov-num rpt-tone-navy rpt-td-bold">{{selectedTrendPoint.newHiresFmt}}</text></text>
+            <text class="rpt-inspect-sep">·</text>
+            <text class="rpt-inspect-kv">流失 <text class="gov-num rpt-tone-bronze rpt-td-bold">{{selectedTrendPoint.attritionFmt}}</text></text>
+          </view>
+          <scroll-view class="rpt-inspect-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
+            <view class="rpt-inspect-pills">
+              <view
+                wx:for="{{trendMonths}}"
+                wx:key="month"
+                class="rpt-inspect-pill {{selectedTrendIdx === index ? 'rpt-inspect-pill-active' : ''}}"
+                hover-class="tap-active"
+                data-index="{{index}}"
+                bindtap="onSelectTrendMonth"
+              >{{item.month}}</view>
+            </view>
+          </scroll-view>
+        </view>
+
+        <view wx:if="{{trendPeakInfo}}" class="doc-p">
+          <text>从月度趋势来看，{{titleScope}}内在岗用工高点出现在</text>
+          <text class="doc-strong">{{trendPeakInfo.peakEmpMonth}}</text>
+          <text>（达</text>
+          <text class="doc-strong gov-num">{{trendPeakInfo.peakEmpFmt}}</text>
+          <text>人）</text>
+          <block wx:if="{{trendPeakInfo.hasPeakHire}}">
+            <text>，单月招聘峰值出现在</text>
+            <text class="doc-strong">{{trendPeakInfo.peakHireMonth}}</text>
+            <text>（新招</text>
+            <text class="doc-strong gov-num">{{trendPeakInfo.peakHireFmt}}</text>
+            <text>人）。</text>
+          </block>
+          <text wx:else>。</text>
+          <text>结合流失波动规律，建议在关键节点前置开展职业素养与技能提升培训，增强员工稳定性。</text>
+        </view>
+        <block wx:elif="{{trendParas.length > 0}}">
+          <view wx:for="{{trendParas}}" wx:key="*this" class="doc-p">{{item}}</view>
+        </block>
+      </view>
+
+      <!-- 三、行业分布分析 -->
+      <view wx:if="{{distDonutSvg || distRows.length > 0}}" class="rpt-chapter">
+        <view class="doc-h2">三、行业分布分析</view>
+
+        <view wx:if="{{distDonutSvg}}" class="rpt-block">
+          <view class="doc-h3">图3：各行业用工占比</view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" src="{{distDonutSvg}}" mode="widthFix" />
+          </view>
+        </view>
+
+        <view wx:if="{{distRows.length > 0}}" class="rpt-block">
+          <view class="doc-h3">各行业用工详情</view>
+          <view class="doc-table">
+            <view class="doc-thead">
+              <view class="doc-tr">
+                <view class="doc-td rpt-col-grow">行业</view>
+                <view class="doc-td doc-td-right rpt-col-val">用工规模（人）</view>
+                <view class="doc-td doc-td-right rpt-col-pct">占比</view>
+              </view>
+            </view>
+            <view class="doc-tbody">
+              <view
+                wx:for="{{distRows}}"
+                wx:key="name"
+                class="doc-tr {{index % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+              >
+                <view class="doc-td rpt-col-grow rpt-td-bold">{{item.name}}</view>
+                <view class="doc-td doc-td-right gov-num rpt-col-val">{{item.valueFmt}}</view>
+                <view class="doc-td doc-td-right gov-num rpt-col-pct rpt-tone-navy">{{item.percentage}}%</view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{distTop1}}" class="doc-p">
+          <text>从行业分布来看，</text>
+          <text class="doc-strong">{{distTop1.name}}</text>
+          <text>产业在岗规模达 </text>
+          <text class="doc-strong gov-num">{{distTop1.valueFmt}}</text>
+          <text> 人（占比 {{distTop1.percentage}}%），位居首位</text>
+          <block wx:if="{{distTop2}}">
+            <text>；</text>
+            <text class="doc-strong">{{distTop2.name}}</text>
+            <text>产业以 </text>
+            <text class="doc-strong gov-num">{{distTop2.valueFmt}}</text>
+            <text> 人（占比 {{distTop2.percentage}}%）紧随其后。</text>
+          </block>
+          <text wx:else>。</text>
+          <text>传统优势产业与新兴产业协同发力，产业就业结构持续优化。</text>
+        </view>
+        <block wx:elif="{{distParas.length > 0}}">
+          <view wx:for="{{distParas}}" wx:key="*this" class="doc-p">{{item}}</view>
+        </block>
+      </view>
+
+      <!-- 四、“一主两新三支撑”产业详细用工分析 -->
+      <view wx:if="{{industryCards.length > 0}}" class="rpt-chapter">
+        <view class="doc-h2">四、“一主两新三支撑”产业详细用工分析</view>
+        <view class="doc-p">{{industryIntro}}</view>
+
+        <view wx:for="{{industryCards}}" wx:for-item="ind" wx:key="name" class="doc-ind-card">
+          <view class="doc-ind-bar" style="background-color: {{ind.color}};"></view>
+          <view class="rpt-ind-head">
+            <view class="rpt-ind-title-box">
+              <view class="rpt-ind-title">{{ind.idx}}. {{ind.name}}产业用工分析</view>
+              <view class="rpt-ind-cat-pill" style="background-color: {{ind.color}};">{{ind.category}} · {{ind.companyCount}}家企业</view>
+            </view>
+          </view>
+
+          <!-- 4 格核心指标盒 -->
+          <view class="doc-metric-grid">
+            <view class="rpt-ind-metric">
+              <view class="gov-num rpt-ind-mval rpt-tone-navy">{{ind.avgEmployeesFmt}}</view>
+              <view class="rpt-ind-mlabel">月均用工（人）</view>
+            </view>
+            <view class="rpt-ind-metric">
+              <view class="gov-num rpt-ind-mval rpt-tone-steel">{{ind.growthRateSigned}}</view>
+              <view class="rpt-ind-mlabel">较{{(overview && overview.baseLabel) || '年初'}}增长率</view>
+            </view>
+            <view class="rpt-ind-metric">
+              <view class="gov-num rpt-ind-mval rpt-tone-bronze">{{ind.totalNewHiresFmt}}</view>
+              <view class="rpt-ind-mlabel">{{(overview && overview.scopeText) || '本期'}}新招（人）</view>
+            </view>
+            <view class="rpt-ind-metric">
+              <view class="gov-num rpt-ind-mval rpt-tone-navy">{{ind.netGrowthSigned}}</view>
+              <view class="rpt-ind-mlabel">净增长（人）</view>
+            </view>
+          </view>
+
+          <!-- 该产业月度用工柱状图 + 峰值/期末注脚 -->
+          <view wx:if="{{ind.chartSvg}}" class="rpt-ind-subblock">
+            <view class="rpt-ind-subhead">{{ind.name}}产业月度用工趋势</view>
+            <view class="doc-chart-frame">
+              <image class="doc-svg-img" src="{{ind.chartSvg}}" mode="widthFix" />
+            </view>
+            <view wx:if="{{ind.chartFootText}}" class="gov-num rpt-ind-foot">{{ind.chartFootText}}</view>
+          </view>
+
+          <!-- 该产业重点企业用工明细表（动态口径列头 + 点击行直达企业档案） -->
+          <view wx:if="{{ind.topCompanies.length > 0}}" class="rpt-ind-subblock">
+            <view class="rpt-ind-subhead-row">
+              <text class="rpt-ind-subhead">{{ind.name}}产业重点企业用工情况（前 5 家）</text>
+              <text class="rpt-tap-hint">点击企业看档案 ›</text>
+            </view>
+            <scroll-view class="rpt-table-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
+              <view class="doc-table rpt-ind-table">
+                <view class="doc-thead">
+                  <view class="doc-tr">
+                    <view class="doc-td rpt-c-col-name">企业名称</view>
+                    <view class="doc-td doc-td-right rpt-c-col-num">{{(overview && overview.endLabel) || '期末'}}在岗</view>
+                    <view class="doc-td doc-td-right rpt-c-col-num">{{(overview && overview.scopeText) || '本期'}}新招</view>
+                    <view class="doc-td doc-td-right rpt-c-col-num">{{(overview && overview.scopeText) || '本期'}}流失</view>
+                    <view class="doc-td doc-td-right rpt-c-col-num">{{(overview && overview.endLabel) || '期末'}}急缺</view>
+                  </view>
+                </view>
+                <view class="doc-tbody">
+                  <view
+                    wx:for="{{ind.topCompanies}}"
+                    wx:for-item="comp"
+                    wx:for-index="cIdx"
+                    wx:key="name"
+                    class="doc-tr {{cIdx % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+                    hover-class="tap-active"
+                    data-name="{{comp.name}}"
+                    bindtap="onOpenCompanyArchive"
+                  >
+                    <view class="doc-td rpt-c-col-name rpt-td-link">{{comp.name}}</view>
+                    <view class="doc-td doc-td-right gov-num rpt-c-col-num">{{comp.avgEmployeesFmt}}</view>
+                    <view class="doc-td doc-td-right gov-num rpt-c-col-num">{{comp.newHiresFmt}}</view>
+                    <view class="doc-td doc-td-right gov-num rpt-c-col-num">{{comp.attritionFmt}}</view>
+                    <view class="doc-td doc-td-right gov-num rpt-c-col-num rpt-tone-bronze rpt-td-bold">{{comp.vacancyFmt}}</view>
+                  </view>
+                </view>
+              </view>
+            </scroll-view>
+          </view>
+
+          <!-- 主要分布乡镇与小结 -->
+          <view wx:if="{{ind.topTownsText}}" class="rpt-ind-towns">
+            <text class="doc-strong">主要分布乡镇：</text>
+            <text>{{ind.topTownsText}}</text>
+          </view>
+          <view class="rpt-ind-note">{{ind.briefSummary}}</view>
+        </view>
+      </view>
+
+      <!-- 五、区域分布分析 -->
+      <view wx:if="{{townChartSvg || townRows.length > 0}}" class="rpt-chapter">
+        <view class="doc-h2">五、区域分布分析</view>
+
+        <view wx:if="{{townChartSvg}}" class="rpt-block">
+          <view class="doc-h3">各乡镇用工规模对比</view>
+          <view class="rpt-chart-sub">按{{(overview && overview.endLabel) || '期末'}}在岗用工人数排名的前10个乡镇</view>
+          <view class="doc-chart-frame">
+            <image class="doc-svg-img" src="{{townChartSvg}}" mode="widthFix" />
+          </view>
+        </view>
+
+        <view wx:if="{{townRows.length > 0}}" class="rpt-block">
+          <view class="doc-h3">重点乡镇用工详情</view>
+          <view class="doc-table">
+            <view class="doc-thead">
+              <view class="doc-tr">
+                <view class="doc-td rpt-col-grow">乡镇</view>
+                <view class="doc-td doc-td-right rpt-col-sm">企业数</view>
+                <view class="doc-td doc-td-right rpt-col-val">{{(overview && overview.endLabel) || '期末'}}在岗</view>
+                <view class="doc-td doc-td-right rpt-col-pct">占比</view>
+              </view>
+            </view>
+            <view class="doc-tbody">
+              <view
+                wx:for="{{townRows}}"
+                wx:key="name"
+                class="doc-tr {{index % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+              >
+                <view class="doc-td rpt-col-grow rpt-td-bold">{{item.name}}</view>
+                <view class="doc-td doc-td-right gov-num rpt-col-sm">{{item.companies}}</view>
+                <view class="doc-td doc-td-right gov-num rpt-col-val">{{item.employeesFmt}}</view>
+                <view class="doc-td doc-td-right gov-num rpt-col-pct rpt-tone-navy">{{item.percentage}}%</view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{townTop1}}" class="doc-p">
+          <text>从区域分布来看，</text>
+          <text class="doc-strong">{{townTop1.name}}</text>
+          <text>以 {{townTop1.companies}} 家企业、{{(overview && overview.endLabel) || '期末'}} {{townTop1.employeesFmt}} 人的用工规模位居首位，占全市用工的 {{townTop1.percentage}}%。</text>
+          <block wx:if="{{townTop2}}">
+            <text class="doc-strong">{{townTop2.name}}</text>
+            <text>位居第二，拥有 {{townTop2.companies}} 家企业，{{(overview && overview.endLabel) || '期末'}}用工 {{townTop2.employeesFmt}} 人。</text>
+          </block>
+        </view>
+        <block wx:elif="{{townParas.length > 0}}">
+          <view wx:for="{{townParas}}" wx:key="*this" class="doc-p">{{item}}</view>
+        </block>
+      </view>
+
+      <!-- 六、人才需求分析 -->
+      <view class="rpt-chapter">
+        <view class="doc-h2">六、人才需求分析</view>
+
+        <view wx:if="{{talentRows.length === 0}}" class="rpt-empty-doc-box">当期监测企业暂未上报分类岗位缺编明细。</view>
+        <block wx:else>
+          <view wx:if="{{talentDonutSvg}}" class="rpt-block">
+            <view class="doc-h3">图6：{{(overview && overview.endLabel) || '期末'}}急缺岗位类型分布</view>
+            <view class="doc-chart-frame">
+              <image class="doc-svg-img" src="{{talentDonutSvg}}" mode="widthFix" />
+            </view>
+          </view>
+
+          <view class="rpt-block">
+            <view class="doc-h3">表4：{{(overview && overview.endLabel) || '期末'}}急缺岗位统计</view>
+            <view class="doc-table">
+              <view class="doc-thead">
+                <view class="doc-tr">
+                  <view class="doc-td rpt-col-grow">岗位类型</view>
+                  <view class="doc-td doc-td-right rpt-col-sm">需求人数</view>
+                  <view class="doc-td doc-td-right rpt-col-pct">占比</view>
+                  <view wx:if="{{hasTalentSalary}}" class="doc-td doc-td-right rpt-col-val">样本均薪</view>
+                </view>
+              </view>
+              <view class="doc-tbody">
+                <view
+                  wx:for="{{talentRows}}"
+                  wx:key="type"
+                  class="doc-tr {{index % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+                >
+                  <view class="doc-td rpt-col-grow rpt-td-bold">{{item.type}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-col-sm rpt-tone-bronze rpt-td-bold">{{item.countFmt}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-col-pct">{{item.percentage}}%</view>
+                  <view wx:if="{{hasTalentSalary}}" class="doc-td doc-td-right gov-num rpt-col-val rpt-td-muted">{{item.avgSalaryText}}</view>
+                </view>
+                <view class="doc-tr doc-tr-total">
+                  <view class="doc-td rpt-col-grow">合计</view>
+                  <view class="doc-td doc-td-right gov-num rpt-col-sm">{{talentTotalShortageFmt}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-col-pct">100%</view>
+                  <view wx:if="{{hasTalentSalary}}" class="doc-td doc-td-right rpt-col-val">—</view>
+                </view>
+              </view>
+            </view>
+          </view>
+
+          <view wx:if="{{plannedRecruitmentFmt}}" class="rpt-planned-banner">
+            <text class="rpt-planned-label">下阶段企业计划招募人数合计：</text>
+            <text class="gov-num rpt-planned-val">{{plannedRecruitmentFmt}} 人</text>
+          </view>
+        </block>
+
+        <view class="doc-p">
+          <text>从人才需求结构来看，</text>
+          <text class="doc-strong">普工</text>
+          <text>需求依然占据主体地位，反映出重点制造产业的用工特性。</text>
+          <text class="doc-strong">技工</text>
+          <text>需求紧随其后，表明企业对技能型人才的需求日益迫切。管理及其他岗位的需求相对平稳。</text>
+        </view>
+      </view>
+
+      <!-- 七、结论与建议（GB/T 9704 白纸首行缩进 2 字符公文直排，严格只读） -->
+      <view class="rpt-chapter">
+        <view class="doc-h2-row">
+          <view class="doc-h2">七、结论与建议</view>
+          <text wx:if="{{conclusion && conclusion.hasStored}}" class="badge {{conclusion.statusBadgeClass}} rpt-conc-badge">{{conclusion.statusBadgeText}}</text>
+        </view>
+
+        <block wx:if="{{conclusion && conclusion.hasStored}}">
+          <view wx:if="{{conclusion.updatedByName || conclusion.updatedAtLabel}}" class="rpt-conc-audit">
+            <text wx:if="{{conclusion.updatedByName}}">审定：{{conclusion.updatedByName}}</text>
+            <text wx:if="{{conclusion.updatedAtLabel}}">{{conclusion.updatedAtLabel}}</text>
+          </view>
+
+          <view wx:if="{{conclusion.conclusions.length > 0}}" class="rpt-conc-block">
+            <view class="doc-conclusion-sub">（一）主要结论</view>
+            <view
+              wx:for="{{conclusion.conclusions}}"
+              wx:key="title"
+              class="doc-indent-item"
+            >
+              <text>{{index + 1}}. </text>
+              <text class="doc-strong">{{item.title}}</text>
+              <text> {{item.content}}</text>
+            </view>
+          </view>
+
+          <view wx:if="{{conclusion.suggestions.length > 0}}" class="rpt-conc-block">
+            <view class="doc-conclusion-sub">（二）对策建议</view>
+            <view
+              wx:for="{{conclusion.suggestions}}"
+              wx:key="title"
+              class="doc-indent-item"
+            >
+              <text>{{index + 1}}. </text>
+              <text class="doc-strong">{{item.title}}</text>
+              <text> {{item.content}}</text>
+            </view>
+          </view>
+        </block>
+
+        <view wx:else class="rpt-pending-box">
+          <view class="rpt-pending-badge-row">
+            <text class="badge badge-slate">待审定发布</text>
+          </view>
+          <view class="rpt-pending-text">本期研判结论与对策建议待 PC 端审定发布，以上为当期客观监测数据摘要。</view>
+        </view>
+
+        <!-- 正式两行公文编制与数据来源落款 -->
+        <view class="doc-sign-footer">
+          <view>{{orgName}} 编制</view>
+          <view>数据来源：{{titleScope}}全市重点工业企业用工直报监测数据库</view>
+        </view>
+      </view>
+
+      <!-- 公文底栏说明 -->
+      <view class="rpt-paper-footer">— 内部监测资料 · 注意保存（{{orgName}}编制） —</view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,646 @@
+.gov-brief {
+  padding-bottom: 28rpx;
+  box-sizing: border-box;
+}
+
+.brief-sync-tag {
+  font-size: 24rpx;
+  color: #DBEAFE;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background-color: rgba(255, 255, 255, 0.14);
+  font-weight: 500;
+  box-sizing: border-box;
+}
+
+.brief-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.brief-month-badge {
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background-color: rgba(16, 185, 129, 0.22);
+  border: 2rpx solid rgba(110, 231, 183, 0.42);
+  color: #D1FAE5;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+/* 4 年份一行四等分并排 + 乡镇筛选条 */
+.brief-filter-card {
+  padding: 20rpx 22rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  box-sizing: border-box;
+}
+
+.brief-year-cell {
+  background-color: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  color: #334155;
+  box-sizing: border-box;
+}
+
+.brief-year-cell-active {
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
+  border-color: #1D4ED8;
+  color: #FFFFFF;
+  box-shadow: 0 4rpx 12rpx rgba(29, 78, 216, 0.22);
+}
+
+.brief-town-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+  padding-top: 14rpx;
+  border-top: 2rpx solid #F1F5F9;
+  box-sizing: border-box;
+}
+
+.brief-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  height: 60rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background-color: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  max-width: 440rpx;
+}
+
+.brief-picker-active {
+  background-color: #EFF6FF;
+  border-color: #BFDBFE;
+}
+
+.brief-picker-label {
+  font-size: 24rpx;
+  color: #64748B;
+  flex-shrink: 0;
+}
+
+.brief-picker-val {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: #1E3A8A;
+}
+
+.brief-picker-caret {
+  font-size: 24rpx;
+  color: #64748B;
+  flex-shrink: 0;
+}
+
+.brief-locked-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  height: 60rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background-color: #EFF6FF;
+  border: 2rpx solid #DBEAFE;
+}
+
+.brief-locked-val {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: #1E3A8A;
+}
+
+.brief-reset-btn {
+  margin-left: auto;
+  height: 56rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1D4ED8;
+  background-color: #EFF6FF;
+  border: 2rpx solid #BFDBFE;
+  flex-shrink: 0;
+}
+
+/* 三大区块序号头（对齐 Web GovSectionHeader） */
+.brief-chap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 6rpx 4rpx 0;
+}
+
+.brief-chap-left {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.brief-chap-num {
+  min-width: 48rpx;
+  height: 44rpx;
+  padding: 0 10rpx;
+  border-radius: 12rpx;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
+  color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.brief-chap-title {
+  font-size: 31rpx;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.brief-chap-sub {
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.brief-drill-link {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #1D4ED8;
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  background-color: #EFF6FF;
+  flex-shrink: 0;
+}
+
+.brief-head-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.brief-sub-mt {
+  margin-top: 6rpx;
+}
+
+/* 骨架屏尺寸辅助 */
+.sk-w45 { width: 45%; }
+.sk-w50 { width: 50%; }
+.sk-w55 { width: 55%; }
+.sk-w70 { width: 70%; }
+.sk-w75 { width: 75%; }
+.sk-w90 { width: 90%; }
+.sk-w100 { width: 100%; }
+.sk-h48 { height: 48rpx; }
+.sk-h160 { height: 220rpx; }
+.sk-kpi { padding: 28rpx 24rpx; }
+
+.brief-retry-wrap {
+  width: 280rpx;
+  margin: 28rpx auto 0;
+}
+
+/* 温和口径回退提示 */
+.brief-fallback-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 14rpx;
+  background-color: #FFFBEB;
+  border: 2rpx solid #FDE68A;
+  border-radius: 20rpx;
+  padding: 20rpx 24rpx;
+}
+
+.brief-fallback-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 999rpx;
+  background-color: #F59E0B;
+  margin-top: 12rpx;
+  flex-shrink: 0;
+}
+
+.brief-fallback-text {
+  font-size: 24rpx;
+  color: #92400E;
+  line-height: 1.55;
+}
+
+/* 管理员单行紧凑直报调度条 */
+.brief-prog-strip {
+  padding: 18rpx 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  box-sizing: border-box;
+}
+
+.brief-prog-strip-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.brief-prog-tag {
+  height: 40rpx;
+  padding: 0 14rpx;
+  flex-shrink: 0;
+}
+
+.brief-prog-summary {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #0F172A;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brief-prog-link {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #1D4ED8;
+  flex-shrink: 0;
+}
+
+/* 核心 2x2 主指标白卡 & 2x2 辅指标白卡 */
+.brief-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18rpx;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.brief-kpi-card {
+  padding: 26rpx 24rpx;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.brief-kpi-label {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.brief-kpi-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6rpx;
+  margin-top: 10rpx;
+}
+
+.brief-kpi-num {
+  font-size: 44rpx;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.15;
+}
+
+.brief-kpi-unit {
+  font-size: 25rpx;
+  color: #64748B;
+}
+
+.brief-kpi-sub {
+  font-size: 24rpx;
+  color: #64748B;
+  margin-top: 10rpx;
+}
+
+.brief-sub-card {
+  padding: 24rpx;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.brief-sub-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.brief-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 999rpx;
+  flex-shrink: 0;
+}
+
+.dot-emerald { background-color: #10B981; }
+.dot-amber { background-color: #F59E0B; }
+.dot-blue { background-color: #2563EB; }
+.dot-rose { background-color: #E11D48; }
+.dot-slate { background-color: #64748B; }
+
+.brief-sub-label {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #475569;
+}
+
+.brief-sub-val-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6rpx;
+  margin-top: 10rpx;
+}
+
+.brief-sub-val {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.2;
+}
+
+.brief-sub-desc {
+  font-size: 24rpx;
+  color: #64748B;
+  margin-top: 8rpx;
+}
+
+/* 语义色 */
+.tone-blue { color: #1D4ED8; }
+.tone-emerald { color: #047857; }
+.tone-amber { color: #B45309; }
+.tone-rose { color: #BE123C; }
+.tone-muted { color: #64748B; }
+
+/* 通用卡片内容区 */
+.brief-section-card {
+  padding: 28rpx;
+  box-sizing: border-box;
+}
+
+.brief-mode-seg {
+  margin-bottom: 14rpx;
+}
+
+.brief-chart-frame {
+  margin-top: 8rpx;
+}
+
+.brief-trend-detail {
+  margin-top: 18rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 18rpx;
+  background-color: #F8FAFC;
+}
+
+.brief-trend-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 12rpx;
+}
+
+.brief-trend-month {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: #1E3A8A;
+}
+
+.brief-trend-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10rpx;
+}
+
+.brief-trend-kv {
+  display: flex;
+  flex-direction: column;
+}
+
+.brief-trend-k {
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.brief-trend-v {
+  font-size: 28rpx;
+  font-weight: 700;
+  margin-top: 4rpx;
+}
+
+.brief-month-scroll {
+  margin-top: 18rpx;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.brief-month-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 4rpx 2rpx;
+}
+
+.brief-month-pill {
+  flex-shrink: 0;
+}
+
+/* TOP 5 紧凑双指标排行条 */
+.brief-bar-head {
+  align-items: center;
+}
+
+.brief-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.brief-bar-rank {
+  width: 38rpx;
+  height: 38rpx;
+  border-radius: 10rpx;
+  background-color: #EFF6FF;
+  color: #1E3A8A;
+  font-size: 24rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.brief-bar-name {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: #0F172A;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brief-bar-meta {
+  font-size: 24rpx;
+  color: #64748B;
+  flex-shrink: 0;
+}
+
+.brief-policy-badge,
+.brief-shortage-pill {
+  height: 38rpx;
+  padding: 0 12rpx;
+  flex-shrink: 0;
+}
+
+.brief-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
+.brief-bar-emp {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+/* 三大重点榜单（带语义左色边） */
+.brief-rank-card {
+  border-left-width: 8rpx;
+}
+
+.rank-border-rose { border-left-color: #E11D48; }
+.rank-border-amber { border-left-color: #F59E0B; }
+.rank-border-emerald { border-left-color: #059669; }
+
+.brief-rank-list {
+  margin-top: 18rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.brief-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 22rpx 6rpx;
+  border-bottom: 2rpx solid #F1F5F9;
+}
+
+.brief-rank-row:last-child {
+  border-bottom: none;
+  padding-bottom: 4rpx;
+}
+
+.brief-rank-no {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 14rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rank-no-rose {
+  background-color: #FFF1F2;
+  color: #BE123C;
+}
+
+.rank-no-amber {
+  background-color: #FFFBEB;
+  color: #B45309;
+}
+
+.rank-no-emerald {
+  background-color: #ECFDF5;
+  color: #047857;
+}
+
+.rank-no-slate {
+  background-color: #F1F5F9;
+  color: #475569;
+}
+
+.brief-rank-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.brief-rank-title-row {
+  display: flex;
+  align-items: center;
+}
+
+.brief-rank-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #0F172A;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brief-rank-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 6rpx;
+  min-width: 0;
+}
+
+.brief-rank-policy {
+  height: 36rpx;
+  padding: 0 12rpx;
+  flex-shrink: 0;
+}
+
+.brief-rank-sub {
+  font-size: 24rpx;
+  color: #64748B;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brief-rank-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.brief-rank-metric {
+  font-size: 27rpx;
+  font-weight: 700;
+}
+
+.brief-rank-submetric {
+  font-size: 24rpx;
+  font-weight: 600;
+  margin-top: 4rpx;
+}
+
+.brief-rank-arrow {
+  font-size: 24rpx;
+  color: #2563EB;
+  margin-top: 4rpx;
+}
+
+.brief-empty-inline {
+  padding: 40rpx 16rpx 16rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: #64748B;
+}

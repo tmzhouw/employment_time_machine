@@ -16,6 +16,7 @@ import {
     CheckCircle2,
     AlertTriangle,
     X,
+    Smartphone,
 } from 'lucide-react';
 import {
     resetManagerPassword,
@@ -24,6 +25,7 @@ import {
     changeAdminPassword,
     resetAdminPassword,
     toggleUserActive,
+    unbindUserWeChat,
 } from './actions';
 
 const ENT_PAGE_SIZE = 20;
@@ -262,6 +264,22 @@ export default function AccountsClient({
         });
     };
 
+    const requestUnbindWeChat = (userId: string, targetName: string, roleLabel: string) => {
+        openConfirmDialog({
+            title: '解绑微信小程序身份',
+            subtitle: '解除「天门用工监测」小程序一对一微信号绑定',
+            targetLabel: targetName,
+            targetRole: roleLabel,
+            description: `确认解除「${targetName}」与当前微信号的绑定关系？解绑后原微信将无法静默免登，持有人可在新手机微信重新登录绑定。`,
+            confirmText: '确认解绑微信',
+            tone: 'amber',
+            onConfirm: async () => {
+                await unbindUserWeChat(userId);
+                return `已解除「${targetName}」的微信小程序绑定`;
+            },
+        });
+    };
+
     const filteredEnterprises = useMemo(() => {
         const kw = entSearch.trim();
         if (!kw) return enterprises || [];
@@ -428,6 +446,11 @@ export default function AccountsClient({
                                                 />
                                                 {v.is_active ? '启用中' : '已停用'}
                                             </span>
+                                            {v.wx_bound && (
+                                                <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                                    <Smartphone className="w-3 h-3" /> 已绑微信
+                                                </span>
+                                            )}
                                         </p>
                                         <p
                                             className="gov-num text-xs text-slate-500 mt-1"
@@ -439,6 +462,17 @@ export default function AccountsClient({
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
+                                        {v.wx_bound && (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    requestUnbindWeChat(v.id, v.username, '决策查阅账号')
+                                                }
+                                                className="text-xs px-2.5 py-1 rounded-full font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
+                                            >
+                                                解绑微信
+                                            </button>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={() => requestToggleActive(v, '决策查阅账号')}
@@ -547,6 +581,11 @@ export default function AccountsClient({
                                                 />
                                                 {m.is_active ? '启用中' : '已停用'}
                                             </span>
+                                            {m.wx_bound && (
+                                                <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                                    <Smartphone className="w-3 h-3" /> 已绑微信
+                                                </span>
+                                            )}
                                         </p>
                                         <p
                                             className="gov-num text-xs text-slate-500 mt-1"
@@ -558,6 +597,17 @@ export default function AccountsClient({
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
+                                        {m.wx_bound && (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    requestUnbindWeChat(m.id, m.username, '乡镇专员账号')
+                                                }
+                                                className="text-xs px-2.5 py-1 rounded-full font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
+                                            >
+                                                解绑微信
+                                            </button>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={() => requestToggleActive(m, '乡镇专员账号')}
@@ -664,17 +714,24 @@ export default function AccountsClient({
                                             {e.username}
                                         </td>
                                         <td className="px-4 py-3.5">
-                                            {e.is_active ? (
-                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                                    启用
-                                                </span>
-                                            ) : (
-                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                                                    停用
-                                                </span>
-                                            )}
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                {e.is_active ? (
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                                        启用
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                                                        停用
+                                                    </span>
+                                                )}
+                                                {e.wx_bound && (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                                        <Smartphone className="w-3 h-3" /> 已绑微信
+                                                    </span>
+                                                )}
+                                            </div>
                                         </td>
                                         <td
                                             className="gov-num px-4 py-3.5 text-slate-500 text-xs"
@@ -683,20 +740,37 @@ export default function AccountsClient({
                                             {formatLoginTime(e.last_login, '从未登录')}
                                         </td>
                                         <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    requestResetPassword({
-                                                        roleLabel: '企业直报账号',
-                                                        targetName: `${e.companyName}（${e.username}）`,
-                                                        action: () => resetEnterprisePassword(e.id),
-                                                    })
-                                                }
-                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 transition-colors cursor-pointer whitespace-nowrap"
-                                            >
-                                                <KeyRound className="w-3.5 h-3.5 shrink-0" />
-                                                重置密码
-                                            </button>
+                                            <div className="inline-flex items-center gap-1.5">
+                                                {e.wx_bound && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            requestUnbindWeChat(
+                                                                e.id,
+                                                                `${e.companyName}（${e.username}）`,
+                                                                '企业直报账号'
+                                                            )
+                                                        }
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer whitespace-nowrap"
+                                                    >
+                                                        解绑微信
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        requestResetPassword({
+                                                            roleLabel: '企业直报账号',
+                                                            targetName: `${e.companyName}（${e.username}）`,
+                                                            action: () => resetEnterprisePassword(e.id),
+                                                        })
+                                                    }
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 transition-colors cursor-pointer whitespace-nowrap"
+                                                >
+                                                    <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                                                    重置密码
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
@@ -819,11 +893,16 @@ export default function AccountsClient({
                                         className="px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-blue-50/40 transition-colors"
                                     >
                                         <div className="min-w-0">
-                                            <p className="font-semibold text-slate-900 flex items-center gap-2 text-sm">
+                                            <p className="font-semibold text-slate-900 flex items-center gap-2 text-sm flex-wrap">
                                                 <span className="truncate">{a.username}</span>
                                                 <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold shrink-0">
                                                     市级总管
                                                 </span>
+                                                {a.wx_bound && (
+                                                    <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                                                        <Smartphone className="w-3 h-3" /> 已绑微信
+                                                    </span>
+                                                )}
                                             </p>
                                             <p
                                                 className="gov-num text-xs text-slate-500 mt-1"
@@ -834,25 +913,38 @@ export default function AccountsClient({
                                                     : '从未登录'}
                                             </p>
                                         </div>
-                                        {!isCurrent ? (
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    requestResetPassword({
-                                                        roleLabel: '市级总管',
-                                                        targetName: a.username,
-                                                        action: () => resetAdminPassword(a.id),
-                                                    })
-                                                }
-                                                className="text-xs text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 px-2.5 py-1 rounded-full font-semibold transition-colors shrink-0 cursor-pointer"
-                                            >
-                                                重置密码
-                                            </button>
-                                        ) : (
-                                            <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold shrink-0">
-                                                当前账号
-                                            </span>
-                                        )}
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            {a.wx_bound && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        requestUnbindWeChat(a.id, a.username, '市级总管')
+                                                    }
+                                                    className="text-xs px-2.5 py-1 rounded-full font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
+                                                >
+                                                    解绑微信
+                                                </button>
+                                            )}
+                                            {!isCurrent ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        requestResetPassword({
+                                                            roleLabel: '市级总管',
+                                                            targetName: a.username,
+                                                            action: () => resetAdminPassword(a.id),
+                                                        })
+                                                    }
+                                                    className="text-xs text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 px-2.5 py-1 rounded-full font-semibold transition-colors shrink-0 cursor-pointer"
+                                                >
+                                                    重置密码
+                                                </button>
+                                            ) : (
+                                                <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold shrink-0">
+                                                    当前账号
+                                                </span>
+                                            )}
+                                        </div>
                                     </li>
                                 );
                             })}

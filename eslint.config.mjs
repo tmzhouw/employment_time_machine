@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "reference_bundle.js",
     "scripts/**",
+    "miniprogram/**",
     "*.js",
   ]),
 ]);

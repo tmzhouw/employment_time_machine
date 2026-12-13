@@ -40,6 +40,8 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set in .env}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_API_BASE: ${DEEPSEEK_API_BASE:-https://api.deepseek.com}
+      WX_MP_APP_ID: ${WX_MP_APP_ID:-}
+      WX_MP_APP_SECRET: ${WX_MP_APP_SECRET:-}
       PORT: 3000
     ports:
       - "3000:3000"

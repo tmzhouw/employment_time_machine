@@ -1,0 +1,23 @@
+{
+  "pages": [
+    "pages/launch/index",
+    "pages/login/index",
+    "pages/password/index",
+    "pages/enterprise/main/index",
+    "pages/gov/home/index",
+    "pages/gov/archive/index",
+    "pages/account/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#1E3A8A",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "天门用工监测",
+    "backgroundColor": "#F8FAFC",
+    "backgroundColorTop": "#1E3A8A",
+    "backgroundColorBottom": "#F8FAFC",
+    "backgroundTextStyle": "light"
+  },
+  "lazyCodeLoading": "requiredComponents",
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

@@ -1,0 +1,484 @@
+<view class="ge-wrap {{isLibraryMode ? 'ge-wrap-lib' : ''}}">
+  <!-- 顶部皇家蓝无缝品牌头（仅独立调度模式展示，全景企业库模式下由父容器统一呈现头部） -->
+  <view wx:if="{{!isLibraryMode}}" class="gov-hero">
+    <view class="gov-hero-top">
+      <text class="gov-hero-pill">{{townLocked && user.town ? user.town + ' · 辖区直报调度' : (showAdminWorkbench ? '移动调度 · 催报与审核' : '重点监测企业名录')}}</text>
+      <view class="gov-hero-acct ge-hero-acct" hover-class="tap-active" bindtap="onGoAccount">
+        <text>账号 ›</text>
+      </view>
+    </view>
+    <view class="gov-hero-title">{{showAdminWorkbench ? '直报调度与审核' : '监测企业名录'}}</view>
+    <view class="gov-hero-meta">
+      <block wx:if="{{adminSummary}}">
+        {{adminSummary.monthLabel}} 报送催报与月报审核 · 点击企业查看档案
+      </block>
+      <block wx:else>
+        {{hasLoadedOnce && !errorMsg ? '共 ' + total + ' 家重点监测企业 · 点击查看用工档案' : '重点工业样本企业档案与直报调度'}}
+      </block>
+    </view>
+  </view>
+
+  <view class="{{isLibraryMode ? 'gov-body ge-lib-body' : 'gov-body gov-hero-overlap'}}">
+    <!-- 管理员专属移动调度工作台（仅 dispatch 模式） -->
+    <view wx:if="{{!isLibraryMode && showAdminWorkbench && adminSummary}}" class="gov-card ge-dispatch-card">
+      <view class="gov-section-head">
+        <text class="gov-section-title">{{adminSummary.monthLabel}}填报调度</text>
+        <text class="badge {{adminSummary.completionPct >= 100 ? 'badge-emerald' : 'badge-blue'}} gov-num">{{adminSummary.completionLabel}}</text>
+      </view>
+
+      <!-- 填报进度条 -->
+      <view class="gov-bar-track ge-progress-track">
+        <view
+          wx:if="{{adminSummary.completionPct > 0}}"
+          class="gov-bar-fill {{adminSummary.completionPct >= 100 ? 'gov-bar-fill-emerald' : ''}}"
+          style="width: {{adminSummary.completionPct}}%;"
+        ></view>
+      </view>
+
+      <!-- 四格进度概览 -->
+      <view class="ge-stat-row">
+        <view class="ge-stat-item">
+          <text class="ge-stat-val gov-num">{{adminSummary.total}}</text>
+          <text class="ge-stat-label">应报企业</text>
+        </view>
+        <view class="ge-stat-item">
+          <text class="ge-stat-val ge-val-emerald gov-num">{{adminSummary.submitted}}</text>
+          <text class="ge-stat-label">当月已报</text>
+        </view>
+        <view
+          class="ge-stat-item"
+          hover-class="tap-active"
+          data-tab="unsubmitted"
+          bindtap="onSwitchTab"
+        >
+          <text class="ge-stat-val {{adminSummary.pending > 0 ? 'ge-val-amber' : 'ge-val-muted'}} gov-num">{{adminSummary.pending}}</text>
+          <text class="ge-stat-label">当月未报</text>
+        </view>
+        <view
+          class="ge-stat-item"
+          hover-class="tap-active"
+          data-tab="pending_review"
+          bindtap="onSwitchTab"
+        >
+          <text class="ge-stat-val {{adminSummary.pendingReviewCount > 0 ? 'ge-val-blue' : 'ge-val-muted'}} gov-num">{{adminSummary.pendingReviewCount}}</text>
+          <text class="ge-stat-label">待我审核</text>
+        </view>
+      </view>
+
+      <!-- 一键复制未报企业催报通知 -->
+      <view class="ge-dispatch-action">
+        <button
+          wx:if="{{adminSummary.pending > 0}}"
+          class="btn-amber btn-block ge-copy-btn"
+          hover-class="tap-active"
+          disabled="{{copyingNotice}}"
+          bindtap="onCopyUnsubmittedNotice"
+        >
+          {{copyingNotice ? '正在整理名单…' : '复制催报名单（' + adminSummary.pending + ' 家未报）'}}
+        </button>
+        <view wx:else class="ge-all-done-tip">
+          <text class="badge badge-emerald">已完成</text>
+          <text class="ge-all-done-text">本月应报企业已全部完成用工直报</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 管理员三段切换器（仅 dispatch 模式：待我审核 / 当月未报 / 全部企业） -->
+    <view wx:if="{{!isLibraryMode && showAdminWorkbench}}" class="gov-seg ge-seg">
+      <view
+        class="gov-seg-item {{activeTab === 'pending_review' ? 'gov-seg-active' : ''}}"
+        hover-class="tap-active"
+        data-tab="pending_review"
+        bindtap="onSwitchTab"
+      >
+        待我审核 ({{adminSummary ? adminSummary.pendingReviewCount : pendingReviews.length}})
+      </view>
+      <view
+        class="gov-seg-item {{activeTab === 'unsubmitted' ? 'gov-seg-active' : ''}}"
+        hover-class="tap-active"
+        data-tab="unsubmitted"
+        bindtap="onSwitchTab"
+      >
+        当月未报 ({{adminSummary ? adminSummary.pending : 0}})
+      </view>
+      <view
+        class="gov-seg-item {{activeTab === 'all' ? 'gov-seg-active' : ''}}"
+        hover-class="tap-active"
+        data-tab="all"
+        bindtap="onSwitchTab"
+      >
+        全部企业
+      </view>
+    </view>
+
+    <!-- 搜索与筛选区（企业库模式，或调度模式的全部企业 / 当月未报视图展示） -->
+    <view wx:if="{{isLibraryMode || activeTab !== 'pending_review'}}" class="ge-filter-block">
+      <view class="ge-search-box">
+        <view class="ge-search-icon"></view>
+        <input
+          class="ge-search-input"
+          type="text"
+          value="{{keyword}}"
+          placeholder="搜索企业名称关键词"
+          placeholder-class="ge-search-placeholder"
+          confirm-type="search"
+          bindinput="onKeywordInput"
+          bindconfirm="onSearchConfirm"
+        />
+        <view
+          wx:if="{{keyword}}"
+          class="ge-search-clear"
+          hover-class="tap-active"
+          bindtap="onClearKeyword"
+        >
+          清空
+        </view>
+      </view>
+
+      <view class="ge-filter-pills">
+        <!-- 乡镇筛选 -->
+        <view wx:if="{{townLocked}}" class="gov-pill gov-pill-active ge-pill-item">
+          辖区：{{user.town}}
+        </view>
+        <picker
+          wx:else
+          mode="selector"
+          range="{{townOptions}}"
+          value="{{townIndex}}"
+          bindchange="onTownChange"
+        >
+          <view class="gov-pill {{selectedTown ? 'gov-pill-active' : ''}} ge-pill-item" hover-class="tap-active">
+            {{selectedTown || '全部乡镇'}} ▾
+          </view>
+        </picker>
+
+        <!-- 行业筛选 -->
+        <picker
+          mode="selector"
+          range="{{industryOptions}}"
+          value="{{industryIndex}}"
+          bindchange="onIndustryChange"
+        >
+          <view class="gov-pill {{selectedIndustry ? 'gov-pill-active' : ''}} ge-pill-item" hover-class="tap-active">
+            {{selectedIndustry || '全部行业'}} ▾
+          </view>
+        </picker>
+
+        <!-- 高级筛选折叠入口（规模 / 缺工程度 / 排序） -->
+        <view
+          class="gov-pill {{advancedOpen || advancedActiveCount > 0 ? 'gov-pill-active' : ''}} ge-pill-item"
+          hover-class="tap-active"
+          bindtap="onToggleAdvanced"
+        >
+          高级筛选{{advancedActiveCount > 0 ? ' (' + advancedActiveCount + ')' : ''}} {{advancedOpen ? '▴' : '▾'}}
+        </view>
+
+        <!-- 一键重置筛选 -->
+        <view
+          wx:if="{{keyword || selectedTown || selectedIndustry || advancedActiveCount > 0}}"
+          class="ge-reset-pill"
+          hover-class="tap-active"
+          bindtap="onResetFilters"
+        >
+          重置筛选
+        </view>
+      </view>
+
+      <!-- 可折叠高级筛选面板 -->
+      <view wx:if="{{advancedOpen}}" class="gov-card ge-adv-panel">
+        <view class="ge-adv-group">
+          <text class="ge-adv-label">用工规模</text>
+          <view class="ge-adv-chips">
+            <view
+              wx:for="{{scaleOptions}}"
+              wx:key="key"
+              class="ge-adv-chip {{selectedScale === item.key ? 'ge-adv-chip-active' : ''}}"
+              hover-class="tap-active"
+              data-key="{{item.key}}"
+              bindtap="onSelectScale"
+            >
+              {{item.label}}
+            </view>
+          </view>
+        </view>
+
+        <view class="ge-adv-group">
+          <text class="ge-adv-label">缺工程度</text>
+          <view class="ge-adv-chips">
+            <view
+              wx:for="{{shortageOptions}}"
+              wx:key="key"
+              class="ge-adv-chip {{selectedShortage === item.key ? 'ge-adv-chip-active' : ''}}"
+              hover-class="tap-active"
+              data-key="{{item.key}}"
+              bindtap="onSelectShortage"
+            >
+              {{item.label}}
+            </view>
+          </view>
+        </view>
+
+        <view class="ge-adv-group">
+          <text class="ge-adv-label">列表排序</text>
+          <view class="ge-adv-chips">
+            <view
+              wx:for="{{sortOptions}}"
+              wx:key="key"
+              class="ge-adv-chip {{sortKey === item.key ? 'ge-adv-chip-active' : ''}}"
+              hover-class="tap-active"
+              data-key="{{item.key}}"
+              bindtap="onSelectSort"
+            >
+              {{item.label}}{{sortKey === item.key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''}}
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 企业库模式：筛选联动 4 格汇总卡 -->
+    <view wx:if="{{isLibraryMode && filterSummary && !loading && !errorMsg}}" class="ge-summary-grid">
+      <view class="gov-card ge-sum-card">
+        <text class="ge-sum-lbl">匹配企业</text>
+        <view class="ge-sum-val-line">
+          <text class="ge-sum-val ge-val-blue gov-num">{{filterSummary.totalCount}}</text>
+          <text class="ge-unit">家</text>
+        </view>
+      </view>
+      <view class="gov-card ge-sum-card">
+        <text class="ge-sum-lbl">合计在岗</text>
+        <view class="ge-sum-val-line">
+          <text class="ge-sum-val ge-val-emerald gov-num">{{filterSummary.totalEmployeesFormatted}}</text>
+          <text class="ge-unit">人</text>
+        </view>
+      </view>
+      <view class="gov-card ge-sum-card">
+        <text class="ge-sum-lbl">合计缺工</text>
+        <view class="ge-sum-val-line">
+          <text class="ge-sum-val {{filterSummary.totalShortage > 0 ? 'ge-val-amber' : ''}} gov-num">{{filterSummary.totalShortageFormatted}}</text>
+          <text class="ge-unit">人</text>
+        </view>
+      </view>
+      <view class="gov-card ge-sum-card">
+        <text class="ge-sum-lbl">企均流失率</text>
+        <view class="ge-sum-val-line">
+          <text class="ge-sum-val {{filterSummary.highTurnover ? 'ge-val-rose' : ''}} gov-num">{{filterSummary.avgTurnoverLabel}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 加载骨架屏 -->
+    <view wx:if="{{loading}}" class="ge-skeleton-list">
+      <view class="skeleton-card ge-skel-item">
+        <view class="skeleton-line ge-skel-title"></view>
+        <view class="skeleton-line ge-skel-meta"></view>
+        <view class="skeleton-line ge-skel-metrics"></view>
+      </view>
+      <view class="skeleton-card ge-skel-item">
+        <view class="skeleton-line ge-skel-title"></view>
+        <view class="skeleton-line ge-skel-meta"></view>
+        <view class="skeleton-line ge-skel-metrics"></view>
+      </view>
+      <view class="skeleton-card ge-skel-item">
+        <view class="skeleton-line ge-skel-title"></view>
+        <view class="skeleton-line ge-skel-meta"></view>
+        <view class="skeleton-line ge-skel-metrics"></view>
+      </view>
+    </view>
+
+    <!-- 请求异常重试态 -->
+    <view wx:elif="{{errorMsg}}" class="state-card ge-state-card">
+      <view class="state-icon state-icon-rose">!</view>
+      <view class="state-title">数据加载失败</view>
+      <view class="state-desc">{{errorMsg}}</view>
+      <button
+        class="btn-primary ge-retry-btn"
+        hover-class="tap-active"
+        bindtap="onRetryTap"
+      >
+        重新加载
+      </button>
+    </view>
+
+    <!-- 视图 A：待我审核快捷审核区 -->
+    <block wx:elif="{{!isLibraryMode && activeTab === 'pending_review'}}">
+      <view wx:if="{{pendingReviews.length === 0}}" class="state-card ge-state-card">
+        <view class="state-icon state-icon-emerald">✓</view>
+        <view class="state-title">暂无待审核月报</view>
+        <view class="state-desc">已报送的企业月报均已审定完成</view>
+      </view>
+
+      <view wx:else class="ge-review-list">
+        <view class="ge-list-meta-bar">
+          <text class="ge-list-meta-text">待审月报 {{pendingReviews.length}} 份 · 波动 ≥30% 标黄提示</text>
+        </view>
+
+        <view
+          wx:for="{{pendingReviews}}"
+          wx:key="key"
+          class="gov-card ge-review-card {{item.isHighFluctuation ? 'ge-review-card-warn' : ''}}"
+        >
+          <!-- 企业名与期次（点击可查档案） -->
+          <view
+            class="ge-review-head"
+            hover-class="tap-active"
+            data-company-id="{{item.companyId}}"
+            data-name="{{item.companyName}}"
+            bindtap="onOpenArchive"
+          >
+            <view class="ge-review-title-wrap">
+              <text class="ge-company-name">{{item.companyName}}</text>
+              <text class="ge-company-sub">{{item.town}} · {{item.industry}}{{item.updatedAtLabel ? ' · ' + item.updatedAtLabel : ''}}</text>
+            </view>
+            <text class="badge badge-blue ge-month-badge">{{item.monthLabel}}</text>
+          </view>
+
+          <!-- 异常波动琥珀提醒条 -->
+          <view wx:if="{{item.isHighFluctuation}}" class="ge-warn-banner">
+            <text class="ge-warn-dot">!</text>
+            <text class="ge-warn-text">在岗环比波动 {{item.fluctuationLabel}}，请重点核实</text>
+          </view>
+
+          <!-- 上期 -> 本期在岗对比 -->
+          <view class="ge-shift-box">
+            <view class="ge-shift-col">
+              <text class="ge-shift-label">上期在岗</text>
+              <text class="ge-shift-num gov-num">{{item.prevEmployeesFormatted}}<text class="ge-unit">人</text></text>
+            </view>
+            <view class="ge-shift-arrow">→</view>
+            <view class="ge-shift-col">
+              <text class="ge-shift-label">本期在岗</text>
+              <text class="ge-shift-num ge-shift-num-now gov-num">{{item.employeesFormatted}}<text class="ge-unit">人</text></text>
+            </view>
+            <view class="ge-shift-badge-wrap">
+              <text class="badge {{item.fluctuationBadgeClass}} gov-num">{{item.fluctuationLabel}}</text>
+            </view>
+          </view>
+
+          <!-- 新招 / 流失 / 急缺三项指标 -->
+          <view class="ge-review-metrics">
+            <view class="ge-metric-cell">
+              <text class="ge-metric-label">本期新招</text>
+              <text class="ge-metric-val ge-val-emerald gov-num">+{{item.recruitedFormatted}}</text>
+            </view>
+            <view class="ge-metric-cell">
+              <text class="ge-metric-label">本期流失</text>
+              <text class="ge-metric-val ge-val-rose gov-num">-{{item.resignedFormatted}}</text>
+            </view>
+            <view class="ge-metric-cell">
+              <text class="ge-metric-label">当期急缺</text>
+              <text class="ge-metric-val {{item.hasShortage ? 'ge-val-amber' : ''}} gov-num">{{item.shortageFormatted}}人</text>
+            </view>
+          </view>
+
+          <!-- 审核通过 / 退回重报双按钮 -->
+          <view class="ge-review-actions">
+            <button
+              class="btn-ghost ge-btn-reject"
+              hover-class="tap-active"
+              disabled="{{reviewingKey === item.key}}"
+              data-company-id="{{item.companyId}}"
+              data-report-month="{{item.reportMonth}}"
+              data-company-name="{{item.companyName}}"
+              bindtap="onRejectTap"
+            >
+              退回重报
+            </button>
+            <button
+              class="btn-primary ge-btn-approve"
+              hover-class="tap-active"
+              disabled="{{reviewingKey === item.key}}"
+              data-company-id="{{item.companyId}}"
+              data-report-month="{{item.reportMonth}}"
+              data-company-name="{{item.companyName}}"
+              data-month-label="{{item.monthLabel}}"
+              bindtap="onApproveTap"
+            >
+              {{reviewingKey === item.key ? '处理中…' : '审核通过'}}
+            </button>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 视图 B：全部企业 / 当月未报企业卡片列表 -->
+    <block wx:else>
+      <view wx:if="{{items.length === 0}}" class="state-card ge-state-card">
+        <view class="state-icon {{activeTab === 'unsubmitted' ? 'state-icon-emerald' : ''}}">{{activeTab === 'unsubmitted' ? '✓' : '企'}}</view>
+        <view class="state-title">{{activeTab === 'unsubmitted' ? '当月暂无未报企业' : '未找到匹配企业'}}</view>
+        <view class="state-desc">
+          {{keyword || selectedTown || selectedIndustry || advancedActiveCount > 0 ? '可清空关键词或放宽筛选条件' : (activeTab === 'unsubmitted' ? '筛选范围内企业均已完成本月直报' : '暂无重点监测企业记录')}}
+        </view>
+        <button
+          wx:if="{{keyword || selectedTown || selectedIndustry || advancedActiveCount > 0}}"
+          class="btn-ghost ge-retry-btn"
+          hover-class="tap-active"
+          bindtap="onResetFilters"
+        >
+          重置全部筛选
+        </button>
+      </view>
+
+      <view wx:else class="ge-company-list">
+        <view class="ge-list-meta-bar">
+          <text class="ge-list-meta-text">共 {{total}} 家企业{{activeTab === 'unsubmitted' ? '（当月未报）' : ''}}</text>
+          <text class="ge-list-meta-hint">点击查看档案</text>
+        </view>
+
+        <view
+          wx:for="{{items}}"
+          wx:key="companyId"
+          class="gov-card ge-company-card"
+          hover-class="tap-active"
+          data-company-id="{{item.companyId}}"
+          data-name="{{item.name}}"
+          bindtap="onOpenArchive"
+        >
+          <view class="ge-card-top">
+            <text class="ge-company-name">{{item.name}}</text>
+            <text class="badge {{item.statusBadgeClass}} ge-status-badge">{{item.statusLabel}}</text>
+          </view>
+
+          <view class="ge-card-tags">
+            <text class="ge-company-sub">{{item.town}} · {{item.industry}}</text>
+            <text wx:if="{{item.policyTag}}" class="badge badge-blue ge-policy-tag">{{item.policyTag}}</text>
+          </view>
+
+          <view class="ge-company-metrics">
+            <view class="ge-metric-cell">
+              <text class="ge-metric-label">在岗人数</text>
+              <text class="ge-metric-val gov-num">{{item.employeesFormatted}}<text class="ge-unit">人</text></text>
+            </view>
+            <view class="ge-metric-cell">
+              <text class="ge-metric-label">当期急缺</text>
+              <text class="ge-metric-val {{item.hasShortage ? 'ge-val-amber' : ''}} gov-num">{{item.shortageFormatted}}<text class="ge-unit">人</text></text>
+            </view>
+            <view class="ge-metric-cell">
+              <text class="ge-metric-label">流失率</text>
+              <text class="ge-metric-val {{item.highTurnover ? 'ge-val-amber' : ''}} gov-num">{{item.turnoverLabel}}</text>
+            </view>
+          </view>
+
+          <view class="ge-card-foot">
+            <text class="ge-foot-month">最新数据：{{item.latestMonthLabel}}</text>
+            <text class="ge-foot-link">企业档案 ›</text>
+          </view>
+        </view>
+
+        <!-- 分页加载更多 -->
+        <view class="ge-pager">
+          <button
+            wx:if="{{hasMore}}"
+            class="btn-ghost btn-block ge-load-more-btn"
+            hover-class="tap-active"
+            disabled="{{loadingMore}}"
+            bindtap="onLoadMore"
+          >
+            {{loadingMore ? '加载中…' : '加载更多企业'}}
+          </button>
+          <text wx:else class="ge-end-text">已展示全部 {{items.length}} 家企业</text>
+        </view>
+      </view>
+    </block>
+  </view>
+</view>

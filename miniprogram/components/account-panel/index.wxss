@@ -1,0 +1,117 @@
+.account-panel {
+  min-height: 100vh;
+  background-color: #F8FAFC;
+}
+
+.account-hero {
+  padding-bottom: 76rpx;
+}
+
+.account-profile-row {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.account-avatar {
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 30rpx;
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  border: 4rpx solid rgba(255, 255, 255, 0.25);
+  color: #FFFFFF;
+  font-size: 42rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 8rpx 20rpx rgba(15, 23, 42, 0.2);
+}
+
+.account-profile-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.account-username {
+  font-size: 36rpx;
+  line-height: 1.25;
+}
+
+.account-role-badge {
+  flex-shrink: 0;
+}
+
+.account-org-title {
+  margin-top: 10rpx;
+  font-size: 27rpx;
+  font-weight: 500;
+  color: #FFFFFF;
+}
+
+.account-org-meta {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: #BFDBFE;
+  line-height: 1.45;
+}
+
+.account-body {
+  padding-bottom: 40rpx;
+}
+
+.account-card-head {
+  padding: 28rpx 28rpx 8rpx;
+}
+
+.account-head-inner {
+  margin-bottom: 8rpx;
+}
+
+.account-cell-val {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: #1E293B;
+  text-align: right;
+  max-width: 380rpx;
+  word-break: break-all;
+}
+
+.account-danger-label {
+  color: #BE123C !important;
+}
+
+.account-danger-desc {
+  color: #E11D48 !important;
+  opacity: 0.85;
+}
+
+.account-danger-arrow {
+  border-color: #E11D48;
+}
+
+.account-footer {
+  margin-top: 28rpx;
+  text-align: center;
+  padding: 16rpx 12rpx 24rpx;
+}
+
+.account-footer-org {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #475569;
+}
+
+.account-footer-meta {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #94A3B8;
+}

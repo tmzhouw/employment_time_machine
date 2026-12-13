@@ -1,0 +1,15 @@
+{
+  "navigationBarTitleText": "总体概况",
+  "navigationBarBackgroundColor": "#1E3A8A",
+  "navigationBarTextStyle": "white",
+  "backgroundColorTop": "#1E3A8A",
+  "backgroundColorBottom": "#F8FAFC",
+  "backgroundTextStyle": "light",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "gov-brief": "/components/gov-brief/index",
+    "gov-panorama": "/components/gov-panorama/index",
+    "gov-report": "/components/gov-report/index",
+    "gov-enterprise": "/components/gov-enterprise/index"
+  }
+}

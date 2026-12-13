@@ -3,6 +3,7 @@
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { getPgPool } from '@/lib/db';
 import { getSession, maskPhone, type UserRole } from '@/lib/auth';
+import { ensureMpAuthColumns, clearUserOpenId } from '@/lib/miniprogram-auth';
 import { writeAuditLog } from '@/lib/audit';
 import bcrypt from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
@@ -74,28 +75,30 @@ export async function getAccountData() {
 
     const pool = getPgPool();
     if (pool) {
+        await ensureMpAuthColumns();
         const [managersRes, viewersRes, enterprisesRes, adminsRes] = await Promise.all([
             pool.query(
-                `SELECT id, username, town, is_active, last_login FROM auth_users WHERE role = 'TOWN_ADMIN' ORDER BY created_at DESC`
+                `SELECT id, username, town, is_active, last_login, (wx_openid IS NOT NULL) AS wx_bound FROM auth_users WHERE role = 'TOWN_ADMIN' ORDER BY created_at DESC`
             ),
             pool.query(
-                `SELECT id, username, is_active, last_login FROM auth_users WHERE role = 'GOV_VIEWER' ORDER BY created_at DESC`
+                `SELECT id, username, is_active, last_login, (wx_openid IS NOT NULL) AS wx_bound FROM auth_users WHERE role = 'GOV_VIEWER' ORDER BY created_at DESC`
             ),
             pool.query(
-                `SELECT u.id, u.username, u.is_active, u.last_login, u.company_id, c.name AS company_name
+                `SELECT u.id, u.username, u.is_active, u.last_login, u.company_id, (u.wx_openid IS NOT NULL) AS wx_bound, c.name AS company_name
                  FROM auth_users u
                  LEFT JOIN companies c ON u.company_id = c.id
                  WHERE u.role = 'ENTERPRISE'
                  ORDER BY u.created_at DESC`
             ),
             pool.query(
-                `SELECT id, username, is_active, last_login FROM auth_users WHERE role = 'SUPER_ADMIN' ORDER BY created_at DESC`
+                `SELECT id, username, is_active, last_login, (wx_openid IS NOT NULL) AS wx_bound FROM auth_users WHERE role = 'SUPER_ADMIN' ORDER BY created_at DESC`
             ),
         ]);
 
         const normalizeDate = (rows: any[]) =>
             rows.map(r => ({
                 ...r,
+                wx_bound: Boolean(r.wx_bound),
                 last_login: r.last_login instanceof Date ? r.last_login.toISOString() : r.last_login,
             }));
 
@@ -114,25 +117,25 @@ export async function getAccountData() {
     const [managersResp, viewersResp, enterprisesResp, adminsResp] = await Promise.all([
         supabaseAdmin
             .from('auth_users')
-            .select('id, username, is_active, last_login')
+            .select('*')
             .eq('role', 'TOWN_ADMIN')
             .order('created_at', { ascending: false }),
 
         supabaseAdmin
             .from('auth_users')
-            .select('id, username, is_active, last_login')
+            .select('*')
             .eq('role', 'GOV_VIEWER')
             .order('created_at', { ascending: false }),
 
         supabaseAdmin
             .from('auth_users')
-            .select('id, username, is_active, last_login, company_id')
+            .select('*')
             .eq('role', 'ENTERPRISE')
             .order('created_at', { ascending: false }),
 
         supabaseAdmin
             .from('auth_users')
-            .select('id, username, is_active, last_login')
+            .select('*')
             .eq('role', 'SUPER_ADMIN')
             .order('created_at', { ascending: false }),
     ]);
@@ -142,10 +145,20 @@ export async function getAccountData() {
     if (enterprisesResp.error) throw new Error(enterprisesResp.error.message);
     if (adminsResp.error) throw new Error(adminsResp.error.message);
 
-    const managers = managersResp.data || [];
-    const viewers = viewersResp.data || [];
-    const enterprises = enterprisesResp.data || [];
-    const admins = adminsResp.data || [];
+    const sanitizeUser = (r: any) => ({
+        id: r.id,
+        username: r.username,
+        town: r.town ?? null,
+        is_active: r.is_active,
+        last_login: r.last_login,
+        company_id: r.company_id ?? null,
+        wx_bound: Boolean(r.wx_openid),
+    });
+
+    const managers = (managersResp.data || []).map(sanitizeUser);
+    const viewers = (viewersResp.data || []).map(sanitizeUser);
+    const enterprises = (enterprisesResp.data || []).map(sanitizeUser);
+    const admins = (adminsResp.data || []).map(sanitizeUser);
 
     const companyIds = enterprises.map(e => e.company_id).filter(Boolean);
     let companyMap = new Map<string, string>();
@@ -423,6 +436,24 @@ export async function resetAdminPassword(userId: string) {
         action: 'RESET_PASSWORD',
         targetUserId: userId,
         details: { action: 'Force reset to 123456', role: 'SUPER_ADMIN' },
+    });
+
+    revalidatePath('/admin/accounts');
+    return { success: true };
+}
+
+export async function unbindUserWeChat(userId: string) {
+    const session = await getSession();
+    if (!session || session.user.role !== 'SUPER_ADMIN') {
+        throw new Error('只有市级总管可以解绑账号微信');
+    }
+
+    await clearUserOpenId(userId);
+    await writeAuditLog({
+        adminId: session.user.id,
+        action: 'UNBIND_WECHAT',
+        targetUserId: userId,
+        details: { action: 'Admin force unbind WeChat openid' },
     });
 
     revalidatePath('/admin/accounts');

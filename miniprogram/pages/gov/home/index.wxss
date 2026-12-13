@@ -1,0 +1,27 @@
+.gov-home-shell {
+  min-height: 100vh;
+  background-color: #F8FAFC;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.gov-tab-pill-wrap {
+  width: 72rpx;
+  height: 46rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.16s ease;
+  box-sizing: border-box;
+}
+
+.gov-tab-active .gov-tab-pill-wrap {
+  background-color: #EFF6FF;
+}
+
+.gov-tab-svg {
+  width: 38rpx;
+  height: 38rpx;
+  display: block;
+}

@@ -8,7 +8,11 @@ import {
 } from '@/lib/session-utils';
 import { isUserSessionValid } from '@/lib/security-guard';
 
-const PUBLIC_PATHS = ['/login', '/robots.txt', '/api/health', '/api/auth/session', '/api/logout'];
+const PUBLIC_PATHS = ['/login', '/robots.txt', '/api/health', '/api/auth/session', '/api/logout', '/api/mp'];
+
+function isWeChatDomainVerifyFile(pathname: string): boolean {
+    return /^\/MP_verify_[A-Za-z0-9_-]+\.txt$/i.test(pathname);
+}
 
 function isPublicPath(pathname: string): boolean {
     return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -35,10 +39,11 @@ export async function proxy(request: NextRequest) {
         );
     }
 
-    // 放行静态资源与 Next 内部路径
+    // 放行静态资源、微信业务域名校验文件与 Next 内部路径
     if (
         pathname.startsWith('/_next') ||
         pathname.startsWith('/favicon.ico') ||
+        isWeChatDomainVerifyFile(pathname) ||
         /\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?)$/i.test(pathname)
     ) {
         return NextResponse.next();

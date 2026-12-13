@@ -112,6 +112,22 @@ const actionMap: Record<string, ActionMeta> = {
         label: '重生成报告结论',
         badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
     },
+    BIND_WECHAT: {
+        label: '绑定微信小程序',
+        badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    },
+    UNBIND_WECHAT: {
+        label: '解绑微信小程序',
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    },
+    MP_SUBMIT_REPORT: {
+        label: '小程序月报直报',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    },
+    DB_MIGRATION: {
+        label: '数据库结构迁移',
+        badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    },
 };
 
 const DETAIL_KEY_LABELS: Record<string, string> = {
@@ -133,6 +149,13 @@ const DETAIL_KEY_LABELS: Record<string, string> = {
     count: '计数',
     limit: '限额',
     payload: '变更载荷',
+    channel: '认证渠道',
+    selfUnbind: '本人解绑',
+    employeesTotal: '在岗总人数',
+    recruitedNew: '本月新招',
+    resignedTotal: '本月流失',
+    shortageTotal: '急缺总人数',
+    plannedRecruitment: '计划招聘人数',
 };
 
 const auditTimeFormatter = new Intl.DateTimeFormat('zh-CN', {

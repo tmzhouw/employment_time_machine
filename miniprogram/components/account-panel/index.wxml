@@ -1,0 +1,136 @@
+<view class="account-panel">
+  <!-- 无缝政务蓝个人身份头 -->
+  <view class="gov-hero account-hero">
+    <view class="account-profile-row">
+      <view class="account-avatar">{{avatarChar}}</view>
+      <view class="account-profile-info">
+        <view class="account-name-row">
+          <text class="gov-hero-title account-username">{{displayName}}</text>
+          <view class="badge {{roleBadgeClass}} account-role-badge">
+            {{roleLabel}}
+          </view>
+        </view>
+        <view class="gov-hero-meta account-org-title">{{orgTitle}}</view>
+        <view wx:if="{{orgMeta}}" class="account-org-meta">{{orgMeta}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="gov-body gov-hero-overlap account-body">
+    <!-- 身份与绑定信息卡 -->
+    <view class="gov-card gov-card-flush">
+      <view class="account-card-head">
+        <view class="gov-section-head account-head-inner">
+          <view class="gov-section-title">身份档案</view>
+          <view class="gov-section-sub">账号基础信息</view>
+        </view>
+      </view>
+      <view class="gov-cell-group">
+        <view class="gov-cell">
+          <view class="gov-cell-main">
+            <view class="gov-cell-label">
+              {{isEnterprise ? '所属企业' : '所属辖区'}}
+            </view>
+            <view wx:if="{{orgMeta}}" class="gov-cell-desc">{{orgMeta}}</view>
+          </view>
+          <view class="gov-cell-right">
+            <text class="account-cell-val">{{orgTitle}}</text>
+          </view>
+        </view>
+
+        <view wx:if="{{isEnterprise && contactPerson}}" class="gov-cell">
+          <view class="gov-cell-main">
+            <view class="gov-cell-label">登记联络员</view>
+          </view>
+          <view class="gov-cell-right">
+            <text class="account-cell-val">{{contactPerson}}</text>
+          </view>
+        </view>
+
+        <view class="gov-cell">
+          <view class="gov-cell-main">
+            <view class="gov-cell-label">登录账号</view>
+          </view>
+          <view class="gov-cell-right">
+            <text class="account-cell-val gov-num">{{displayName}}</text>
+          </view>
+        </view>
+
+        <view class="gov-cell">
+          <view class="gov-cell-main">
+            <view class="gov-cell-label">微信免密绑定</view>
+            <view class="gov-cell-desc">绑定后打开小程序自动核验进入</view>
+          </view>
+          <view class="gov-cell-right">
+            <view class="badge {{wechatBadgeClass}}">{{wechatStatusText}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 账号安全与操作卡 -->
+    <view class="gov-card gov-card-flush">
+      <view class="account-card-head">
+        <view class="gov-section-head account-head-inner">
+          <view class="gov-section-title">安全与操作</view>
+          <view class="gov-section-sub">密码与设备管理</view>
+        </view>
+      </view>
+      <view class="gov-cell-group">
+        <view
+          class="gov-cell"
+          hover-class="tap-active"
+          bindtap="goChangePassword"
+        >
+          <view class="gov-cell-main">
+            <view class="gov-cell-label">修改登录密码</view>
+            <view class="gov-cell-desc">建议定期更换，保障账号安全</view>
+          </view>
+          <view class="gov-cell-right">
+            <view class="gov-cell-arrow"></view>
+          </view>
+        </view>
+
+        <view
+          class="gov-cell"
+          hover-class="tap-active"
+          bindtap="handleLogout"
+        >
+          <view class="gov-cell-main">
+            <view class="gov-cell-label">退出当前账号</view>
+            <view class="gov-cell-desc">清除本机登录状态</view>
+          </view>
+          <view class="gov-cell-right">
+            <view class="gov-cell-arrow"></view>
+          </view>
+        </view>
+
+        <view
+          class="gov-cell"
+          hover-class="tap-active"
+          bindtap="handleUnbindWeChat"
+        >
+          <view class="gov-cell-main">
+            <view class="gov-cell-label account-danger-label">
+              解绑本微信并退出
+            </view>
+            <view class="gov-cell-desc account-danger-desc">
+              解除本微信号自动免密关联，换机或交接时使用
+            </view>
+          </view>
+          <view class="gov-cell-right">
+            <view class="gov-cell-arrow account-danger-arrow"></view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 主管单位与版本标识 -->
+    <view class="account-footer">
+      <view class="account-footer-org">{{orgName}}</view>
+      <view class="account-footer-meta">
+        {{platformName}} · {{versionLabel}}
+      </view>
+    </view>
+  </view>
+</view>
