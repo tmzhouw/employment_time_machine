@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
+import { verifyPasswordAsync, hashPasswordAsync } from '@/lib/bcrypt-worker';
 import { requireMpUser } from '@/lib/mp-guard';
+import { revokeAllUserSessions, invalidateUserSessionCache } from '@/lib/security-guard';
 import { getPgPool } from '@/lib/db';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { writeAuditLog } from '@/lib/audit';
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
                     { status: 400 }
                 );
             }
-            const matched = await bcrypt.compare(currentPassword, userRow.password_hash);
+            const matched = await verifyPasswordAsync(currentPassword, userRow.password_hash);
             if (!matched) {
                 return NextResponse.json(
                     { error: '当前密码不正确，请核对后重试' },
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        const passwordHash = await bcrypt.hash(newPassword, 10);
+        const passwordHash = await hashPasswordAsync(newPassword, 10);
         const pool = getPgPool();
 
         if (pool) {
@@ -121,6 +122,10 @@ export async function POST(request: NextRequest) {
             }
         }
 
+        // 改密后立即吊销全部旧会话并失效 15s 会话缓存，确保旧 Token 立即返回 401
+        await revokeAllUserSessions(user.id);
+        invalidateUserSessionCache(user.id);
+
         await writeAuditLog({
             adminId: user.id,
             action: 'MP_CHANGE_PASSWORD',
@@ -133,7 +138,7 @@ export async function POST(request: NextRequest) {
             },
         });
 
-        return NextResponse.json({ success: true });
+        return NextResponse.json({ success: true, reloginRequired: true });
     } catch (err: any) {
         return NextResponse.json(
             { error: err?.message || '修改密码失败，请稍后重试' },

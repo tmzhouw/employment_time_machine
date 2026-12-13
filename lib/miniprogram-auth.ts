@@ -15,7 +15,12 @@ import {
     type SessionPayload,
     type UserRole,
 } from './session-utils';
-import { registerUserSession, isUserSessionValid } from './security-guard';
+import {
+    registerUserSession,
+    isUserSessionValid,
+    invalidateUserSessionCache,
+    revokeAllUserSessions,
+} from './security-guard';
 
 const MP_SESSION_DURATION_SECONDS = 30 * 24 * 60 * 60; // 30 days
 const SSO_TICKET_TTL_MS = 45 * 1000; // 45 seconds, strictly single-use
@@ -317,10 +322,16 @@ export async function bindOpenIdToUser(
     const pool = getPgPool();
     if (pool) {
         await ensureMpAuthColumns();
-        await pool.query(
-            'UPDATE auth_users SET wx_openid = NULL, wx_bound_at = NULL WHERE wx_openid = $1 AND id <> $2',
+        const displaced = await pool.query(
+            'UPDATE auth_users SET wx_openid = NULL, wx_bound_at = NULL WHERE wx_openid = $1 AND id <> $2 RETURNING id',
             [openid, user.id]
         );
+        for (const row of displaced.rows || []) {
+            if (row?.id) {
+                await revokeAllUserSessions(String(row.id));
+                invalidateUserSessionCache(String(row.id));
+            }
+        }
         await pool.query(
             'UPDATE auth_users SET wx_openid = $1, wx_bound_at = NOW() WHERE id = $2',
             [openid, user.id]
@@ -329,11 +340,18 @@ export async function bindOpenIdToUser(
     }
 
     try {
-        await supabaseAdmin
+        const { data: displacedRows } = await supabaseAdmin
             .from('auth_users')
             .update({ wx_openid: null, wx_bound_at: null })
             .eq('wx_openid', openid)
-            .neq('id', user.id);
+            .neq('id', user.id)
+            .select('id');
+        for (const row of displacedRows || []) {
+            if (row?.id) {
+                await revokeAllUserSessions(String(row.id));
+                invalidateUserSessionCache(String(row.id));
+            }
+        }
         const { error } = await supabaseAdmin
             .from('auth_users')
             .update({ wx_openid: openid, wx_bound_at: new Date().toISOString() })
@@ -353,6 +371,7 @@ export async function clearUserOpenId(userId: string): Promise<void> {
             'UPDATE auth_users SET wx_openid = NULL, wx_bound_at = NULL WHERE id = $1',
             [userId]
         );
+        invalidateUserSessionCache(userId);
         return;
     }
     try {
@@ -362,6 +381,8 @@ export async function clearUserOpenId(userId: string): Promise<void> {
             .eq('id', userId);
     } catch {
         // Ignore if column absent on un-migrated cloud DB
+    } finally {
+        invalidateUserSessionCache(userId);
     }
 }
 

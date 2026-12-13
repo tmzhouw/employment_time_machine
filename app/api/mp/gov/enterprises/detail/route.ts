@@ -3,21 +3,95 @@ import {
     requireMpGovUser,
     canAccessCompanyInScope,
     resolveCompanyContactPhone,
+    resolveEffectiveTown,
     formatMonthLabel,
     parseShortageDetail,
+    buildWeakEtag,
+    isIfNoneMatchHit,
+    createNotModifiedResponse,
+    jsonWithEtag,
 } from '@/lib/mp-guard';
+import { isAdminRole } from '@/lib/session-utils';
 import { getIndustryPolicyMeta } from '@/lib/constants';
+import { getDataVersion, getCompanySnapshotMap } from '@/lib/data';
 import { getPgPool, normalizeDateOnly } from '@/lib/db';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 
 const UUID_REGEX =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+async function fetchCompanyById(id: string): Promise<any | null> {
+    const pool = getPgPool();
+    if (pool) {
+        const res = await pool.query(
+            `SELECT id, name, town, industry, contact_person, contact_phone, manager_id
+             FROM companies
+             WHERE id = $1::uuid AND name NOT ILIKE 'Security Test Corp%'
+             LIMIT 1`,
+            [id]
+        );
+        return res.rows[0] || null;
+    }
+    const { data } = await supabaseAdmin
+        .from('companies')
+        .select('id, name, town, industry, contact_person, contact_phone, manager_id')
+        .eq('id', id)
+        .not('name', 'ilike', 'Security Test Corp%')
+        .maybeSingle();
+    return data || null;
+}
+
+async function fetchCompanyByName(name: string): Promise<any | null> {
+    const pool = getPgPool();
+    if (pool) {
+        const res = await pool.query(
+            `SELECT id, name, town, industry, contact_person, contact_phone, manager_id
+             FROM companies
+             WHERE name = $1 AND name NOT ILIKE 'Security Test Corp%'
+             LIMIT 1`,
+            [name]
+        );
+        return res.rows[0] || null;
+    }
+    const { data } = await supabaseAdmin
+        .from('companies')
+        .select('id, name, town, industry, contact_person, contact_phone, manager_id')
+        .eq('name', name)
+        .not('name', 'ilike', 'Security Test Corp%')
+        .maybeSingle();
+    return data || null;
+}
+
+async function fetchCompanyReportsDesc(companyId: string): Promise<any[]> {
+    const pool = getPgPool();
+    if (pool) {
+        const rRes = await pool.query(
+            `SELECT report_month, employees_total, recruited_new, resigned_total,
+                    shortage_total, shortage_detail, planned_recruitment,
+                    salary_general, salary_tech, salary_mgmt, status
+             FROM monthly_reports
+             WHERE company_id = $1::uuid
+             ORDER BY report_month DESC`,
+            [companyId]
+        );
+        return rRes.rows || [];
+    }
+    const { data } = await supabaseAdmin
+        .from('monthly_reports')
+        .select(
+            'report_month, employees_total, recruited_new, resigned_total, shortage_total, shortage_detail, planned_recruitment, salary_general, salary_tech, salary_mgmt, status'
+        )
+        .eq('company_id', companyId)
+        .order('report_month', { ascending: false });
+    return data || [];
+}
+
 export async function GET(request: NextRequest) {
     const auth = await requireMpGovUser(request);
     if (!auth.ok) return auth.response;
 
     const { user } = auth;
+    const canReview = isAdminRole(user.role);
 
     try {
         const sp = request.nextUrl.searchParams;
@@ -33,49 +107,67 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        const pool = getPgPool();
-        let company: any = null;
+        const isValidUuid = Boolean(companyId && UUID_REGEX.test(companyId));
+        let resolvedCompanyId: string | null = isValidUuid ? companyId : null;
+        const hasIfNoneMatch = Boolean(request.headers.get('if-none-match'));
 
-        if (pool) {
-            if (companyId && UUID_REGEX.test(companyId)) {
-                const res = await pool.query(
-                    `SELECT id, name, town, industry, contact_person, contact_phone, manager_id
-                     FROM companies
-                     WHERE id = $1::uuid AND name NOT ILIKE 'Security Test Corp%'
-                     LIMIT 1`,
-                    [companyId]
-                );
-                company = res.rows[0] || null;
+        // 严禁对 revealPhone=1 返回缓存或 304；仅在非明文且携带 If-None-Match 时提前核验权限并比对弱 ETag
+        if (!revealPhone && hasIfNoneMatch) {
+            const snapshotMap = await getCompanySnapshotMap();
+            let snap = resolvedCompanyId ? snapshotMap.get(resolvedCompanyId) : undefined;
+            if (!snap && name) {
+                for (const candidate of snapshotMap.values()) {
+                    if (candidate.name === name) {
+                        snap = candidate;
+                        break;
+                    }
+                }
             }
-            if (!company && name) {
-                const res = await pool.query(
-                    `SELECT id, name, town, industry, contact_person, contact_phone, manager_id
-                     FROM companies
-                     WHERE name = $1 AND name NOT ILIKE 'Security Test Corp%'
-                     LIMIT 1`,
-                    [name]
-                );
-                company = res.rows[0] || null;
+
+            if (snap) {
+                resolvedCompanyId = snap.id;
+                if (!canAccessCompanyInScope(user, snap)) {
+                    return NextResponse.json(
+                        { error: '无权查看非本辖区企业档案' },
+                        { status: 403 }
+                    );
+                }
+
+                const preEtag = buildWeakEtag({
+                    dataVersion: getDataVersion(),
+                    route: '/api/mp/gov/enterprises/detail',
+                    user,
+                    effectiveTown: resolveEffectiveTown(user, snap.town),
+                    canReview,
+                    params: {
+                        companyId: snap.id,
+                        year: requestedYear,
+                        revealPhone: false,
+                        uid: user.id,
+                    },
+                });
+                if (isIfNoneMatchHit(request, preEtag)) {
+                    return createNotModifiedResponse(preEtag);
+                }
             }
-        } else {
-            if (companyId && UUID_REGEX.test(companyId)) {
-                const { data } = await supabaseAdmin
-                    .from('companies')
-                    .select('id, name, town, industry, contact_person, contact_phone, manager_id')
-                    .eq('id', companyId)
-                    .not('name', 'ilike', 'Security Test Corp%')
-                    .maybeSingle();
-                company = data || null;
-            }
-            if (!company && name) {
-                const { data } = await supabaseAdmin
-                    .from('companies')
-                    .select('id, name, town, industry, contact_person, contact_phone, manager_id')
-                    .eq('name', name)
-                    .not('name', 'ilike', 'Security Test Corp%')
-                    .maybeSingle();
-                company = data || null;
-            }
+        }
+
+        let company: any = null;
+        let allReportsDesc: any[] | null = null;
+
+        // 将企业基础档案与历史月报由串行查询改为 Promise.all 并行
+        if (resolvedCompanyId) {
+            const [compRow, reportsRows] = await Promise.all([
+                fetchCompanyById(resolvedCompanyId),
+                fetchCompanyReportsDesc(resolvedCompanyId),
+            ]);
+            company = compRow;
+            allReportsDesc = reportsRows;
+        }
+
+        if (!company && name) {
+            company = await fetchCompanyByName(name);
+            allReportsDesc = null;
         }
 
         if (!company) {
@@ -85,7 +177,7 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        // 辖区强制隔离：TOWN_ADMIN 越权访问非本镇企业直接返回 403
+        // 辖区强制隔离：TOWN_ADMIN 越权访问非本镇企业直接返回 403（严禁在校验前写审计日志或返回数据）
         if (!canAccessCompanyInScope(user, company)) {
             return NextResponse.json(
                 { error: '无权查看非本辖区企业档案' },
@@ -94,7 +186,7 @@ export async function GET(request: NextRequest) {
         }
 
         // 受控查看联系人手机号（默认脱敏，显式请求且有权限时返回明文并写入审计日志）
-        const phoneInfo = await resolveCompanyContactPhone({
+        const phonePromise = resolveCompanyContactPhone({
             user,
             company: {
                 id: String(company.id),
@@ -106,32 +198,15 @@ export async function GET(request: NextRequest) {
             revealRequested: revealPhone,
         });
 
-        // 查询全部历史月报（取消 LIMIT 12，支持跨年切换与上年同期对比）
-        let allReportsDesc: any[] = [];
-        if (pool) {
-            const rRes = await pool.query(
-                `SELECT report_month, employees_total, recruited_new, resigned_total,
-                        shortage_total, shortage_detail, planned_recruitment,
-                        salary_general, salary_tech, salary_mgmt, status
-                 FROM monthly_reports
-                 WHERE company_id = $1::uuid
-                 ORDER BY report_month DESC`,
-                [company.id]
-            );
-            allReportsDesc = rRes.rows || [];
-        } else {
-            const { data } = await supabaseAdmin
-                .from('monthly_reports')
-                .select(
-                    'report_month, employees_total, recruited_new, resigned_total, shortage_total, shortage_detail, planned_recruitment, salary_general, salary_tech, salary_mgmt, status'
-                )
-                .eq('company_id', company.id)
-                .order('report_month', { ascending: false });
-            allReportsDesc = data || [];
-        }
+        const [phoneInfo, resolvedReports] = await Promise.all([
+            phonePromise,
+            allReportsDesc !== null
+                ? Promise.resolve(allReportsDesc)
+                : fetchCompanyReportsDesc(String(company.id)),
+        ]);
 
         // 归一化所有历史月报（升序）
-        const allNormalizedAsc = [...allReportsDesc]
+        const allNormalizedAsc = [...resolvedReports]
             .reverse()
             .map((r) => ({
                 ...r,
@@ -255,7 +330,7 @@ export async function GET(request: NextRequest) {
         }
 
         // 保持原有 latest 与近 12 期升序 history 向后兼容
-        const latestRow = allReportsDesc[0] || null;
+        const latestRow = resolvedReports[0] || null;
         const latestSd = latestRow ? parseShortageDetail(latestRow.shortage_detail) : null;
         const latestMonthStr = latestRow ? normalizeDateOnly(latestRow.report_month) : '';
 
@@ -302,8 +377,7 @@ export async function GET(request: NextRequest) {
         }));
 
         const policyMeta = getIndustryPolicyMeta(company.industry);
-
-        return NextResponse.json({
+        const payload = {
             company: {
                 id: String(company.id),
                 name: company.name,
@@ -322,7 +396,31 @@ export async function GET(request: NextRequest) {
             monthlyCompare,
             latest,
             history,
+        };
+
+        if (revealPhone) {
+            return NextResponse.json(payload, {
+                headers: {
+                    'Cache-Control': 'no-store',
+                    Vary: 'Authorization',
+                },
+            });
+        }
+
+        const finalEtag = buildWeakEtag({
+            dataVersion: getDataVersion(),
+            route: '/api/mp/gov/enterprises/detail',
+            user,
+            effectiveTown: resolveEffectiveTown(user, company.town),
+            canReview,
+            params: {
+                companyId: String(company.id),
+                year: requestedYear,
+                revealPhone: false,
+                uid: user.id,
+            },
         });
+        return jsonWithEtag(payload, finalEtag);
     } catch (err: any) {
         return NextResponse.json(
             { error: err?.message || '获取企业档案详情失败' },

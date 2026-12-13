@@ -2,10 +2,11 @@
 
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { getPgPool } from '@/lib/db';
-import { getSession, maskPhone, type UserRole } from '@/lib/auth';
+import { getSession, login, maskPhone, type UserRole } from '@/lib/auth';
 import { ensureMpAuthColumns, clearUserOpenId } from '@/lib/miniprogram-auth';
+import { revokeAllUserSessions, invalidateUserSessionCache } from '@/lib/security-guard';
+import { hashPasswordAsync, verifyPasswordAsync } from '@/lib/bcrypt-worker';
 import { writeAuditLog } from '@/lib/audit';
-import bcrypt from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
 
 async function checkUsernameExists(username: string): Promise<boolean> {
@@ -50,21 +51,23 @@ async function insertAuthUser(params: {
 }
 
 async function resetRoleUserPassword(userId: string, role: UserRole) {
-    const hash = await bcrypt.hash('123456', 10);
+    const hash = await hashPasswordAsync('123456', 10);
     const pool = getPgPool();
     if (pool) {
         await pool.query(
             'UPDATE auth_users SET password_hash = $1, must_change_password = true WHERE id = $2 AND role = $3',
             [hash, userId, role]
         );
-        return;
+    } else {
+        const { error } = await supabaseAdmin
+            .from('auth_users')
+            .update({ password_hash: hash })
+            .eq('id', userId)
+            .eq('role', role);
+        if (error) throw new Error(error.message);
     }
-    const { error } = await supabaseAdmin
-        .from('auth_users')
-        .update({ password_hash: hash })
-        .eq('id', userId)
-        .eq('role', role);
-    if (error) throw new Error(error.message);
+    await revokeAllUserSessions(userId);
+    invalidateUserSessionCache(userId);
 }
 
 export async function getAccountData() {
@@ -200,7 +203,7 @@ export async function createManager(prevState: any, formData: FormData) {
             return { error: '该管理员账号已存在' };
         }
 
-        const hash = await bcrypt.hash('123456', 10);
+        const hash = await hashPasswordAsync('123456', 10);
         const newUserId = await insertAuthUser({ username, passwordHash: hash, role: 'TOWN_ADMIN' });
 
         await writeAuditLog({
@@ -235,7 +238,7 @@ export async function createViewer(prevState: any, formData: FormData) {
             return { error: '该账号名称已存在' };
         }
 
-        const hash = await bcrypt.hash('123456', 10);
+        const hash = await hashPasswordAsync('123456', 10);
         const newUserId = await insertAuthUser({ username, passwordHash: hash, role: 'GOV_VIEWER' });
 
         await writeAuditLog({
@@ -271,6 +274,11 @@ export async function toggleUserActive(userId: string, nextActive: boolean) {
             .eq('id', userId);
         if (error) throw new Error(error.message);
     }
+
+    if (!nextActive) {
+        await revokeAllUserSessions(userId);
+    }
+    invalidateUserSessionCache(userId);
 
     await writeAuditLog({
         adminId: session.user.id,
@@ -363,10 +371,10 @@ export async function changeAdminPassword(oldRaw: string, newRaw: string) {
 
     if (!currentHash) throw new Error('用户不存在');
 
-    const isValid = await bcrypt.compare(oldRaw, currentHash);
+    const isValid = await verifyPasswordAsync(oldRaw, currentHash);
     if (!isValid) throw new Error('原密码错误');
 
-    const newHash = await bcrypt.hash(newRaw, 10);
+    const newHash = await hashPasswordAsync(newRaw, 10);
     if (pool) {
         await pool.query('UPDATE auth_users SET password_hash = $1 WHERE id = $2', [newHash, session.user.id]);
     } else {
@@ -376,6 +384,11 @@ export async function changeAdminPassword(oldRaw: string, newRaw: string) {
             .eq('id', session.user.id);
         if (error) throw new Error(error.message);
     }
+
+    // 吊销所有旧会话并刷新当前管理员 Web 会话，使旧设备/旧 MP Token 立即失效
+    await revokeAllUserSessions(session.user.id);
+    invalidateUserSessionCache(session.user.id);
+    await login(session.user);
 
     await writeAuditLog({
         adminId: session.user.id,
@@ -403,7 +416,7 @@ export async function createAdmin(prevState: any, formData: FormData) {
             return { error: '该账号已存在' };
         }
 
-        const hash = await bcrypt.hash('123456', 10);
+        const hash = await hashPasswordAsync('123456', 10);
         const newUserId = await insertAuthUser({ username, passwordHash: hash, role: 'SUPER_ADMIN' });
 
         await writeAuditLog({
@@ -449,6 +462,8 @@ export async function unbindUserWeChat(userId: string) {
     }
 
     await clearUserOpenId(userId);
+    await revokeAllUserSessions(userId);
+    invalidateUserSessionCache(userId);
     await writeAuditLog({
         adminId: session.user.id,
         action: 'UNBIND_WECHAT',

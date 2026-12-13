@@ -1,4 +1,5 @@
 import 'server-only';
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateMpRequest } from './miniprogram-auth';
 import {
@@ -71,6 +72,32 @@ export async function requireMpAdminUser(request: NextRequest): Promise<MpGuardR
 }
 
 /**
+ * 辖区越权显式拦截：
+ * - 当 user.role === 'TOWN_ADMIN' 且前端显式传入非空、非 '全部' 且不等于 user.town 的 town 参数时，立即返回 403
+ * - 不传 town、传 '全部' 或传本镇时返回 null（随后由 resolveEffectiveTown 锁定为 user.town）
+ */
+export function assertTownScope(
+    user: SessionUser,
+    requestedTown?: string | null
+): NextResponse | null {
+    if (user.role !== 'TOWN_ADMIN') {
+        return null;
+    }
+    const cleaned = (requestedTown || '').trim();
+    if (!cleaned || cleaned === '全部') {
+        return null;
+    }
+    const userTown = (user.town || '').trim();
+    if (!userTown || cleaned !== userTown) {
+        return NextResponse.json(
+            { error: '无权访问非本辖区政务监测数据' },
+            { status: 403 }
+        );
+    }
+    return null;
+}
+
+/**
  * 强制辖区隔离：
  * - TOWN_ADMIN 无论前端传入何种 town 参数，始终强制锁定为其所属 user.town
  * - SUPER_ADMIN / GOV_VIEWER 可按传入参数筛选，默认 '全部'
@@ -85,6 +112,95 @@ export function resolveEffectiveTown(
     const cleaned = (requestedTown || '').trim();
     if (!cleaned || cleaned === '全部') return '全部';
     return cleaned;
+}
+
+function canonicalizeParams(
+    params?: Record<string, string | number | boolean | null | undefined>
+): Record<string, string | number | boolean | null> {
+    const sorted: Record<string, string | number | boolean | null> = {};
+    if (!params) return sorted;
+    for (const key of Object.keys(params).sort()) {
+        const val = params[key];
+        if (val === undefined) continue;
+        sorted[key] = val;
+    }
+    return sorted;
+}
+
+/**
+ * 构造符合契约的只读接口弱 ETag：W/"<dataVersion>-<scopeHash>"
+ * 严格隔离 route / role / effectiveTown / canReview / 规范化参数，杜绝跨角色/跨辖区复用
+ */
+export function buildWeakEtag(input: {
+    dataVersion: string;
+    route: string;
+    user: SessionUser;
+    effectiveTown: string;
+    canReview: boolean;
+    params?: Record<string, string | number | boolean | null | undefined>;
+}): string {
+    const scopePayload = JSON.stringify({
+        route: input.route,
+        role: input.user.role,
+        effectiveTown: input.effectiveTown,
+        canReview: input.canReview,
+        params: canonicalizeParams(input.params),
+    });
+    const scopeHash = crypto
+        .createHash('sha256')
+        .update(scopePayload)
+        .digest('hex')
+        .slice(0, 16);
+    const safeVersion = String(input.dataVersion || '0').replace(/"/g, '');
+    return `W/"${safeVersion}-${scopeHash}"`;
+}
+
+function normalizeEtagToken(raw: string): string {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    return trimmed.replace(/^W\//i, '').trim();
+}
+
+/**
+ * 按 RFC 9110 弱比较规则匹配 If-None-Match 请求头（兼容 W/ 前缀、引号及多值列表）
+ */
+export function isIfNoneMatchHit(request: NextRequest, weakEtag: string): boolean {
+    const header = request.headers.get('if-none-match');
+    if (!header) return false;
+    const target = normalizeEtagToken(weakEtag);
+    if (!target) return false;
+
+    for (const part of header.split(',')) {
+        const candidate = part.trim();
+        if (!candidate) continue;
+        if (candidate === '*') return true;
+        if (normalizeEtagToken(candidate) === target) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function buildEtagHeaders(etag: string): Record<string, string> {
+    return {
+        ETag: etag,
+        'Cache-Control': 'private, no-cache',
+        Vary: 'Authorization',
+    };
+}
+
+export function createNotModifiedResponse(etag: string): NextResponse {
+    return new NextResponse(null, {
+        status: 304,
+        headers: buildEtagHeaders(etag),
+    });
+}
+
+export function jsonWithEtag(data: unknown, etag: string, status = 200): NextResponse {
+    return NextResponse.json(data, {
+        status,
+        headers: buildEtagHeaders(etag),
+    });
 }
 
 /**

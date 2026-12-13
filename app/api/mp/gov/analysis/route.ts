@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
     requireMpGovUser,
+    assertTownScope,
     resolveEffectiveTown,
     parseShortageDetail,
+    buildWeakEtag,
+    isIfNoneMatchHit,
+    createNotModifiedResponse,
+    jsonWithEtag,
 } from '@/lib/mp-guard';
+import { isAdminRole } from '@/lib/session-utils';
 import {
     getMultiYearTrendData,
     getYearOverYearComparison,
@@ -14,20 +20,54 @@ import {
     getIndustryStats,
     getIndustryDetail,
     getRawMonitoringRows,
+    getDataVersion,
+    getCompanySnapshotMap,
 } from '@/lib/data';
 import { getIndustryPolicyMeta } from '@/lib/constants';
+
+const VALID_DIMS = new Set([
+    'trends',
+    'geography',
+    'town_detail',
+    'industry',
+    'industry_detail',
+    'talent',
+    'comparison',
+]);
+
+interface IndustryRecruitedCache {
+    version: string;
+    byScope: Map<string, Map<string, number>>;
+}
+
+declare global {
+    // eslint-disable-next-line no-var
+    var __etmMpIndustryRecruitedCache: IndustryRecruitedCache | undefined;
+}
+
+function getIndustryRecruitedMapCache(version: string): Map<string, Map<string, number>> {
+    if (
+        !globalThis.__etmMpIndustryRecruitedCache ||
+        globalThis.__etmMpIndustryRecruitedCache.version !== version
+    ) {
+        globalThis.__etmMpIndustryRecruitedCache = {
+            version,
+            byScope: new Map(),
+        };
+    }
+    return globalThis.__etmMpIndustryRecruitedCache.byScope;
+}
 
 function unwrapCompany(row: any): { name?: string; industry?: string; town?: string } {
     return (Array.isArray(row?.companies) ? row.companies[0] : row?.companies) || {};
 }
 
 async function buildCompanyIdLookup(): Promise<Map<string, string>> {
-    const rawRows = await getRawMonitoringRows();
+    const snapshotMap = await getCompanySnapshotMap();
     const map = new Map<string, string>();
-    for (const r of rawRows) {
-        const comp = unwrapCompany(r);
-        if (comp.name && r.company_id && !map.has(comp.name)) {
-            map.set(comp.name, String(r.company_id));
+    for (const comp of snapshotMap.values()) {
+        if (comp.name && comp.id && !map.has(comp.name)) {
+            map.set(comp.name, comp.id);
         }
     }
     return map;
@@ -188,16 +228,77 @@ export async function GET(request: NextRequest) {
     const { user } = auth;
     const isTownAdmin = user.role === 'TOWN_ADMIN';
     const lockedTown = isTownAdmin ? (user.town || '').trim() : '';
+    const canReview = isAdminRole(user.role);
 
     try {
         const sp = request.nextUrl.searchParams;
         const dim = (sp.get('dim') || 'trends').trim().toLowerCase();
+        const requestedTown = sp.get('town')?.trim();
+
+        // 辖区越权显式拦截：TOWN_ADMIN 传入非本镇 town 一律返回 403
+        const townScopeErr = assertTownScope(user, requestedTown);
+        if (townScopeErr) return townScopeErr;
+
+        if (!VALID_DIMS.has(dim)) {
+            return NextResponse.json(
+                { error: `不支持的分析维度: ${dim}` },
+                { status: 400 }
+            );
+        }
+
+        const requestedName = (sp.get('name') || '').trim();
+        if (dim === 'town_detail') {
+            if (!requestedName) {
+                return NextResponse.json({ error: '请提供乡镇名称' }, { status: 400 });
+            }
+            const detailScopeErr = assertTownScope(user, requestedName);
+            if (detailScopeErr) return detailScopeErr;
+        } else if (dim === 'industry_detail' && !requestedName) {
+            return NextResponse.json({ error: '请提供行业名称' }, { status: 400 });
+        }
+
+        const effectiveTown = resolveEffectiveTown(user, requestedTown);
+        const etagParams = {
+            dim,
+            town: effectiveTown,
+            industry: (sp.get('industry') || '').trim(),
+            name: requestedName,
+            mode: (sp.get('mode') || '').trim(),
+            items: (sp.get('items') || '').trim(),
+        };
+
+        const preVersion = getDataVersion();
+        const preEtag = buildWeakEtag({
+            dataVersion: preVersion,
+            route: '/api/mp/gov/analysis',
+            user,
+            effectiveTown,
+            canReview,
+            params: etagParams,
+        });
+        if (isIfNoneMatchHit(request, preEtag)) {
+            return createNotModifiedResponse(preEtag);
+        }
+
+        const respond = (payload: unknown) => {
+            const postVersion = getDataVersion();
+            const finalEtag =
+                postVersion === preVersion
+                    ? preEtag
+                    : buildWeakEtag({
+                          dataVersion: postVersion,
+                          route: '/api/mp/gov/analysis',
+                          user,
+                          effectiveTown,
+                          canReview,
+                          params: etagParams,
+                      });
+            return jsonWithEtag(payload, finalEtag);
+        };
 
         // 1. 跨年趋势维度
         if (dim === 'trends') {
-            const requestedTown = sp.get('town')?.trim();
             const requestedIndustry = sp.get('industry')?.trim();
-            const effectiveTown = resolveEffectiveTown(user, requestedTown);
 
             const filters: { town?: string; industry?: string } = {};
             if (effectiveTown !== '全部') filters.town = effectiveTown;
@@ -309,7 +410,7 @@ export async function GET(request: NextRequest) {
                 advice: '上半年招聘活跃度普遍高于下半年，建议在春节前后（一季度）集中开展春风行动专场招聘，并在流失高峰前前置稳岗留人措施。',
             };
 
-            return NextResponse.json({
+            return respond({
                 dim: 'trends',
                 multiYearSeries,
                 ytdSummary,
@@ -336,7 +437,7 @@ export async function GET(request: NextRequest) {
             const maxCompanyTown =
                 [...townStats].sort((a, b) => b.companyCount - a.companyCount)[0] || null;
 
-            return NextResponse.json({
+            return respond({
                 dim: 'geography',
                 summary: {
                     totalTowns: townStats.length,
@@ -363,17 +464,7 @@ export async function GET(request: NextRequest) {
 
         // 3. 乡镇详情半屏抽屉
         if (dim === 'town_detail') {
-            const name = (sp.get('name') || '').trim();
-            if (!name) {
-                return NextResponse.json({ error: '请提供乡镇名称' }, { status: 400 });
-            }
-            if (isTownAdmin && lockedTown && name !== lockedTown) {
-                return NextResponse.json(
-                    { error: '无权查看非本辖区乡镇详情' },
-                    { status: 403 }
-                );
-            }
-
+            const name = requestedName;
             const [rawDetail, companyIdMap] = await Promise.all([
                 getTownDetail(name),
                 buildCompanyIdLookup(),
@@ -389,34 +480,45 @@ export async function GET(request: NextRequest) {
                 })),
             };
 
-            return NextResponse.json({ dim: 'town_detail', detail });
+            return respond({ dim: 'town_detail', detail });
         }
 
         // 4. 行业洞察维度
         if (dim === 'industry') {
             const filters = isTownAdmin && lockedTown ? { town: lockedTown } : undefined;
-            const [rawStats, rawRows] = await Promise.all([
-                getIndustryStats(filters),
-                getRawMonitoringRows(),
-            ]);
+            const scopeKey = isTownAdmin && lockedTown ? lockedTown : 'ALL';
+            const recCachePre = getIndustryRecruitedMapCache(preVersion);
+            let recruitedByIndustry = recCachePre.get(scopeKey);
 
-            const recruitedByIndustry = new Map<string, number>();
-            for (const r of rawRows) {
-                const comp = unwrapCompany(r);
-                if (isTownAdmin && lockedTown && (comp.town || '其他') !== lockedTown) {
-                    continue;
+            let rawStats: Awaited<ReturnType<typeof getIndustryStats>>;
+            if (recruitedByIndustry) {
+                rawStats = await getIndustryStats(filters);
+            } else {
+                const [statsResult, rawRows] = await Promise.all([
+                    getIndustryStats(filters),
+                    getRawMonitoringRows(),
+                ]);
+                rawStats = statsResult;
+                recruitedByIndustry = new Map<string, number>();
+                for (const r of rawRows) {
+                    const comp = unwrapCompany(r);
+                    if (isTownAdmin && lockedTown && (comp.town || '其他') !== lockedTown) {
+                        continue;
+                    }
+                    const indName = comp.industry || '其他';
+                    recruitedByIndustry.set(
+                        indName,
+                        (recruitedByIndustry.get(indName) || 0) + (Number(r.recruited_new) || 0)
+                    );
                 }
-                const indName = comp.industry || '其他';
-                recruitedByIndustry.set(
-                    indName,
-                    (recruitedByIndustry.get(indName) || 0) + (Number(r.recruited_new) || 0)
-                );
+                const recCachePost = getIndustryRecruitedMapCache(getDataVersion());
+                recCachePost.set(scopeKey, recruitedByIndustry);
             }
 
             const industryStats = rawStats.map((item) => ({
                 ...item,
                 avgCompanySize: item.avgEmployeesPerCompany,
-                totalRecruited: recruitedByIndustry.get(item.name) || 0,
+                totalRecruited: recruitedByIndustry!.get(item.name) || 0,
                 policyTag: getIndustryPolicyMeta(item.name)?.tag || null,
             }));
 
@@ -427,7 +529,7 @@ export async function GET(request: NextRequest) {
             const highestTurnover =
                 [...industryStats].sort((a, b) => b.turnoverRate - a.turnoverRate)[0] || null;
 
-            return NextResponse.json({
+            return respond({
                 dim: 'industry',
                 summary: {
                     totalIndustries: industryStats.length,
@@ -454,14 +556,11 @@ export async function GET(request: NextRequest) {
 
         // 5. 行业详情半屏抽屉
         if (dim === 'industry_detail') {
-            const name = (sp.get('name') || '').trim();
-            if (!name) {
-                return NextResponse.json({ error: '请提供行业名称' }, { status: 400 });
-            }
+            const name = requestedName;
 
             if (isTownAdmin && lockedTown) {
                 const detail = await getScopedIndustryDetail(name, lockedTown);
-                return NextResponse.json({ dim: 'industry_detail', detail });
+                return respond({ dim: 'industry_detail', detail });
             }
 
             const [rawDetail, companyIdMap] = await Promise.all([
@@ -480,7 +579,7 @@ export async function GET(request: NextRequest) {
                 })),
             };
 
-            return NextResponse.json({ dim: 'industry_detail', detail });
+            return respond({ dim: 'industry_detail', detail });
         }
 
         // 6. 人才需求与薪酬维度（对齐 Web TalentAnalysisClient.tsx）
@@ -599,7 +698,7 @@ export async function GET(request: NextRequest) {
                     };
                 });
 
-            return NextResponse.json({
+            return respond({
                 dim: 'talent',
                 totals,
                 pieData,
@@ -792,7 +891,7 @@ export async function GET(request: NextRequest) {
                 };
             });
 
-            return NextResponse.json({
+            return respond({
                 dim: 'comparison',
                 allIndustries,
                 allTowns,

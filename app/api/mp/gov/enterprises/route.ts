@@ -1,46 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
     requireMpGovUser,
+    assertTownScope,
     resolveEffectiveTown,
     getShanghaiMonthContext,
     formatMonthLabel,
+    buildWeakEtag,
+    isIfNoneMatchHit,
+    createNotModifiedResponse,
+    jsonWithEtag,
 } from '@/lib/mp-guard';
 import { isAdminRole } from '@/lib/session-utils';
 import { INDUSTRY_POLICY_ORDER, getIndustryPolicyMeta } from '@/lib/constants';
-import { getRawMonitoringRows } from '@/lib/data';
-import { getPgPool, normalizeDateOnly } from '@/lib/db';
-import { supabaseAdmin } from '@/lib/supabase-admin';
+import {
+    getDataVersion,
+    getCompanySnapshotMap,
+    type CompanySnapshot,
+} from '@/lib/data';
 
-interface CompanyRow {
-    id: string;
-    name: string;
-    town: string | null;
-    industry: string | null;
-    manager_id?: string | null;
-}
-
-interface ReportSnapshotRow {
-    company_id: string;
-    report_month: string;
-    employees_total: number;
-    recruited_new: number;
-    resigned_total: number;
-    shortage_total: number;
-    status: string;
-    updated_at: string | null;
-}
+const zhCollator = new Intl.Collator('zh-CN');
 
 export async function GET(request: NextRequest) {
     const auth = await requireMpGovUser(request);
     if (!auth.ok) return auth.response;
 
     const { user } = auth;
+    const sp = request.nextUrl.searchParams;
+    const requestedTown = sp.get('town')?.trim();
+    const scopeError = assertTownScope(user, requestedTown);
+    if (scopeError) return scopeError;
+
     const canReview = isAdminRole(user.role);
 
     try {
-        const sp = request.nextUrl.searchParams;
         const q = (sp.get('q') || '').trim();
-        const requestedTown = sp.get('town')?.trim();
         const requestedIndustry = (sp.get('industry') || '').trim();
         const scale = (sp.get('scale') || 'all').trim().toLowerCase();
         const shortageFilter = (sp.get('shortage') || 'all').trim().toLowerCase();
@@ -60,205 +53,51 @@ export async function GET(request: NextRequest) {
 
         // 辖区强制隔离：TOWN_ADMIN 锁定本乡镇
         const effectiveTown = resolveEffectiveTown(user, requestedTown);
-        const { reportMonth, prevReportMonth, monthLabel } = getShanghaiMonthContext();
+        const { reportMonth, monthLabel } = getShanghaiMonthContext();
 
-        const pool = getPgPool();
-        let companies: CompanyRow[] = [];
-        const currentReportMap = new Map<string, ReportSnapshotRow>();
-        const prevReportMap = new Map<string, { employees_total: number }>();
-        const latestReportMap = new Map<string, ReportSnapshotRow>();
+        const etagParams = {
+            q,
+            town: effectiveTown,
+            industry: requestedIndustry,
+            scale,
+            shortage: shortageFilter,
+            sortKey,
+            sortDir,
+            tab,
+            page,
+            pageSize,
+            reportMonth,
+            uid: user.role === 'TOWN_ADMIN' && !(user.town || '').trim() ? user.id : '',
+        };
 
-        if (pool) {
-            const cParams: any[] = [];
-            const cWhere = ["c.name NOT ILIKE 'Security Test Corp%'"];
+        const preVersion = getDataVersion();
+        const preEtag = buildWeakEtag({
+            dataVersion: preVersion,
+            route: '/api/mp/gov/enterprises',
+            user,
+            effectiveTown,
+            canReview,
+            params: etagParams,
+        });
+        if (isIfNoneMatchHit(request, preEtag)) {
+            return createNotModifiedResponse(preEtag);
+        }
+
+        // 复用 lib/data.ts 内存快照（单次聚合缓存，审核/填报变更调用 invalidateDataCache 后立清立见）
+        const snapshotMap = await getCompanySnapshotMap(reportMonth);
+        const userTown = (user.town || '').trim();
+
+        const companies: CompanySnapshot[] = [];
+        for (const snap of snapshotMap.values()) {
+            if (/^security test corp/i.test(snap.name || '')) continue;
             if (user.role === 'TOWN_ADMIN') {
-                const userTown = (user.town || '').trim();
                 if (userTown) {
-                    cParams.push(userTown);
-                    cWhere.push(`c.town = $${cParams.length}`);
-                } else {
-                    cParams.push(user.id);
-                    cWhere.push(`c.manager_id = $${cParams.length}`);
+                    if ((snap.town || '').trim() !== userTown) continue;
+                } else if (snap.manager_id !== user.id) {
+                    continue;
                 }
             }
-
-            const cRes = await pool.query(
-                `SELECT c.id, c.name, c.town, c.industry, c.manager_id
-                 FROM companies c
-                 WHERE ${cWhere.join(' AND ')}
-                 ORDER BY c.name ASC`,
-                cParams
-            );
-            companies = (cRes.rows || []).map((r: any) => ({
-                id: String(r.id),
-                name: String(r.name || ''),
-                town: r.town || null,
-                industry: r.industry || null,
-                manager_id: r.manager_id || null,
-            }));
-
-            const companyIds = companies.map((c) => c.id);
-            if (companyIds.length > 0) {
-                const [curRes, prevRes, latestRes] = await Promise.all([
-                    pool.query(
-                        `SELECT company_id, report_month, employees_total, recruited_new,
-                                resigned_total, shortage_total, status, updated_at
-                         FROM monthly_reports
-                         WHERE report_month = $1::date
-                           AND company_id = ANY($2::uuid[])`,
-                        [reportMonth, companyIds]
-                    ),
-                    pool.query(
-                        `SELECT company_id, employees_total
-                         FROM monthly_reports
-                         WHERE report_month = $1::date
-                           AND company_id = ANY($2::uuid[])
-                           AND employees_total IS NOT NULL`,
-                        [prevReportMonth, companyIds]
-                    ),
-                    pool.query(
-                        `SELECT DISTINCT ON (company_id)
-                                company_id, report_month, employees_total, recruited_new,
-                                resigned_total, shortage_total, status, updated_at
-                         FROM monthly_reports
-                         WHERE company_id = ANY($1::uuid[])
-                           AND (status IS NULL OR status != 'PENDING')
-                         ORDER BY company_id, report_month DESC`,
-                        [companyIds]
-                    ),
-                ]);
-
-                for (const r of curRes.rows || []) {
-                    currentReportMap.set(String(r.company_id), {
-                        company_id: String(r.company_id),
-                        report_month: normalizeDateOnly(r.report_month),
-                        employees_total: Number(r.employees_total) || 0,
-                        recruited_new: Number(r.recruited_new) || 0,
-                        resigned_total: Number(r.resigned_total) || 0,
-                        shortage_total: Number(r.shortage_total) || 0,
-                        status: String(r.status || 'SUBMITTED'),
-                        updated_at:
-                            r.updated_at instanceof Date
-                                ? r.updated_at.toISOString()
-                                : r.updated_at || null,
-                    });
-                }
-
-                for (const r of prevRes.rows || []) {
-                    prevReportMap.set(String(r.company_id), {
-                        employees_total: Number(r.employees_total) || 0,
-                    });
-                }
-
-                for (const r of latestRes.rows || []) {
-                    latestReportMap.set(String(r.company_id), {
-                        company_id: String(r.company_id),
-                        report_month: normalizeDateOnly(r.report_month),
-                        employees_total: Number(r.employees_total) || 0,
-                        recruited_new: Number(r.recruited_new) || 0,
-                        resigned_total: Number(r.resigned_total) || 0,
-                        shortage_total: Number(r.shortage_total) || 0,
-                        status: String(r.status || 'APPROVED'),
-                        updated_at:
-                            r.updated_at instanceof Date
-                                ? r.updated_at.toISOString()
-                                : r.updated_at || null,
-                    });
-                }
-            }
-        } else {
-            let cQuery = supabaseAdmin
-                .from('companies')
-                .select('id, name, town, industry, manager_id')
-                .not('name', 'ilike', 'Security Test Corp%')
-                .order('name', { ascending: true });
-
-            if (user.role === 'TOWN_ADMIN') {
-                const userTown = (user.town || '').trim();
-                if (userTown) {
-                    cQuery = cQuery.eq('town', userTown);
-                } else {
-                    cQuery = cQuery.eq('manager_id', user.id);
-                }
-            }
-
-            const [{ data: compData }, rawHistoryRows] = await Promise.all([
-                cQuery,
-                getRawMonitoringRows(),
-            ]);
-
-            companies = (compData || []).map((r: any) => ({
-                id: String(r.id),
-                name: String(r.name || ''),
-                town: r.town || null,
-                industry: r.industry || null,
-                manager_id: r.manager_id || null,
-            }));
-
-            const companyIds = companies.map((c) => c.id);
-            const companyIdSet = new Set(companyIds);
-
-            // Populate latestReportMap from cached monitoring rows
-            for (const r of rawHistoryRows) {
-                const cid = String(r.company_id || '');
-                if (!companyIdSet.has(cid)) continue;
-                const rm = normalizeDateOnly(r.report_month);
-                const existing = latestReportMap.get(cid);
-                if (!existing || rm > existing.report_month) {
-                    latestReportMap.set(cid, {
-                        company_id: cid,
-                        report_month: rm,
-                        employees_total: Number(r.employees_total) || 0,
-                        recruited_new: Number(r.recruited_new) || 0,
-                        resigned_total: Number(r.resigned_total) || 0,
-                        shortage_total: Number(r.shortage_total) || 0,
-                        status: String(r.status || 'APPROVED'),
-                        updated_at: r.updated_at || null,
-                    });
-                }
-            }
-
-            if (companyIds.length > 0) {
-                const [{ data: curData }, { data: prevData }] = await Promise.all([
-                    supabaseAdmin
-                        .from('monthly_reports')
-                        .select(
-                            'company_id, report_month, employees_total, recruited_new, resigned_total, shortage_total, status, updated_at'
-                        )
-                        .eq('report_month', reportMonth)
-                        .in('company_id', companyIds),
-                    supabaseAdmin
-                        .from('monthly_reports')
-                        .select('company_id, employees_total')
-                        .eq('report_month', prevReportMonth)
-                        .in('company_id', companyIds)
-                        .not('employees_total', 'is', null),
-                ]);
-
-                for (const r of curData || []) {
-                    const snap: ReportSnapshotRow = {
-                        company_id: String(r.company_id),
-                        report_month: normalizeDateOnly(r.report_month),
-                        employees_total: Number(r.employees_total) || 0,
-                        recruited_new: Number(r.recruited_new) || 0,
-                        resigned_total: Number(r.resigned_total) || 0,
-                        shortage_total: Number(r.shortage_total) || 0,
-                        status: String(r.status || 'SUBMITTED'),
-                        updated_at: r.updated_at || null,
-                    };
-                    currentReportMap.set(snap.company_id, snap);
-                    const existing = latestReportMap.get(snap.company_id);
-                    if (!existing || snap.report_month >= existing.report_month) {
-                        latestReportMap.set(snap.company_id, snap);
-                    }
-                }
-
-                for (const r of prevData || []) {
-                    prevReportMap.set(String(r.company_id), {
-                        employees_total: Number(r.employees_total) || 0,
-                    });
-                }
-            }
+            companies.push(snap);
         }
 
         // 构造筛选选项（TOWN_ADMIN 仅暴露本乡镇，绝不泄露其他乡镇）
@@ -318,8 +157,7 @@ export async function GET(request: NextRequest) {
             const unsubmittedNames: string[] = [];
 
             for (const c of companies) {
-                const cur = currentReportMap.get(c.id);
-                const status = cur?.status || 'PENDING';
+                const status = c.currentReport?.status || 'PENDING';
                 if (status === 'APPROVED' || status === 'SUBMITTED') {
                     submitted++;
                     if (status === 'SUBMITTED') pendingReviewCount++;
@@ -344,7 +182,7 @@ export async function GET(request: NextRequest) {
 
         // 通用关键词/乡镇/行业过滤器
         const kw = q.toLowerCase();
-        const matchesBaseFilters = (c: CompanyRow) => {
+        const matchesBaseFilters = (c: CompanySnapshot) => {
             if (effectiveTown !== '全部' && effectiveTown !== '__UNASSIGNED_TOWN__') {
                 if ((c.town || '其他') !== effectiveTown) return false;
             }
@@ -377,13 +215,12 @@ export async function GET(request: NextRequest) {
         if (canReview) {
             for (const c of companies) {
                 if (!matchesBaseFilters(c)) continue;
-                const cur = currentReportMap.get(c.id);
+                const cur = c.currentReport;
                 if (!cur || cur.status !== 'SUBMITTED') continue;
 
-                const prev = prevReportMap.get(c.id);
                 const prevEmployees =
-                    prev !== undefined
-                        ? prev.employees_total
+                    c.prevEmployees !== null && c.prevEmployees !== undefined
+                        ? c.prevEmployees
                         : Math.max(0, cur.employees_total - cur.recruited_new + cur.resigned_total);
 
                 const fluctuationPct =
@@ -423,7 +260,7 @@ export async function GET(request: NextRequest) {
         const matchedItems = companies
             .filter((c) => {
                 if (!matchesBaseFilters(c)) return false;
-                const curStatus = currentReportMap.get(c.id)?.status || 'PENDING';
+                const curStatus = c.currentReport?.status || 'PENDING';
                 if (tab === 'pending_review') return curStatus === 'SUBMITTED';
                 if (tab === 'unsubmitted') {
                     return curStatus !== 'APPROVED' && curStatus !== 'SUBMITTED';
@@ -431,8 +268,8 @@ export async function GET(request: NextRequest) {
                 return true;
             })
             .map((c) => {
-                const cur = currentReportMap.get(c.id);
-                const latest = cur || latestReportMap.get(c.id) || null;
+                const cur = c.currentReport;
+                const latest = cur || c.latestReport || null;
                 const policyMeta = getIndustryPolicyMeta(c.industry);
                 const employeesTotal = latest ? latest.employees_total : 0;
                 const shortageTotal = latest ? latest.shortage_total : 0;
@@ -501,7 +338,7 @@ export async function GET(request: NextRequest) {
                 if (aVal !== bVal) {
                     return sortDir === 'asc' ? aVal - bVal : bVal - aVal;
                 }
-                return a.name.localeCompare(b.name, 'zh-CN');
+                return zhCollator.compare(a.name, b.name);
             });
 
         const total = matchedItems.length;
@@ -527,17 +364,33 @@ export async function GET(request: NextRequest) {
         const items = matchedItems.slice(start, start + pageSize);
         const hasMore = start + items.length < total;
 
-        return NextResponse.json({
-            filterOptions: { towns, industries, townCounts, industryCounts },
-            filterSummary,
-            canReview,
-            adminSummary,
-            items,
-            pendingReviews,
-            total,
-            page,
-            hasMore,
-        });
+        const postVersion = getDataVersion();
+        const finalEtag =
+            postVersion === preVersion
+                ? preEtag
+                : buildWeakEtag({
+                      dataVersion: postVersion,
+                      route: '/api/mp/gov/enterprises',
+                      user,
+                      effectiveTown,
+                      canReview,
+                      params: etagParams,
+                  });
+
+        return jsonWithEtag(
+            {
+                filterOptions: { towns, industries, townCounts, industryCounts },
+                filterSummary,
+                canReview,
+                adminSummary,
+                items,
+                pendingReviews,
+                total,
+                page,
+                hasMore,
+            },
+            finalEtag
+        );
     } catch (err: any) {
         return NextResponse.json(
             { error: err?.message || '获取企业名录与调度数据失败' },
