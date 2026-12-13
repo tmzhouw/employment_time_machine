@@ -27,6 +27,9 @@ Page({
     tabs: [],
     user: {},
     watermarkStyle: '',
+    pendingReviewCount: 0,
+    pendingReviewBadge: '',
+    adminPendingCount: 0,
   },
 
   onLoad(options) {
@@ -53,8 +56,7 @@ Page({
     });
 
     if (initialTab !== 'brief') {
-      wx.setNavigationBarTitle({ title: TAB_TITLES[initialTab] });
-      this._syncNavBarColor(initialTab);
+      this._syncPageBg(initialTab);
     }
   },
 
@@ -77,8 +79,7 @@ Page({
         };
         if (!nextCanAdmin && this.data.activeTab === 'dispatch') {
           updates.activeTab = 'brief';
-          wx.setNavigationBarTitle({ title: TAB_TITLES.brief });
-          this._syncNavBarColor('brief');
+          this._syncPageBg('brief');
         }
         this.setData(updates);
       }
@@ -100,8 +101,7 @@ Page({
       updates.tabs = getTabsForUser(nextCanAdmin);
       if (!nextCanAdmin && this.data.activeTab === 'dispatch') {
         updates.activeTab = 'brief';
-        wx.setNavigationBarTitle({ title: TAB_TITLES.brief });
-        this._syncNavBarColor('brief');
+        this._syncPageBg('brief');
       }
     }
 
@@ -109,6 +109,18 @@ Page({
     if (typeof updateStoredUser === 'function') {
       updateStoredUser(nextUser);
     }
+  },
+
+  onDispatchBadge(e) {
+    const detail = (e && e.detail) || {};
+    const reviewCnt = Math.max(0, Number(detail.pendingReviewCount) || 0);
+    const pendingCnt = Math.max(0, Number(detail.pending) || 0);
+    const badgeText = reviewCnt > 99 ? '99+' : reviewCnt > 0 ? String(reviewCnt) : '';
+    this.setData({
+      pendingReviewCount: reviewCnt,
+      pendingReviewBadge: badgeText,
+      adminPendingCount: pendingCnt,
+    });
   },
 
   onTabTap(e) {
@@ -139,13 +151,12 @@ Page({
     this.switchTab(mapped);
   },
 
-  _syncNavBarColor(tab) {
-    if (typeof wx.setNavigationBarColor !== 'function') return;
+  _syncPageBg(tab) {
+    if (typeof wx.setBackgroundColor !== 'function') return;
     try {
-      wx.setNavigationBarColor({
-        frontColor: '#ffffff',
-        backgroundColor: tab === 'report' ? '#1e3a5f' : '#1E3A8A',
-        animation: { duration: 180, timingFunc: 'easeInOut' },
+      wx.setBackgroundColor({
+        backgroundColorTop: tab === 'report' ? '#1E3A5F' : '#1E3A8A',
+        backgroundColorBottom: tab === 'report' ? '#F0F4FF' : '#F8FAFC',
       });
     } catch (e) {
       // ignore
@@ -161,8 +172,7 @@ Page({
 
     haptic('light');
     this.setData({ activeTab: tab });
-    wx.setNavigationBarTitle({ title: TAB_TITLES[tab] });
-    this._syncNavBarColor(tab);
+    this._syncPageBg(tab);
     wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
 

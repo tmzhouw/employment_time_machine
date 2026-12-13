@@ -1,168 +1,82 @@
+/* ==========================================================================
+   企业档案页 · 风格 B（浅色名片白纸风）
+   画布 #F4F6FA · 纯白卡片 · 柔和粉彩胶囊 · 十字发丝线矩阵 · 无框宽幅图表
+   ========================================================================== */
+
 .ar-page {
   min-height: 100vh;
-  background-color: #F8FAFC;
-  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
-}
-
-.ar-tag-row {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12rpx;
-  margin-top: 14rpx;
-}
-
-.ar-profile-tag {
-  display: inline-flex;
-  align-items: center;
-  height: 44rpx;
-  padding: 0 18rpx;
-  border-radius: 999rpx;
-  font-size: 24rpx;
-  font-weight: 600;
-}
-
-.ar-hero-period {
-  position: relative;
-  z-index: 1;
-  margin-top: 12rpx;
-  font-size: 24rpx;
-  color: #BFDBFE;
-}
-
-/* 头部内嵌联络员毛玻璃横条 */
-.ar-hero-contact {
-  position: relative;
-  z-index: 1;
-  margin-top: 18rpx;
-  padding: 14rpx 20rpx;
-  border-radius: 18rpx;
-  background: rgba(255, 255, 255, 0.12);
-  border: 2rpx solid rgba(255, 255, 255, 0.22);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14rpx;
+  background-color: #F4F6FA;
+  padding: 20rpx 28rpx calc(40rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
-.ar-hc-info {
-  flex: 1;
-  min-width: 0;
+.ar-body,
+.ar-skeleton-wrap {
   display: flex;
   flex-direction: column;
-  gap: 4rpx;
-}
-
-.ar-hc-line {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.ar-hc-text {
-  font-size: 25rpx;
-  font-weight: 600;
-  color: #FFFFFF;
-  line-height: 1.4;
-}
-
-.ar-hc-audit {
-  font-size: 24rpx;
-  color: #BFDBFE;
-  line-height: 1.3;
-}
-
-.ar-hc-actions {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-}
-
-.ar-hc-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 52rpx;
-  padding: 0 18rpx;
-  border-radius: 999rpx;
-  font-size: 24rpx;
-  font-weight: 600;
-  color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.18);
-  border: 2rpx solid rgba(255, 255, 255, 0.32);
-  white-space: nowrap;
+  gap: 20rpx;
   box-sizing: border-box;
 }
 
-.ar-hc-btn-dial {
-  color: #1E3A8A;
-  background-color: #FDE68A;
-  border-color: #FCD34D;
+/* 统一纯白轻阴影卡片 */
+.ar-card {
+  position: relative;
+  background-color: #FFFFFF;
+  border-radius: 24rpx;
+  padding: 28rpx;
+  box-shadow: 0 4rpx 20rpx rgba(15, 23, 42, 0.04);
+  box-sizing: border-box;
 }
 
-.ar-hc-mask-pill {
-  display: inline-flex;
-  align-items: center;
-  height: 46rpx;
-  padding: 0 16rpx;
-  border-radius: 999rpx;
-  font-size: 24rpx;
-  color: #DBEAFE;
-  background: rgba(255, 255, 255, 0.12);
-  white-space: nowrap;
-}
-
-/* 骨架屏 */
-.ar-hero-skel {
-  padding-bottom: 44rpx;
-}
-
-.ar-skel-pill {
-  width: 200rpx;
-  height: 36rpx;
-  margin-bottom: 20rpx;
-  opacity: 0.35;
+/* ---------- 浅色纯白骨架屏 ---------- */
+.ar-skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
 }
 
 .ar-skel-h1 {
   width: 72%;
-  height: 48rpx;
-  margin-bottom: 16rpx;
-  opacity: 0.35;
+  height: 44rpx;
 }
 
 .ar-skel-sub {
-  width: 50%;
+  width: 56%;
   height: 28rpx;
-  opacity: 0.3;
 }
 
-.ar-skel-card {
-  padding: 28rpx;
+.ar-skel-divider {
+  height: 2rpx;
+  background-color: #F1F5F9;
+  margin: 6rpx 0;
+}
+
+.ar-skel-bar {
+  width: 100%;
+  height: 52rpx;
 }
 
 .ar-skel-line-md {
-  width: 44%;
+  width: 42%;
   height: 32rpx;
-  margin-bottom: 20rpx;
 }
 
-.ar-skel-line-lg {
+.ar-skel-seg {
   width: 100%;
-  height: 92rpx;
+  height: 68rpx;
+  border-radius: 16rpx;
 }
 
 .ar-skel-block {
   width: 100%;
-  height: 180rpx;
+  height: 200rpx;
+  border-radius: 16rpx;
 }
 
-/* 错误态 */
+/* ---------- 错误 / 越权态 ---------- */
 .ar-error-wrap {
-  padding: 48rpx 28rpx;
+  padding-top: 32rpx;
+  box-sizing: border-box;
 }
 
 .ar-error-actions {
@@ -171,6 +85,7 @@
   flex-direction: column;
   gap: 16rpx;
   width: 100%;
+  box-sizing: border-box;
 }
 
 .ar-error-btn {
@@ -178,282 +93,681 @@
   font-size: 28rpx;
 }
 
-/* 通用卡片 */
-.ar-card {
-  padding: 28rpx;
+/* ---------- 卡片 1：纯白企业名片卡 ---------- */
+.ar-profile-card {
+  padding: 28rpx 28rpx 24rpx;
 }
 
-.ar-sec-head {
+.ar-profile-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16rpx;
-  margin-bottom: 20rpx;
+  box-sizing: border-box;
 }
 
-.ar-sec-title-col {
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
+.ar-comp-name {
   flex: 1;
+  min-width: 0;
+  font-size: 34rpx;
+  font-weight: 700;
+  line-height: 1.38;
+  color: #0F172A;
+  word-break: break-word;
 }
 
-/* 联络人卡片 */
-.ar-contact-box {
-  background-color: #F8FAFC;
-  border-radius: 18rpx;
-  padding: 8rpx 24rpx;
+/* 状态柔色胶囊 */
+.ar-status-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
 }
 
-.ar-contact-row {
+.ar-status-approved {
+  background-color: #ECFDF5;
+  color: #059669;
+}
+
+.ar-status-pending {
+  background-color: #FFFBEB;
+  color: #B45309;
+}
+
+.ar-status-rejected {
+  background-color: #FFF1F2;
+  color: #BE123C;
+}
+
+.ar-status-muted {
+  background-color: #F1F5F9;
+  color: #64748B;
+}
+
+/* 乡镇·行业 + 政策与画像柔彩微胶囊 */
+.ar-meta-row {
+  margin-top: 14rpx;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx 12rpx;
+  box-sizing: border-box;
+}
+
+.ar-meta-text {
+  font-size: 26rpx;
+  color: #64748B;
+  line-height: 1.4;
+}
+
+.ar-policy-pill,
+.ar-profile-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 42rpx;
+  padding: 0 16rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.ar-policy-pill {
+  background-color: #EEF2FF;
+  color: #4338CA;
+}
+
+.ar-tag-stable {
+  background-color: #ECFDF5;
+  color: #047857;
+}
+
+.ar-tag-seasonal {
+  background-color: #FEF3C7;
+  color: #B45309;
+}
+
+.ar-tag-turnover {
+  background-color: #FFF1F2;
+  color: #BE123C;
+}
+
+.ar-profile-divider {
+  height: 2rpx;
+  background-color: #F1F5F9;
+  margin: 22rpx 0 20rpx;
+}
+
+/* 联络人与拨号底栏 */
+.ar-contact-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 80rpx;
-  border-bottom: 2rpx solid #F1F5F9;
+  gap: 14rpx;
+  box-sizing: border-box;
 }
 
-.ar-contact-row:last-child {
-  border-bottom: none;
+.ar-contact-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  box-sizing: border-box;
 }
 
-.ar-contact-label {
+.ar-contact-line {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.ar-contact-lbl {
+  flex-shrink: 0;
   font-size: 26rpx;
-  color: #64748B;
+  color: #94A3B8;
+  line-height: 1.4;
 }
 
 .ar-contact-val {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #0F172A;
-}
-
-.ar-phone-right {
-  display: flex;
-  align-items: center;
-  gap: 14rpx;
-}
-
-.ar-contact-phone {
-  font-size: 32rpx;
-  font-weight: 700;
-  color: #1E3A8A;
-}
-
-.ar-hide-chip {
-  padding: 6rpx 18rpx;
-  border-radius: 999rpx;
-  background-color: #E2E8F0;
-  color: #334155;
-  font-size: 24rpx;
-  font-weight: 600;
-}
-
-.ar-call-actions {
-  margin-top: 22rpx;
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-}
-
-.ar-call-primary {
-  flex: 1.5;
-  height: 86rpx;
-  padding: 0 20rpx;
-  font-size: 28rpx;
-}
-
-.ar-call-copy {
-  flex: 0.85;
-  height: 86rpx;
-  padding: 0 18rpx;
+  flex: 1;
+  min-width: 0;
   font-size: 26rpx;
+  font-weight: 500;
+  color: #0F172A;
+  line-height: 1.4;
 }
 
-.ar-reveal-btn {
-  height: 86rpx;
-  font-size: 28rpx;
+.ar-contact-audit {
+  font-size: 24rpx;
+  color: #94A3B8;
+  line-height: 1.3;
 }
 
-.ar-mask-notice {
-  margin-top: 20rpx;
-  padding: 16rpx 20rpx;
+.ar-contact-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  box-sizing: border-box;
+}
+
+.ar-dial-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  background-color: #EFF6FF;
+  color: #1D4ED8;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.ar-dial-icon {
+  width: 26rpx;
+  height: 26rpx;
+  display: block;
+  flex-shrink: 0;
+}
+
+.ar-act-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.ar-act-dial {
+  background-color: #1D4ED8;
+  color: #FFFFFF;
+}
+
+.ar-act-sub {
   background-color: #F1F5F9;
-  border-radius: 14rpx;
-}
-
-.ar-mask-text {
-  font-size: 24rpx;
   color: #475569;
-  line-height: 1.5;
 }
 
-.ar-audit-hint {
-  margin-top: 14rpx;
-  font-size: 24rpx;
+.ar-mask-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  background-color: #F1F5F9;
   color: #64748B;
-  text-align: center;
+  font-size: 24rpx;
+  white-space: nowrap;
+  box-sizing: border-box;
 }
 
-/* 年份 4 等分并排网格 + 兼容 >4 年滚动 */
-.ar-year-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12rpx;
-  width: 100%;
+/* ---------- 极简无竖线卡片标题行 ---------- */
+.ar-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
   margin-bottom: 20rpx;
   box-sizing: border-box;
 }
 
-.ar-year-grid-pill {
+.ar-card-title-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.ar-card-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #0F172A;
+}
+
+.ar-card-sub {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: #94A3B8;
+  line-height: 1.4;
+}
+
+/* ---------- 卡片 2：Apple 分段年份轨道 + 十字发丝线 2×2 矩阵 ---------- */
+.ar-year-seg {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  padding: 6rpx;
+  border-radius: 16rpx;
+  background-color: #F1F5F9;
+  margin-bottom: 18rpx;
+  box-sizing: border-box;
+}
+
+.ar-year-seg-item {
+  position: relative;
+  flex: 1;
+  min-width: 0;
   height: 60rpx;
-  border-radius: 14rpx;
+  border-radius: 12rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 26rpx;
-  font-weight: 600;
-  color: #334155;
-  background-color: #F1F5F9;
-  border: 2rpx solid #E2E8F0;
+  font-weight: 500;
+  color: #475569;
+  white-space: nowrap;
   box-sizing: border-box;
+  transition: all 0.16s ease;
 }
 
-.ar-year-grid-active {
-  color: #FFFFFF;
-  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
-  border-color: #1D4ED8;
-  box-shadow: 0 4rpx 12rpx rgba(29, 78, 216, 0.22);
+.ar-year-seg-sep::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 2rpx;
+  height: 24rpx;
+  margin-top: -12rpx;
+  background-color: #CBD5E1;
+}
+
+.ar-year-seg-active {
+  background-color: #FFFFFF;
+  color: #0F172A;
+  font-weight: 700;
+  box-shadow: 0 2rpx 10rpx rgba(15, 23, 42, 0.08);
 }
 
 .ar-year-scroll {
   width: 100%;
   white-space: nowrap;
-  margin-bottom: 20rpx;
+  margin-bottom: 18rpx;
+  box-sizing: border-box;
 }
 
-.ar-year-row {
+.ar-year-scroll-row {
+  display: inline-flex;
+  align-items: center;
   gap: 12rpx;
+  padding: 6rpx;
+  border-radius: 16rpx;
+  background-color: #F1F5F9;
+  box-sizing: border-box;
 }
 
-.ar-year-pill {
+.ar-year-chip {
+  flex-shrink: 0;
   height: 56rpx;
   padding: 0 24rpx;
+  border-radius: 12rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 25rpx;
+  font-weight: 500;
+  color: #475569;
+  box-sizing: border-box;
 }
 
-.ar-yoy-grid {
-  margin-top: 4rpx;
+.ar-year-chip-active {
+  background-color: #FFFFFF;
+  color: #0F172A;
+  font-weight: 700;
+  box-shadow: 0 2rpx 8rpx rgba(15, 23, 42, 0.08);
 }
 
-.ar-yoy-sub {
+/* 十字发丝线 2×2 指标矩阵 */
+.ar-hairline-matrix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ar-mx-cell {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  box-sizing: border-box;
+}
+
+.ar-mx-tl {
+  padding: 18rpx 20rpx 24rpx 4rpx;
+  border-right: 2rpx solid #F1F5F9;
+  border-bottom: 2rpx solid #F1F5F9;
+}
+
+.ar-mx-tr {
+  padding: 18rpx 4rpx 24rpx 24rpx;
+  border-bottom: 2rpx solid #F1F5F9;
+}
+
+.ar-mx-bl {
+  padding: 24rpx 20rpx 6rpx 4rpx;
+  border-right: 2rpx solid #F1F5F9;
+}
+
+.ar-mx-br {
+  padding: 24rpx 4rpx 6rpx 24rpx;
+}
+
+.ar-mx-label {
+  font-size: 25rpx;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.ar-mx-val-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6rpx;
+  color: #0F172A;
+}
+
+.ar-mx-val {
+  font-size: 42rpx;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.ar-mx-unit {
+  font-size: 26rpx;
+  font-weight: 500;
+}
+
+.ar-mx-sub {
   font-size: 24rpx;
   color: #94A3B8;
+  line-height: 1.4;
 }
 
 .ar-yoy-badge {
   font-size: 24rpx;
   font-weight: 600;
+  line-height: 1.4;
 }
 
 .ar-yoy-good {
-  color: #047857;
+  color: #059669;
 }
 
 .ar-yoy-bad {
-  color: #BE123C;
+  color: #E11D48;
 }
 
 .ar-yoy-flat {
   color: #64748B;
 }
 
-/* 月份点选条与读数条 */
+/* 语义数值色 */
+.ar-val-dark {
+  color: #0F172A;
+}
+
+.ar-val-slate {
+  color: #475569;
+}
+
+.ar-val-primary {
+  color: #1D4ED8;
+}
+
+.ar-val-emerald {
+  color: #059669;
+}
+
+.ar-val-rose {
+  color: #E11D48;
+}
+
+.ar-val-amber {
+  color: #D97706;
+}
+
+/* ---------- 卡片 3：月度用工趋势（单卡双切 + 1 行图例 + 主副分轨联动图） ---------- */
+.ar-trend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+  box-sizing: border-box;
+}
+
+.ar-trend-seg {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 6rpx;
+  border-radius: 16rpx;
+  background-color: #F1F5F9;
+  box-sizing: border-box;
+}
+
+.ar-trend-seg-item {
+  height: 52rpx;
+  padding: 0 20rpx;
+  border-radius: 12rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  font-weight: 500;
+  color: #64748B;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: all 0.16s ease;
+}
+
+.ar-trend-seg-active {
+  background-color: #FFFFFF;
+  color: #0F172A;
+  font-weight: 700;
+  box-shadow: 0 2rpx 8rpx rgba(15, 23, 42, 0.08);
+}
+
+.ar-trend-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12rpx 24rpx;
+  margin-bottom: 14rpx;
+  font-size: 24rpx;
+  color: #475569;
+  box-sizing: border-box;
+}
+
+.ar-lg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  white-space: nowrap;
+}
+
+.ar-lg-mark {
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.ar-lg-line-dot {
+  position: relative;
+  width: 24rpx;
+  height: 4rpx;
+  border-radius: 999rpx;
+  background-color: #2563EB;
+  flex-shrink: 0;
+}
+
+.ar-lg-line-dot::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10rpx;
+  height: 10rpx;
+  margin-left: -5rpx;
+  margin-top: -5rpx;
+  border-radius: 50%;
+  background-color: #2563EB;
+}
+
+.ar-lg-dash-gray {
+  width: 24rpx;
+  height: 0;
+  border-top: 4rpx dashed #94A3B8;
+}
+
+.ar-lg-pill-rose {
+  width: 10rpx;
+  height: 18rpx;
+  border-radius: 4rpx;
+  background-color: #FB7185;
+}
+
+.ar-lg-pill-emerald {
+  width: 10rpx;
+  height: 18rpx;
+  border-radius: 4rpx;
+  background-color: #10B981;
+}
+
+.ar-lg-pill-amber {
+  width: 10rpx;
+  height: 18rpx;
+  border-radius: 4rpx;
+  background-color: #F59E0B;
+}
+
+.ar-chart-bare {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* 月份点选条与无描边轻读数条 */
 .ar-month-scroll {
   width: 100%;
   white-space: nowrap;
-  margin-top: 18rpx;
+  margin-top: 14rpx;
+  box-sizing: border-box;
 }
 
 .ar-month-pills {
-  display: flex;
+  display: inline-flex;
   flex-wrap: nowrap;
-  gap: 10rpx;
+  align-items: center;
+  gap: 12rpx;
 }
 
 .ar-month-pill {
   flex-shrink: 0;
-  padding: 8rpx 20rpx;
+  height: 52rpx;
+  padding: 0 22rpx;
   border-radius: 999rpx;
-  background-color: #F1F5F9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
   color: #475569;
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 500;
+  box-sizing: border-box;
 }
 
 .ar-month-pill-active {
-  background-color: #1E3A8A;
+  background-color: #2563EB;
   color: #FFFFFF;
+  font-weight: 700;
 }
 
 .ar-readout-box {
-  margin-top: 16rpx;
-  padding: 18rpx 20rpx;
-  border-radius: 16rpx;
+  margin-top: 14rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 18rpx;
   background-color: #F8FAFC;
-  border: 2rpx solid #E2E8F0;
+  box-sizing: border-box;
 }
 
 .ar-readout-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12rpx;
+  margin-bottom: 14rpx;
 }
 
 .ar-readout-month {
-  font-size: 25rpx;
-  font-weight: 700;
-  color: #0F172A;
-}
-
-.ar-readout-net {
-  font-size: 24rpx;
-  font-weight: 700;
-}
-
-.ar-readout-grid {
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 8rpx;
-}
-
-.ar-readout-cell {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4rpx;
-}
-
-.ar-readout-lbl {
-  font-size: 24rpx;
-  color: #64748B;
-}
-
-.ar-readout-val {
   font-size: 26rpx;
   font-weight: 700;
   color: #0F172A;
 }
 
-/* 当期核心用工 2x2 网格 */
+.ar-readout-net {
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.ar-readout-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8rpx;
+  box-sizing: border-box;
+}
+
+.ar-readout-cell {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6rpx;
+  box-sizing: border-box;
+}
+
+.ar-readout-lbl {
+  font-size: 24rpx;
+  color: #64748B;
+  white-space: nowrap;
+}
+
+.ar-readout-val {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #0F172A;
+  white-space: nowrap;
+}
+
+/* ---------- 卡片 4：当期用工单行 4 等分竖细线栏 + 分岗位 ---------- */
 .ar-inline-empty {
-  padding: 36rpx 20rpx;
+  padding: 32rpx 20rpx;
   background-color: #F8FAFC;
   border-radius: 16rpx;
   text-align: center;
+  box-sizing: border-box;
 }
 
 .ar-inline-empty-text {
@@ -461,88 +775,52 @@
   color: #64748B;
 }
 
-.ar-kpi-grid {
+.ar-curr-strip {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16rpx;
-  width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 8rpx 0 6rpx;
   box-sizing: border-box;
 }
 
-.ar-kpi-cell {
-  width: auto;
+.ar-curr-item {
   min-width: 0;
-  background-color: #F8FAFC;
-  border-radius: 18rpx;
-  padding: 20rpx 22rpx;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8rpx;
+  padding: 4rpx 6rpx;
+  border-right: 2rpx solid #F1F5F9;
   box-sizing: border-box;
 }
 
-.ar-kpi-label {
+.ar-curr-item-last {
+  border-right: none;
+}
+
+.ar-curr-lbl {
   font-size: 24rpx;
   color: #64748B;
+  white-space: nowrap;
 }
 
-.ar-kpi-val-row {
-  display: flex;
-  align-items: baseline;
-  gap: 6rpx;
-}
-
-.ar-kpi-val {
-  font-size: 40rpx;
+.ar-curr-val {
+  font-size: 36rpx;
   font-weight: 700;
-  color: #0F172A;
   line-height: 1.2;
-}
-
-.ar-kpi-unit {
-  font-size: 24rpx;
-  color: #64748B;
-}
-
-.ar-val-primary {
-  color: #1E3A8A;
-}
-
-.ar-val-emerald {
-  color: #047857;
-}
-
-.ar-val-rose {
-  color: #BE123C;
-}
-
-.ar-val-amber {
-  color: #D97706;
 }
 
 /* 岗位缺口与薪资对照 */
 .ar-sub-block {
-  margin-top: 28rpx;
-  padding-top: 24rpx;
+  margin-top: 24rpx;
+  padding-top: 20rpx;
   border-top: 2rpx solid #F1F5F9;
+  box-sizing: border-box;
 }
 
-.ar-sub-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20rpx;
-}
-
-.ar-sub-title {
-  font-size: 28rpx;
-  font-weight: 700;
-  color: #0F172A;
-}
-
-.ar-sub-desc {
+.ar-sub-cap {
   font-size: 24rpx;
-  color: #64748B;
+  color: #94A3B8;
+  margin-bottom: 18rpx;
 }
 
 .ar-job-list {
@@ -565,107 +843,73 @@
 }
 
 .ar-job-name {
-  font-size: 26rpx;
+  font-size: 27rpx;
   font-weight: 600;
   color: #0F172A;
   flex-shrink: 0;
 }
 
-.ar-job-right {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.ar-job-shortage {
-  font-size: 26rpx;
-  font-weight: 700;
-  color: #0F172A;
-}
-
-.ar-job-sep {
-  font-size: 24rpx;
-  color: #CBD5E1;
-}
-
-.ar-job-salary {
+.ar-job-meta {
   font-size: 25rpx;
-  font-weight: 600;
-  color: #1D4ED8;
+  font-weight: 500;
+  text-align: right;
 }
 
-.ar-salary-muted {
-  color: #94A3B8;
-  font-weight: 400;
+.ar-job-meta-hot {
+  color: #D97706;
 }
 
-/* 可折叠历月明细 */
+.ar-job-meta-calm {
+  color: #64748B;
+}
+
+.ar-job-track {
+  height: 14rpx;
+}
+
+.ar-bar-slate {
+  background: linear-gradient(90deg, #94A3B8 0%, #CBD5E1 100%);
+}
+
+/* ---------- 卡片 5：可折叠历月用工明细台账（极简 2 行流水） ---------- */
 .ar-collapse-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
+  box-sizing: border-box;
 }
 
 .ar-collapse-btn {
   flex-shrink: 0;
-  padding: 10rpx 20rpx;
+  padding: 8rpx 20rpx;
   border-radius: 999rpx;
-  background-color: #EFF6FF;
-}
-
-.ar-collapse-txt {
+  background-color: #F1F5F9;
   font-size: 24rpx;
-  font-weight: 600;
-  color: #1D4ED8;
+  font-weight: 500;
+  color: #64748B;
+  white-space: nowrap;
+  box-sizing: border-box;
 }
 
 .ar-collapse-body {
-  margin-top: 22rpx;
-  padding-top: 20rpx;
-  border-top: 2rpx solid #F1F5F9;
+  margin-top: 14rpx;
+  box-sizing: border-box;
 }
 
-.ar-trend-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background-color: #F8FAFC;
-  border-radius: 18rpx;
-  padding: 18rpx 16rpx;
-  margin-bottom: 18rpx;
-}
-
-.ar-ts-item {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6rpx;
-}
-
-.ar-ts-label {
-  font-size: 24rpx;
-  color: #64748B;
-}
-
-.ar-ts-val {
-  font-size: 28rpx;
-  font-weight: 700;
-  color: #0F172A;
-}
-
-/* 历月双指标时序列表 */
+/* 极简 2 行底部分割线历月流水 */
 .ar-history-list {
   display: flex;
   flex-direction: column;
 }
 
 .ar-history-row {
-  padding: 18rpx 12rpx;
+  padding: 18rpx 0;
   border-bottom: 2rpx solid #F1F5F9;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  box-sizing: border-box;
 }
 
 .ar-history-row:last-child {
@@ -673,20 +917,11 @@
   padding-bottom: 4rpx;
 }
 
-.ar-history-row-latest {
-  background-color: #F8FAFC;
-  border-radius: 16rpx;
-  margin-top: 6rpx;
-  padding: 20rpx 16rpx;
-  border-bottom: none;
-}
-
-.ar-h-top {
+.ar-ledger-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  margin-bottom: 12rpx;
 }
 
 .ar-h-month-wrap {
@@ -697,45 +932,48 @@
 }
 
 .ar-h-month {
-  font-size: 26rpx;
+  font-size: 28rpx;
   font-weight: 700;
-  color: #1E293B;
+  color: #0F172A;
 }
 
 .ar-latest-tag {
   font-size: 24rpx;
   font-weight: 600;
-  color: #1D4ED8;
-  background-color: #DBEAFE;
-  padding: 2rpx 12rpx;
+  color: #2563EB;
+  background-color: #EFF6FF;
+  padding: 2rpx 14rpx;
   border-radius: 999rpx;
 }
 
 .ar-h-nums {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 8rpx;
   flex-wrap: wrap;
   justify-content: flex-end;
+  font-size: 26rpx;
 }
 
 .ar-h-emp {
-  font-size: 26rpx;
   font-weight: 700;
   color: #0F172A;
 }
 
+.ar-ledger-dot {
+  color: #CBD5E1;
+}
+
 .ar-h-delta {
-  font-size: 24rpx;
   font-weight: 600;
 }
 
 .ar-delta-up {
-  color: #047857;
+  color: #059669;
 }
 
 .ar-delta-down {
-  color: #BE123C;
+  color: #E11D48;
 }
 
 .ar-delta-flat {
@@ -743,45 +981,24 @@
 }
 
 .ar-h-shortage {
-  font-size: 24rpx;
+  font-weight: 600;
   color: #64748B;
 }
 
-.ar-h-shortage-hot {
-  color: #B45309;
-  font-weight: 600;
-  background-color: #FFFBEB;
-  padding: 2rpx 12rpx;
-  border-radius: 999rpx;
-}
-
-.ar-dual-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
-}
-
-.ar-emp-track {
-  height: 14rpx;
-}
-
-.ar-shortage-track {
-  height: 10rpx;
-}
-
-.ar-h-foot {
-  margin-top: 10rpx;
+.ar-ledger-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12rpx;
 }
 
 .ar-h-flow {
   font-size: 24rpx;
-  color: #64748B;
+  color: #94A3B8;
 }
 
 .ar-h-status {
   font-size: 24rpx;
-  color: #94A3B8;
+  font-weight: 500;
+  color: #64748B;
 }

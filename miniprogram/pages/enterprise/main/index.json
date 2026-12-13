@@ -1,5 +1,6 @@
 {
-  "navigationBarTitleText": "本月直报",
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "本月用工直报",
   "navigationBarBackgroundColor": "#1E3A8A",
   "navigationBarTextStyle": "white",
   "backgroundColorTop": "#1E3A8A",

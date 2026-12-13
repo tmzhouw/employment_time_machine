@@ -3,40 +3,10 @@
   background-color: #F8FAFC;
 }
 
-.ent-hero {
-  padding-bottom: 76rpx;
-}
-
-.hero-title-row {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-  margin-top: 22rpx;
-}
-
-.hero-company-name {
-  margin-top: 0;
-  flex: 1;
-  min-width: 0;
-}
-
-.hero-status-badge {
-  flex-shrink: 0;
-}
-
 .hero-acct-arrow {
   font-size: 28rpx;
   line-height: 1;
   opacity: 0.85;
-}
-
-.hero-sync-time {
-  margin-left: 8rpx;
-  color: #BFDBFE;
-  font-size: 24rpx;
 }
 
 /* ---------- 退回整改卡 ---------- */

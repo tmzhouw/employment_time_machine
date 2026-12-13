@@ -1,6 +1,22 @@
 const { request } = require('../../utils/request');
 const { getCache, setCache } = require('../../utils/cache');
 const svgCharts = require('../../utils/svg-charts');
+const tabIcons = require('../../utils/tab-icons');
+const { getNavMetrics } = require('../../utils/nav');
+
+const DEFAULT_NAV = {
+  statusBarHeight: 44,
+  navTop: 48,
+  navHeight: 32,
+  navBottom: 80,
+  rightSafePx: 104,
+};
+
+const USER_ICON =
+  tabIcons.USER_ICON_WHITE ||
+  (typeof tabIcons.makeTabIcon === 'function' && tabIcons.ICON_PATHS
+    ? tabIcons.makeTabIcon(tabIcons.ICON_PATHS.mine, '#FFFFFF')
+    : '');
 
 const SUB_TABS = [
   { key: 'enterprise', label: '企业', subtitle: '重点监测企业名录搜索、高级筛选与单企档案直达' },
@@ -291,6 +307,119 @@ function buildTrendsView(payload, metricKey, highlightIndex) {
   };
 }
 
+/* ==================== 方案 A：三档体量阶梯卡片拆分（地域 / 行业共用） ==================== */
+function sliceTier3(tier3All, showAll, unitLabel) {
+  const list = Array.isArray(tier3All) ? tier3All : [];
+  const expanded = Boolean(showAll);
+  if (list.length <= 9) {
+    return {
+      tier3Visible: list,
+      tier3RemainCount: 0,
+      tier3ShowMoreTile: false,
+      tier3MoreSub: '',
+      tier3CanCollapse: false,
+    };
+  }
+  if (expanded) {
+    return {
+      tier3Visible: list,
+      tier3RemainCount: 0,
+      tier3ShowMoreTile: false,
+      tier3MoreSub: '',
+      tier3CanCollapse: true,
+    };
+  }
+  const hidden = list.slice(8);
+  const remain = hidden.length;
+  const alertCount = hidden.filter((item) => item.riskLevel !== 'calm').length;
+  return {
+    tier3Visible: list.slice(0, 8),
+    tier3RemainCount: remain,
+    tier3ShowMoreTile: true,
+    tier3MoreSub: alertCount > 0 ? `余${remain}${unitLabel}·${alertCount}预警` : `其他${remain}${unitLabel}`,
+    tier3CanCollapse: false,
+  };
+}
+
+function buildTieredTiles(sortedRows, opts) {
+  const list = Array.isArray(sortedRows) ? sortedRows : [];
+  const ratePrefixFull = opts.ratePrefixFull;
+  const ratePrefixShort = opts.ratePrefixShort;
+  const rateLabelKey = opts.rateLabelKey;
+  const unitLabel = opts.unitLabel;
+  const showAll = Boolean(opts.showAll);
+
+  if (list.length === 0) {
+    return {
+      tier1: null,
+      tier2: [],
+      tier3All: [],
+      tier3Visible: [],
+      tier3RemainCount: 0,
+      tier3ShowMoreTile: false,
+      tier3MoreSub: '',
+      tier3CanCollapse: false,
+    };
+  }
+
+  const first = list[0];
+  const tier1 = {
+    name: first.name,
+    employeesFormatted: first.employeesFormatted,
+    companyCount: first.companyCount,
+    riskLevel: first.riskLevel,
+    tierClass:
+      first.riskLevel === 'danger'
+        ? 'risk-tier-danger'
+        : first.riskLevel === 'warn'
+          ? 'risk-tier-warn'
+          : '',
+    metaText: `${ratePrefixFull}${first[rateLabelKey]} · ${first.companyCount}企`,
+  };
+
+  const tier2 = list.slice(1, 3).map((item, idx) => {
+    const blueClass = idx === 0 ? 'risk-tier2-blue1' : 'risk-tier2-blue2';
+    const tierClass =
+      item.riskLevel === 'danger'
+        ? 'risk-tier-danger'
+        : item.riskLevel === 'warn'
+          ? 'risk-tier-warn'
+          : blueClass;
+    return {
+      name: item.name,
+      employeesFormatted: item.employeesFormatted,
+      companyCount: item.companyCount,
+      riskLevel: item.riskLevel,
+      blueClass,
+      tierClass,
+      metaText: `${ratePrefixFull}${item[rateLabelKey]} · ${item.companyCount}企`,
+    };
+  });
+
+  const tier3All = list.slice(3).map((item) => {
+    const isAlert = item.riskLevel !== 'calm';
+    const tierClass =
+      item.riskLevel === 'danger'
+        ? 'risk-tier3-danger'
+        : item.riskLevel === 'warn'
+          ? 'risk-tier3-warn'
+          : 'risk-tier3-calm';
+    return {
+      name: item.name,
+      employeesFormatted: item.employeesFormatted,
+      companyCount: item.companyCount,
+      riskLevel: item.riskLevel,
+      tierClass,
+      metaText: isAlert
+        ? `${ratePrefixShort}${item[rateLabelKey]} · ${item.companyCount}企`
+        : `${item[rateLabelKey]} · ${item.companyCount}企`,
+    };
+  });
+
+  const sliced = sliceTier3(tier3All, showAll, unitLabel);
+  return Object.assign({ tier1, tier2, tier3All }, sliced);
+}
+
 /* ==================== 维度 3：地域分布适配 ==================== */
 function sortGeoRows(rows, sortBy) {
   const list = (rows || []).slice();
@@ -345,7 +474,7 @@ function buildGeoRankChartUri(rows, rankMetric) {
   });
 }
 
-function buildGeoView(payload, sortBy, rankMetric) {
+function buildGeoView(payload, sortBy, rankMetric, showAllTiles) {
   const data = payload || {};
   const rawTowns = Array.isArray(data.townStats) ? data.townStats : [];
   const rawSum = data.summary || {};
@@ -362,10 +491,10 @@ function buildGeoView(payload, sortBy, rankMetric) {
           : 0;
     const turnRate = Number(t.turnoverRate) || 0;
 
-    // 缺工率三色预警：≤5% 蓝 / 5-15% 琥珀 / >15% 玫红
-    let riskClass = 'risk-tile-blue';
-    if (shRate > 15) riskClass = 'risk-tile-rose';
-    else if (shRate > 5) riskClass = 'risk-tile-amber';
+    // 地域缺工率三档预警：>15% danger / >=5% warn / <5% calm
+    let riskLevel = 'calm';
+    if (shRate > 15) riskLevel = 'danger';
+    else if (shRate >= 5) riskLevel = 'warn';
 
     return {
       name: String(t.name || '未命名乡镇'),
@@ -379,7 +508,7 @@ function buildGeoView(payload, sortBy, rankMetric) {
       shortageRateLabel: fmtPct(shRate, 1),
       turnoverRate: turnRate,
       turnoverRateLabel: fmtPct(turnRate, 1),
-      riskClass,
+      riskLevel,
     };
   });
 
@@ -399,37 +528,38 @@ function buildGeoView(payload, sortBy, rankMetric) {
   const maxShortageTown = rawSum.maxShortageTown || byShortage[0] || null;
   const maxCompanyTown = rawSum.maxCompanyTown || byCompanies[0] || null;
 
-  // Clickable 3-color risk tiles (exclude '其他' when real towns exist)
+  // 三档体量阶梯卡片（当存在真实乡镇时排除“其他/未知”兜底项）
   const realTowns = byEmployees.filter((r) => r.name !== '其他' && r.name !== '其他乡镇' && r.name !== '未知');
-  const riskTiles = (realTowns.length > 0 ? realTowns : byEmployees).slice(0, 11).map((t, idx) => ({
-    name: t.name,
-    employeesFormatted: t.employeesFormatted,
-    shortageRateLabel: t.shortageRateLabel,
-    companyCount: t.companyCount,
-    riskClass: t.riskClass,
-    isLarge: idx === 0,
-  }));
+  const tiered = buildTieredTiles(realTowns.length > 0 ? realTowns : byEmployees, {
+    ratePrefixFull: '缺工率 ',
+    ratePrefixShort: '缺',
+    rateLabelKey: 'shortageRateLabel',
+    unitLabel: '镇',
+    showAll: showAllTiles,
+  });
 
-  return {
-    summary: {
-      totalTowns: Number(rawSum.totalTowns) || rows.length,
-      totalEmployeesFormatted: fmtNum(totalEmployees),
-      totalShortageFormatted: fmtNum(totalShortage),
-      maxShortageName: (maxShortageTown && maxShortageTown.name) || '—',
-      maxShortageSub: maxShortageTown
-        ? `${fmtNum(maxShortageTown.shortageCount ?? maxShortageTown.shortage ?? 0)} 人缺口`
-        : '—',
-      maxCompanyName: (maxCompanyTown && maxCompanyTown.name) || '—',
-      maxCompanySub: maxCompanyTown
-        ? `${fmtNum(maxCompanyTown.companyCount ?? maxCompanyTown.companies ?? 0)} 家企业`
-        : '—',
+  return Object.assign(
+    {
+      summary: {
+        totalTowns: Number(rawSum.totalTowns) || rows.length,
+        totalEmployeesFormatted: fmtNum(totalEmployees),
+        totalShortageFormatted: fmtNum(totalShortage),
+        maxShortageName: (maxShortageTown && maxShortageTown.name) || '—',
+        maxShortageSub: maxShortageTown
+          ? `${fmtNum(maxShortageTown.shortageCount ?? maxShortageTown.shortage ?? 0)} 人缺口`
+          : '—',
+        maxCompanyName: (maxCompanyTown && maxCompanyTown.name) || '—',
+        maxCompanySub: maxCompanyTown
+          ? `${fmtNum(maxCompanyTown.companyCount ?? maxCompanyTown.companies ?? 0)} 家企业`
+          : '—',
+      },
+      rankChartUri: buildGeoRankChartUri(rows, rankMetric || 'employees'),
+      allRows: rows,
+      tableRows: sortGeoRows(rows, sortBy || 'employees'),
+      hasData: rows.length > 0,
     },
-    riskTiles,
-    rankChartUri: buildGeoRankChartUri(rows, rankMetric || 'employees'),
-    allRows: rows,
-    tableRows: sortGeoRows(rows, sortBy || 'employees'),
-    hasData: rows.length > 0,
-  };
+    tiered
+  );
 }
 
 /* ==================== 维度 4：行业洞察适配 ==================== */
@@ -516,7 +646,7 @@ function buildIndRadarUri(allRows, selectedNames) {
   });
 }
 
-function buildIndustryView(payload, rankMetric, pickedRadarNames) {
+function buildIndustryView(payload, rankMetric, pickedRadarNames, showAllTiles) {
   const data = payload || {};
   const rawList = Array.isArray(data.industryStats) ? data.industryStats : [];
   const rawSum = data.summary || {};
@@ -531,10 +661,10 @@ function buildIndustryView(payload, rankMetric, pickedRadarNames) {
     const avgCompanySize =
       Number(ind.avgCompanySize ?? ind.avgEmployeesPerCompany) || (comp > 0 ? Math.round(emp / comp) : 0);
 
-    // 行业流失率三色预警：≤5% 蓝 / 5-10% 琥珀 / >10% 玫红
-    let riskClass = 'risk-tile-blue';
-    if (turnRate > 10) riskClass = 'risk-tile-rose';
-    else if (turnRate > 5) riskClass = 'risk-tile-amber';
+    // 行业流失率三档预警：>10% danger / >=5% warn / <5% calm
+    let riskLevel = 'calm';
+    if (turnRate > 10) riskLevel = 'danger';
+    else if (turnRate >= 5) riskLevel = 'warn';
 
     return {
       name: String(ind.name || '未分类行业'),
@@ -551,11 +681,13 @@ function buildIndustryView(payload, rankMetric, pickedRadarNames) {
       turnoverRate: turnRate,
       turnoverRateLabel: fmtPct(turnRate, 1),
       hasShortage: sh > 0,
-      riskClass,
+      riskLevel,
     };
   });
 
-  const sortedByEmp = rows.slice().sort((a, b) => b.totalEmployees - a.totalEmployees);
+  const sortedByEmp = rows
+    .slice()
+    .sort((a, b) => b.totalEmployees - a.totalEmployees || b.companyCount - a.companyCount);
   const byShortageRate = rows.slice().sort((a, b) => b.shortageRate - a.shortageRate);
   const byTurnoverRate = rows.slice().sort((a, b) => b.turnoverRate - a.turnoverRate);
 
@@ -571,15 +703,13 @@ function buildIndustryView(payload, rankMetric, pickedRadarNames) {
   const highestShortage = rawSum.highestShortage || byShortageRate[0] || null;
   const highestTurnover = rawSum.highestTurnover || byTurnoverRate[0] || null;
 
-  const riskTiles = sortedByEmp.slice(0, 11).map((ind, idx) => ({
-    name: ind.name,
-    employeesFormatted: ind.employeesFormatted,
-    turnoverRateLabel: ind.turnoverRateLabel,
-    companyCount: ind.companyCount,
-    policyTag: ind.policyTag,
-    riskClass: ind.riskClass,
-    isLarge: idx === 0,
-  }));
+  const tiered = buildTieredTiles(sortedByEmp, {
+    ratePrefixFull: '流失率 ',
+    ratePrefixShort: '流',
+    rateLabelKey: 'turnoverRateLabel',
+    unitLabel: '类',
+    showAll: showAllTiles,
+  });
 
   const validRadarNames =
     Array.isArray(pickedRadarNames) && pickedRadarNames.length > 0
@@ -591,27 +721,29 @@ function buildIndustryView(payload, rankMetric, pickedRadarNames) {
     selected: radarSelectedSet.has(r.name),
   }));
 
-  return {
-    summary: {
-      totalIndustries: Number(rawSum.totalIndustries) || rows.length,
-      totalEmployeesFormatted: fmtNum(totalEmployees),
-      totalShortageFormatted: fmtNum(totalShortage),
-      highestShortageName: (highestShortage && highestShortage.name) || '—',
-      highestShortageRate: highestShortage ? fmtPct(highestShortage.shortageRate, 1) : '—',
-      highestShortageTag: (highestShortage && highestShortage.policyTag) || '',
-      highestTurnoverName: (highestTurnover && highestTurnover.name) || '—',
-      highestTurnoverRate: highestTurnover ? fmtPct(highestTurnover.turnoverRate, 1) : '—',
-      highestTurnoverTag: (highestTurnover && highestTurnover.policyTag) || '',
+  return Object.assign(
+    {
+      summary: {
+        totalIndustries: Number(rawSum.totalIndustries) || rows.length,
+        totalEmployeesFormatted: fmtNum(totalEmployees),
+        totalShortageFormatted: fmtNum(totalShortage),
+        highestShortageName: (highestShortage && highestShortage.name) || '—',
+        highestShortageRate: highestShortage ? fmtPct(highestShortage.shortageRate, 1) : '—',
+        highestShortageTag: (highestShortage && highestShortage.policyTag) || '',
+        highestTurnoverName: (highestTurnover && highestTurnover.name) || '—',
+        highestTurnoverRate: highestTurnover ? fmtPct(highestTurnover.turnoverRate, 1) : '—',
+        highestTurnoverTag: (highestTurnover && highestTurnover.policyTag) || '',
+      },
+      rankChartUri: buildIndRankChartUri(sortedByEmp, rankMetric || 'employees'),
+      radarSelected: validRadarNames,
+      radarCandidates,
+      radarUri: buildIndRadarUri(sortedByEmp, validRadarNames),
+      allRows: sortedByEmp,
+      tableRows: sortedByEmp,
+      hasData: rows.length > 0,
     },
-    riskTiles,
-    rankChartUri: buildIndRankChartUri(sortedByEmp, rankMetric || 'employees'),
-    radarSelected: validRadarNames,
-    radarCandidates,
-    radarUri: buildIndRadarUri(sortedByEmp, validRadarNames),
-    allRows: sortedByEmp,
-    tableRows: sortedByEmp,
-    hasData: rows.length > 0,
-  };
+    tiered
+  );
 }
 
 /* ==================== 维度 5：人才需求适配 ==================== */
@@ -989,6 +1121,14 @@ function buildDetailSheetView(type, name, rawDetail) {
   const res = Number(d.totalResigned ?? d.resigned ?? 0) || 0;
 
   const trendSlice = rawTrend.length > 12 ? rawTrend.slice(rawTrend.length - 12) : rawTrend;
+  let lastValidTrendIdx = trendSlice.length - 1;
+  for (let i = trendSlice.length - 1; i >= 0; i -= 1) {
+    const pt = trendSlice[i];
+    if (pt && Number(pt.employees ?? pt.total ?? 0) > 0) {
+      lastValidTrendIdx = i;
+      break;
+    }
+  }
   const trendUri =
     trendSlice.length > 0
       ? callChart('buildDualAxisChart', {
@@ -1022,6 +1162,10 @@ function buildDetailSheetView(type, name, rawDetail) {
           height: 230,
           leftUnit: '在岗(人)',
           rightUnit: '招/流(人)',
+          integerTicks: true,
+          smooth: true,
+          hideNonHighlightDots: true,
+          highlightIndex: lastValidTrendIdx >= 0 ? lastValidTrendIdx : undefined,
         })
       : '';
 
@@ -1132,6 +1276,10 @@ Component({
   },
 
   data: {
+    userIcon: USER_ICON,
+    navTop: DEFAULT_NAV.navTop,
+    navHeight: DEFAULT_NAV.navHeight,
+    rightSafePx: DEFAULT_NAV.rightSafePx,
     subTabs: SUB_TABS,
     subTab: 'enterprise',
     heroSubtitle: SUB_TABS[0].subtitle,
@@ -1148,10 +1296,12 @@ Component({
     // Dimension 3: geography
     geoRankMetric: 'employees', // 'employees' | 'shortageRate' | 'turnoverRate'
     geoSortBy: 'employees', // 'employees' | 'shortage' | 'companies'
+    geoShowAllTiles: false,
     geoView: null,
 
     // Dimension 4: industry
     indRankMetric: 'employees', // 'employees' | 'shortageRate' | 'turnoverRate' | 'companies'
+    indShowAllTiles: false,
     industryView: null,
 
     // Dimension 5: talent
@@ -1179,13 +1329,18 @@ Component({
       this._reqSeq = 0;
       this._sheetSeq = 0;
 
+      const nav = typeof getNavMetrics === 'function' ? getNavMetrics() : DEFAULT_NAV;
+      const initPatch = {
+        navTop: nav.navTop,
+        navHeight: nav.navHeight,
+        rightSafePx: nav.rightSafePx,
+      };
       if (this.data.targetSubTab && SUB_TABS.some((t) => t.key === this.data.targetSubTab)) {
         const meta = SUB_TABS.find((t) => t.key === this.data.targetSubTab);
-        this.setData({
-          subTab: this.data.targetSubTab,
-          heroSubtitle: meta.subtitle,
-        });
+        initPatch.subTab = this.data.targetSubTab;
+        initPatch.heroSubtitle = meta.subtitle;
       }
+      this.setData(initPatch);
     },
   },
 
@@ -1302,10 +1457,20 @@ Component({
         const curIdx = this.data.trendsView ? this.data.trendsView.selectedPointIdx : undefined;
         patch.trendsView = buildTrendsView(payload, this.data.trendMetricKey, curIdx);
       } else if (dim === 'geography') {
-        patch.geoView = buildGeoView(payload, this.data.geoSortBy, this.data.geoRankMetric);
+        patch.geoView = buildGeoView(
+          payload,
+          this.data.geoSortBy,
+          this.data.geoRankMetric,
+          this.data.geoShowAllTiles
+        );
       } else if (dim === 'industry') {
         const curRadar = this.data.industryView ? this.data.industryView.radarSelected : null;
-        patch.industryView = buildIndustryView(payload, this.data.indRankMetric, curRadar);
+        patch.industryView = buildIndustryView(
+          payload,
+          this.data.indRankMetric,
+          curRadar,
+          this.data.indShowAllTiles
+        );
       } else if (dim === 'talent') {
         patch.talentView = buildTalentView(payload);
       }
@@ -1419,6 +1584,21 @@ Component({
     },
 
     /* ---- 地域分布交互 ---- */
+    onToggleGeoTiles() {
+      const view = this.data.geoView;
+      if (!view || !Array.isArray(view.tier3All)) return;
+      const next = !this.data.geoShowAllTiles;
+      const sliced = sliceTier3(view.tier3All, next, '镇');
+      this.setData({
+        geoShowAllTiles: next,
+        'geoView.tier3Visible': sliced.tier3Visible,
+        'geoView.tier3RemainCount': sliced.tier3RemainCount,
+        'geoView.tier3ShowMoreTile': sliced.tier3ShowMoreTile,
+        'geoView.tier3MoreSub': sliced.tier3MoreSub,
+        'geoView.tier3CanCollapse': sliced.tier3CanCollapse,
+      });
+    },
+
     onGeoRankMetricChange(e) {
       const metric = e.currentTarget.dataset.metric;
       if (!metric || metric === this.data.geoRankMetric) return;
@@ -1448,6 +1628,21 @@ Component({
     },
 
     /* ---- 行业洞察交互 ---- */
+    onToggleIndTiles() {
+      const view = this.data.industryView;
+      if (!view || !Array.isArray(view.tier3All)) return;
+      const next = !this.data.indShowAllTiles;
+      const sliced = sliceTier3(view.tier3All, next, '类');
+      this.setData({
+        indShowAllTiles: next,
+        'industryView.tier3Visible': sliced.tier3Visible,
+        'industryView.tier3RemainCount': sliced.tier3RemainCount,
+        'industryView.tier3ShowMoreTile': sliced.tier3ShowMoreTile,
+        'industryView.tier3MoreSub': sliced.tier3MoreSub,
+        'industryView.tier3CanCollapse': sliced.tier3CanCollapse,
+      });
+    },
+
     onIndRankMetricChange(e) {
       const metric = e.currentTarget.dataset.metric;
       if (!metric || metric === this.data.indRankMetric) return;
@@ -1629,13 +1824,17 @@ Component({
     noop() {},
 
     onOpenArchive(e) {
+      if (this._navigatingArchive) return;
       const companyId = e.currentTarget.dataset.companyId || '';
       const name = e.currentTarget.dataset.name || '';
       if (!companyId && !name) return;
-      this.onCloseSheet();
+      this._navigatingArchive = true;
       const query = buildQuery({ companyId, name });
       wx.navigateTo({
         url: `/pages/gov/archive/index${query}`,
+        complete: () => {
+          this._navigatingArchive = false;
+        },
       });
     },
   },

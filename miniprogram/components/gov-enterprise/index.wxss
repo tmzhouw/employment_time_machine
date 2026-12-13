@@ -13,42 +13,51 @@
   box-sizing: border-box;
 }
 
-.ge-hero-acct {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 50rpx;
-  padding: 0 20rpx;
-  border-radius: 999rpx;
-  font-size: 24rpx;
-  font-weight: 600;
-  color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.14);
-  border: 2rpx solid rgba(255, 255, 255, 0.26);
-  white-space: nowrap;
+.ge-sub-inline {
+  margin-top: 0;
+}
+
+/* 叠压紧凑进度与催报卡（1:1 对齐调度效果图） */
+.ge-dispatch-card {
+  padding: 26rpx 28rpx;
   box-sizing: border-box;
 }
 
-/* 管理员调度卡片 */
-.ge-dispatch-card {
-  padding: 28rpx;
-  box-sizing: border-box;
+.ge-dispatch-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 14rpx;
+}
+
+.ge-dispatch-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.ge-dispatch-rate {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #1D4ED8;
 }
 
 .ge-progress-track {
+  height: 12rpx;
   margin: 0 0 22rpx;
 }
 
 .ge-stat-row {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: space-between;
-  background-color: #F8FAFC;
-  border-radius: 18rpx;
-  padding: 20rpx 12rpx;
+  padding: 6rpx 0;
+  box-sizing: border-box;
 }
 
 .ge-stat-item {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -57,8 +66,19 @@
   gap: 6rpx;
 }
 
+.ge-stat-sep::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 2rpx;
+  height: 44rpx;
+  margin-top: -22rpx;
+  background-color: #E2E8F0;
+}
+
 .ge-stat-val {
-  font-size: 36rpx;
+  font-size: 34rpx;
   font-weight: 700;
   color: #0F172A;
   line-height: 1.2;
@@ -93,9 +113,26 @@
   margin-top: 22rpx;
 }
 
-.ge-copy-btn {
-  height: 84rpx;
-  font-size: 28rpx;
+button.ge-copy-soft-btn:not([size="mini"]) {
+  width: 100%;
+  height: 82rpx;
+  margin: 0;
+  padding: 0 24rpx;
+  border-radius: 18rpx;
+  background-color: #FFFBEB;
+  border: 2rpx solid #FDE68A;
+  color: #B45309;
+  font-size: 27rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+button.ge-copy-soft-btn::after {
+  display: none;
+  border: none;
 }
 
 .ge-all-done-tip {
@@ -105,6 +142,7 @@
   padding: 16rpx 20rpx;
   background-color: #ECFDF5;
   border-radius: 16rpx;
+  box-sizing: border-box;
 }
 
 .ge-all-done-text {
@@ -113,9 +151,38 @@
   font-weight: 500;
 }
 
-/* 分段切换器与筛选区由 .gov-body 统一提供 24rpx 纵向节奏 */
-.ge-seg {
-  background-color: #E2E8F0;
+/* 无边框浅灰三段切换条（选中白色浮起胶囊） */
+.ge-seg-track {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6rpx;
+  padding: 6rpx;
+  border-radius: 999rpx;
+  background-color: #F1F5F9;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ge-seg-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64rpx;
+  padding: 0 10rpx;
+  border-radius: 999rpx;
+  font-size: 25rpx;
+  font-weight: 500;
+  color: #64748B;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: all 0.16s ease;
+}
+
+.ge-seg-tab-active {
+  color: #1E3A8A;
+  font-weight: 700;
+  background-color: #FFFFFF;
+  box-shadow: 0 2rpx 10rpx rgba(15, 23, 42, 0.08);
 }
 
 .ge-filter-block {
@@ -498,11 +565,23 @@
 }
 
 .ge-metric-cell {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6rpx;
+}
+
+.ge-metric-sep::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 2rpx;
+  height: 44rpx;
+  margin-top: -22rpx;
+  background-color: #E2E8F0;
 }
 
 .ge-metric-label {
@@ -516,7 +595,7 @@
   color: #0F172A;
 }
 
-/* 审核操作双按钮 */
+/* 审核操作双按钮：左红边白底「退回修改」| 右实心蓝底「审核通过」 */
 .ge-review-actions {
   margin-top: 22rpx;
   display: flex;
@@ -524,23 +603,28 @@
   gap: 18rpx;
 }
 
-.ge-btn-reject {
+button.ge-btn-reject:not([size="mini"]) {
   flex: 1;
   height: 82rpx;
+  margin: 0;
   padding: 0 20rpx;
-  font-size: 28rpx;
+  font-size: 27rpx;
+  font-weight: 600;
   color: #BE123C;
-  background-color: #FFF1F2;
-  border: 2rpx solid #FECDD3;
+  background-color: #FFFFFF;
+  border: 2rpx solid #FDA4AF;
   border-radius: 18rpx;
+  box-sizing: border-box;
 }
 
-.ge-btn-approve {
-  flex: 1.3;
+button.ge-btn-approve:not([size="mini"]) {
+  flex: 1;
   height: 82rpx;
+  margin: 0;
   padding: 0 20rpx;
-  font-size: 28rpx;
+  font-size: 27rpx;
   border-radius: 18rpx;
+  box-sizing: border-box;
 }
 
 /* 企业名录卡片 */

@@ -1,32 +1,27 @@
 <view class="ge-wrap {{isLibraryMode ? 'ge-wrap-lib' : ''}}">
-  <!-- 顶部皇家蓝无缝品牌头（仅独立调度模式展示，全景企业库模式下由父容器统一呈现头部） -->
-  <view wx:if="{{!isLibraryMode}}" class="gov-hero">
-    <view class="gov-hero-top">
-      <text class="gov-hero-pill">{{townLocked && user.town ? user.town + ' · 辖区直报调度' : (showAdminWorkbench ? '移动调度 · 催报与审核' : '重点监测企业名录')}}</text>
-      <view class="gov-hero-acct ge-hero-acct" hover-class="tap-active" bindtap="onGoAccount">
+  <!-- 一体式无分界线沉浸头部（大标题与微信胶囊水平齐平） -->
+  <view wx:if="{{!isLibraryMode}}" class="gov-hero gov-hero-immersive" style="padding-top: {{navTop}}px;">
+    <view class="gov-hero-cap-row" style="height: {{navHeight}}px; padding-right: {{rightSafePx}}px;">
+      <view class="gov-hero-cap-title">{{showAdminWorkbench ? '月报调度中心' : '监测企业名录'}}</view>
+    </view>
+    <view class="gov-hero-sub-row">
+      <view class="gov-hero-subline ge-sub-inline flex-1 text-ellipsis"><text wx:if="{{adminSummary}}">{{adminSummary.monthLabel}}采集中 · {{townLocked && user.town ? user.town + '辖区调度' : '全市重点企业直报调度'}}</text><text wx:else>{{hasLoadedOnce && !errorMsg ? '共 ' + total + ' 家重点监测企业 · 点击查看档案' : '当期采集中 · 重点工业企业直报调度'}}</text></view>
+      <view class="gov-hero-acct" hover-class="tap-active" bindtap="onGoAccount">
+        <image wx:if="{{userIcon}}" class="gov-hero-acct-icon" src="{{userIcon}}" mode="aspectFit" />
         <text>账号 ›</text>
       </view>
-    </view>
-    <view class="gov-hero-title">{{showAdminWorkbench ? '直报调度与审核' : '监测企业名录'}}</view>
-    <view class="gov-hero-meta">
-      <block wx:if="{{adminSummary}}">
-        {{adminSummary.monthLabel}} 报送催报与月报审核 · 点击企业查看档案
-      </block>
-      <block wx:else>
-        {{hasLoadedOnce && !errorMsg ? '共 ' + total + ' 家重点监测企业 · 点击查看用工档案' : '重点工业样本企业档案与直报调度'}}
-      </block>
     </view>
   </view>
 
   <view class="{{isLibraryMode ? 'gov-body ge-lib-body' : 'gov-body gov-hero-overlap'}}">
-    <!-- 管理员专属移动调度工作台（仅 dispatch 模式） -->
+    <!-- 叠压紧凑进度与催报卡（1:1 对齐调度效果图） -->
     <view wx:if="{{!isLibraryMode && showAdminWorkbench && adminSummary}}" class="gov-card ge-dispatch-card">
-      <view class="gov-section-head">
-        <text class="gov-section-title">{{adminSummary.monthLabel}}填报调度</text>
-        <text class="badge {{adminSummary.completionPct >= 100 ? 'badge-emerald' : 'badge-blue'}} gov-num">{{adminSummary.completionLabel}}</text>
+      <view class="ge-dispatch-head">
+        <text class="ge-dispatch-title">{{adminSummary.monthLabel}} 填报进度</text>
+        <text class="ge-dispatch-rate gov-num">{{adminSummary.completionLabel}}</text>
       </view>
 
-      <!-- 填报进度条 -->
+      <!-- 细蓝进度条 -->
       <view class="gov-bar-track ge-progress-track">
         <view
           wx:if="{{adminSummary.completionPct > 0}}"
@@ -35,24 +30,24 @@
         ></view>
       </view>
 
-      <!-- 四格进度概览 -->
+      <!-- 单行 4 列竖线分隔数字（无嵌套方格） -->
       <view class="ge-stat-row">
-        <view class="ge-stat-item">
+        <view class="ge-stat-item ge-stat-sep">
+          <text class="ge-stat-label">应报</text>
           <text class="ge-stat-val gov-num">{{adminSummary.total}}</text>
-          <text class="ge-stat-label">应报企业</text>
         </view>
-        <view class="ge-stat-item">
+        <view class="ge-stat-item ge-stat-sep">
+          <text class="ge-stat-label">已报</text>
           <text class="ge-stat-val ge-val-emerald gov-num">{{adminSummary.submitted}}</text>
-          <text class="ge-stat-label">当月已报</text>
         </view>
         <view
-          class="ge-stat-item"
+          class="ge-stat-item ge-stat-sep"
           hover-class="tap-active"
           data-tab="unsubmitted"
           bindtap="onSwitchTab"
         >
+          <text class="ge-stat-label">未报</text>
           <text class="ge-stat-val {{adminSummary.pending > 0 ? 'ge-val-amber' : 'ge-val-muted'}} gov-num">{{adminSummary.pending}}</text>
-          <text class="ge-stat-label">当月未报</text>
         </view>
         <view
           class="ge-stat-item"
@@ -60,21 +55,21 @@
           data-tab="pending_review"
           bindtap="onSwitchTab"
         >
+          <text class="ge-stat-label">待审</text>
           <text class="ge-stat-val {{adminSummary.pendingReviewCount > 0 ? 'ge-val-blue' : 'ge-val-muted'}} gov-num">{{adminSummary.pendingReviewCount}}</text>
-          <text class="ge-stat-label">待我审核</text>
         </view>
       </view>
 
-      <!-- 一键复制未报企业催报通知 -->
+      <!-- 全宽浅琥珀催报按钮 -->
       <view class="ge-dispatch-action">
         <button
           wx:if="{{adminSummary.pending > 0}}"
-          class="btn-amber btn-block ge-copy-btn"
+          class="btn-reset ge-copy-soft-btn"
           hover-class="tap-active"
           disabled="{{copyingNotice}}"
           bindtap="onCopyUnsubmittedNotice"
         >
-          {{copyingNotice ? '正在整理名单…' : '复制催报名单（' + adminSummary.pending + ' 家未报）'}}
+          {{copyingNotice ? '正在整理催报名单…' : '复制 ' + adminSummary.pending + ' 家未报企业催报名单'}}
         </button>
         <view wx:else class="ge-all-done-tip">
           <text class="badge badge-emerald">已完成</text>
@@ -83,31 +78,31 @@
       </view>
     </view>
 
-    <!-- 管理员三段切换器（仅 dispatch 模式：待我审核 / 当月未报 / 全部企业） -->
-    <view wx:if="{{!isLibraryMode && showAdminWorkbench}}" class="gov-seg ge-seg">
+    <!-- 无边框浅灰三段切换条（选中白色浮起胶囊） -->
+    <view wx:if="{{!isLibraryMode && showAdminWorkbench}}" class="ge-seg-track">
       <view
-        class="gov-seg-item {{activeTab === 'pending_review' ? 'gov-seg-active' : ''}}"
+        class="ge-seg-tab {{activeTab === 'pending_review' ? 'ge-seg-tab-active' : ''}}"
         hover-class="tap-active"
         data-tab="pending_review"
         bindtap="onSwitchTab"
       >
-        待我审核 ({{adminSummary ? adminSummary.pendingReviewCount : pendingReviews.length}})
+        待审核 ({{adminSummary ? adminSummary.pendingReviewCount : pendingReviews.length}})
       </view>
       <view
-        class="gov-seg-item {{activeTab === 'unsubmitted' ? 'gov-seg-active' : ''}}"
+        class="ge-seg-tab {{activeTab === 'unsubmitted' ? 'ge-seg-tab-active' : ''}}"
         hover-class="tap-active"
         data-tab="unsubmitted"
         bindtap="onSwitchTab"
       >
-        当月未报 ({{adminSummary ? adminSummary.pending : 0}})
+        未报 ({{adminSummary ? adminSummary.pending : 0}})
       </view>
       <view
-        class="gov-seg-item {{activeTab === 'all' ? 'gov-seg-active' : ''}}"
+        class="ge-seg-tab {{activeTab === 'all' ? 'ge-seg-tab-active' : ''}}"
         hover-class="tap-active"
         data-tab="all"
         bindtap="onSwitchTab"
       >
-        全部企业
+        全部 ({{adminSummary ? adminSummary.total : total}})
       </view>
     </view>
 
@@ -318,7 +313,7 @@
           wx:key="key"
           class="gov-card ge-review-card {{item.isHighFluctuation ? 'ge-review-card-warn' : ''}}"
         >
-          <!-- 企业名与期次（点击可查档案） -->
+          <!-- 企业名与状态徽标（点击可查档案） -->
           <view
             class="ge-review-head"
             hover-class="tap-active"
@@ -330,48 +325,33 @@
               <text class="ge-company-name">{{item.companyName}}</text>
               <text class="ge-company-sub">{{item.town}} · {{item.industry}}{{item.updatedAtLabel ? ' · ' + item.updatedAtLabel : ''}}</text>
             </view>
-            <text class="badge badge-blue ge-month-badge">{{item.monthLabel}}</text>
+            <text wx:if="{{item.isHighFluctuation}}" class="badge badge-amber ge-month-badge gov-num">波动 {{item.fluctuationLabel}}</text>
+            <text wx:else class="badge badge-blue ge-month-badge">待审核</text>
           </view>
 
-          <!-- 异常波动琥珀提醒条 -->
+          <!-- 异常波动琥珀提醒条（仅 ≥30% 波动时展示） -->
           <view wx:if="{{item.isHighFluctuation}}" class="ge-warn-banner">
             <text class="ge-warn-dot">!</text>
-            <text class="ge-warn-text">在岗环比波动 {{item.fluctuationLabel}}，请重点核实</text>
+            <text class="ge-warn-text">上期 {{item.prevEmployeesFormatted}}人 → 本期 {{item.employeesFormatted}}人（流失 -{{item.resignedFormatted}}），请重点核实</text>
           </view>
 
-          <!-- 上期 -> 本期在岗对比 -->
-          <view class="ge-shift-box">
-            <view class="ge-shift-col">
-              <text class="ge-shift-label">上期在岗</text>
-              <text class="ge-shift-num gov-num">{{item.prevEmployeesFormatted}}<text class="ge-unit">人</text></text>
-            </view>
-            <view class="ge-shift-arrow">→</view>
-            <view class="ge-shift-col">
-              <text class="ge-shift-label">本期在岗</text>
-              <text class="ge-shift-num ge-shift-num-now gov-num">{{item.employeesFormatted}}<text class="ge-unit">人</text></text>
-            </view>
-            <view class="ge-shift-badge-wrap">
-              <text class="badge {{item.fluctuationBadgeClass}} gov-num">{{item.fluctuationLabel}}</text>
-            </view>
-          </view>
-
-          <!-- 新招 / 流失 / 急缺三项指标 -->
+          <!-- 单行三栏核心指标条（1:1 对齐调度效果图） -->
           <view class="ge-review-metrics">
-            <view class="ge-metric-cell">
-              <text class="ge-metric-label">本期新招</text>
+            <view class="ge-metric-cell ge-metric-sep">
+              <text class="ge-metric-label">月末在岗</text>
+              <text class="ge-metric-val gov-num">{{item.employeesFormatted}}<text class="ge-unit">人</text></text>
+            </view>
+            <view class="ge-metric-cell ge-metric-sep">
+              <text class="ge-metric-label">本月新招</text>
               <text class="ge-metric-val ge-val-emerald gov-num">+{{item.recruitedFormatted}}</text>
             </view>
             <view class="ge-metric-cell">
-              <text class="ge-metric-label">本期流失</text>
-              <text class="ge-metric-val ge-val-rose gov-num">-{{item.resignedFormatted}}</text>
-            </view>
-            <view class="ge-metric-cell">
-              <text class="ge-metric-label">当期急缺</text>
-              <text class="ge-metric-val {{item.hasShortage ? 'ge-val-amber' : ''}} gov-num">{{item.shortageFormatted}}人</text>
+              <text class="ge-metric-label">当前急缺</text>
+              <text class="ge-metric-val {{item.hasShortage ? 'ge-val-amber' : ''}} gov-num">{{item.shortageFormatted}}<text class="ge-unit">人</text></text>
             </view>
           </view>
 
-          <!-- 审核通过 / 退回重报双按钮 -->
+          <!-- 左右并排双按钮：红边白底「退回修改」| 实心蓝底「审核通过」 -->
           <view class="ge-review-actions">
             <button
               class="btn-ghost ge-btn-reject"
@@ -382,7 +362,7 @@
               data-company-name="{{item.companyName}}"
               bindtap="onRejectTap"
             >
-              退回重报
+              退回修改
             </button>
             <button
               class="btn-primary ge-btn-approve"

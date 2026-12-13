@@ -1,6 +1,22 @@
 const requestLib = require('../../utils/request');
+const cache = require('../../utils/cache');
+const tabIcons = require('../../utils/tab-icons');
+const { getNavMetrics } = require('../../utils/nav');
+
+const DEFAULT_NAV = {
+  statusBarHeight: 44,
+  navTop: 48,
+  navHeight: 32,
+  navBottom: 80,
+  rightSafePx: 104,
+};
 
 const request = requestLib.request;
+const USER_ICON =
+  tabIcons.USER_ICON_WHITE ||
+  (typeof tabIcons.makeTabIcon === 'function' && tabIcons.ICON_PATHS
+    ? tabIcons.makeTabIcon(tabIcons.ICON_PATHS.mine, '#FFFFFF')
+    : '');
 const safeHaptic = (type) => {
   if (typeof requestLib.haptic === 'function') {
     requestLib.haptic(type || 'light');
@@ -281,6 +297,10 @@ Component({
   },
 
   data: {
+    userIcon: USER_ICON,
+    navTop: DEFAULT_NAV.navTop,
+    navHeight: DEFAULT_NAV.navHeight,
+    rightSafePx: DEFAULT_NAV.rightSafePx,
     isLibraryMode: false,
     loading: false,
     loadingMore: false,
@@ -336,8 +356,12 @@ Component({
       this._searchTimer = null;
       this._requestSeq = 0;
 
+      const nav = typeof getNavMetrics === 'function' ? getNavMetrics() : DEFAULT_NAV;
       const isLib = this.data.mode === 'library';
       this.setData({
+        navTop: nav.navTop,
+        navHeight: nav.navHeight,
+        rightSafePx: nav.rightSafePx,
         isLibraryMode: isLib,
         activeTab: isLib ? 'all' : 'pending_review',
       });
@@ -502,6 +526,13 @@ Component({
             avgTurnoverLabel: `${avgTurn.toFixed(1)}%`,
             highTurnover: avgTurn > 10,
           };
+        }
+
+        if (adminSummary) {
+          this.triggerEvent('reviewchanged', {
+            pendingReviewCount: adminSummary.pendingReviewCount,
+            pending: adminSummary.pending,
+          });
         }
 
         this._hasLoaded = true;
@@ -848,6 +879,14 @@ Component({
           method: 'POST',
           data: body,
         });
+
+        try {
+          if (cache && typeof cache.clearByPrefix === 'function') {
+            cache.clearByPrefix('etm_mp_gov_');
+          }
+        } catch (e) {
+          // ignore cache clear failure
+        }
 
         safeHaptic('light');
         wx.showToast({

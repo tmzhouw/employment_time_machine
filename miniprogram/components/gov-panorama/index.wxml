@@ -1,23 +1,25 @@
 <view class="gp-wrap">
-  <!-- 顶部无缝品牌头 -->
-  <view class="gov-hero gp-hero">
-    <view class="gov-hero-top">
-      <text class="gov-hero-pill">{{user.role === 'TOWN_ADMIN' && user.town ? user.town + ' · 六维全景分析' : '天门用工 · 六维全景分析'}}</text>
-      <view class="gov-hero-acct gp-hero-acct" hover-class="tap-active" bindtap="onGoAccount">
+  <!-- 一体式无分界线沉浸头部（大标题与微信胶囊水平齐平） -->
+  <view class="gov-hero gov-hero-immersive gp-hero" style="padding-top: {{navTop}}px;">
+    <view class="gov-hero-cap-row" style="height: {{navHeight}}px; padding-right: {{rightSafePx}}px;">
+      <view class="gov-hero-cap-title">六维全景分析</view>
+    </view>
+    <view class="gov-hero-sub-row">
+      <view class="gov-hero-subline gp-sub-inline flex-1 text-ellipsis"><text>{{user.role === 'TOWN_ADMIN' && user.town ? user.town + ' · ' : ''}}多维度用工结构洞察{{subTab !== 'enterprise' && updatedTimeLabel ? ' · ' + updatedTimeLabel + '更新' : ''}}</text></view>
+      <view class="gov-hero-acct" hover-class="tap-active" bindtap="onGoAccount">
+        <image wx:if="{{userIcon}}" class="gov-hero-acct-icon" src="{{userIcon}}" mode="aspectFit" />
         <text>账号 ›</text>
       </view>
     </view>
-    <view class="gov-hero-title">全景分析</view>
-    <view class="gov-hero-meta">{{heroSubtitle}}{{subTab !== 'enterprise' && updatedTimeLabel ? ' · 更新于 ' + updatedTimeLabel : ''}}</view>
   </view>
 
-  <!-- 顶部六维一屏 6 等分切换栏（零横滑、零截字） -->
+  <!-- 单行叠压 6 等分导航条（极淡竖线分隔 + 实心皇家蓝圆角胶囊选中态） -->
   <view class="gp-nav-shell">
     <view class="gp-nav-grid">
       <view
         wx:for="{{subTabs}}"
         wx:key="key"
-        class="gp-nav-item {{subTab === item.key ? 'gp-nav-item-active' : ''}}"
+        class="gp-nav-item {{subTab === item.key ? 'gp-nav-item-active' : ''}} {{index < subTabs.length - 1 ? 'gp-nav-item-sep' : ''}}"
         hover-class="tap-active"
         data-tab="{{item.key}}"
         bindtap="onSwitchSubTab"
@@ -290,41 +292,93 @@
           </view>
         </view>
 
-        <!-- 可直点三色缺工预警矩形网格（替代静态单蓝树图） -->
-        <view wx:if="{{geoView.riskTiles.length > 0}}" class="gov-card">
-          <view class="gov-section-head">
-            <text class="gov-section-title">各乡镇用工规模与缺口预警</text>
-            <text class="gov-section-sub">点任意色块查详情</text>
+        <!-- 方案 A：三档体量阶梯卡片 + 轻底色预警（地域） -->
+        <view wx:if="{{geoView.tier1}}" class="gov-card">
+          <view class="gp-risk-head">
+            <view class="gp-risk-title">各乡镇用工规模与缺口预警</view>
+            <view class="gp-risk-hint">点击查详情 ›</view>
           </view>
           <view class="risk-legend-row">
             <view class="risk-legend-item">
-              <view class="risk-legend-dot gp-dot-blue"></view>
+              <view class="risk-legend-dot dot-calm"></view>
               <text>平稳 ≤5%</text>
             </view>
             <view class="risk-legend-item">
-              <view class="risk-legend-dot gp-dot-amber"></view>
+              <view class="risk-legend-dot dot-warn"></view>
               <text>关注 5–15%</text>
             </view>
             <view class="risk-legend-item">
-              <view class="risk-legend-dot gp-dot-rose"></view>
+              <view class="risk-legend-dot dot-danger"></view>
               <text>紧缺 >15%</text>
             </view>
           </view>
-          <view class="risk-treemap-grid">
+
+          <!-- 第一梯队（第 1 名，通栏大卡） -->
+          <view
+            class="risk-tier1 {{geoView.tier1.tierClass}}"
+            hover-class="tap-active"
+            data-name="{{geoView.tier1.name}}"
+            bindtap="onOpenTownDetail"
+          >
+            <view class="risk-tier1-main">
+              <view class="risk-tier1-name text-ellipsis">{{geoView.tier1.name}}</view>
+              <view class="risk-tier1-val gov-num">{{geoView.tier1.employeesFormatted}}<text class="risk-tier-unit">人</text></view>
+              <view class="risk-tier1-meta text-ellipsis gov-num">{{geoView.tier1.metaText}}</view>
+            </view>
+            <view class="risk-tier1-arrow">›</view>
+          </view>
+
+          <!-- 第二梯队（第 2–3 名，2 列中卡；仅 1 项时单列铺满） -->
+          <view
+            wx:if="{{geoView.tier2.length > 0}}"
+            class="risk-tier2-grid {{geoView.tier2.length === 1 ? 'risk-tier2-grid-single' : ''}}"
+          >
             <view
-              wx:for="{{geoView.riskTiles}}"
+              wx:for="{{geoView.tier2}}"
               wx:key="name"
-              class="risk-tile {{item.isLarge ? 'risk-tile-lg' : ''}} {{item.riskClass}}"
+              class="risk-tier2 {{item.tierClass}}"
               hover-class="tap-active"
               data-name="{{item.name}}"
               bindtap="onOpenTownDetail"
             >
-              <text class="risk-tile-name text-ellipsis">{{item.name}}</text>
-              <view>
-                <text class="risk-tile-val gov-num">{{item.employeesFormatted}}人</text>
-                <view class="risk-tile-sub gov-num">缺工率 {{item.shortageRateLabel}} · {{item.companyCount}}企</view>
-              </view>
+              <view class="risk-tier2-name text-ellipsis">{{item.name}}</view>
+              <view class="risk-tier2-val gov-num">{{item.employeesFormatted}}<text class="risk-tier-unit">人</text></view>
+              <view class="risk-tier2-meta text-ellipsis gov-num">{{item.metaText}}</view>
             </view>
+          </view>
+
+          <!-- 第三梯队（第 4 名及以后，3 列轻透紧凑小卡 + 第 9 格查看全部） -->
+          <view wx:if="{{geoView.tier3Visible.length > 0}}" class="risk-tier3-grid">
+            <view
+              wx:for="{{geoView.tier3Visible}}"
+              wx:key="name"
+              class="risk-tier3 {{item.tierClass}}"
+              hover-class="tap-active"
+              data-name="{{item.name}}"
+              bindtap="onOpenTownDetail"
+            >
+              <view class="risk-tier3-name text-ellipsis">{{item.name}}</view>
+              <view class="risk-tier3-val gov-num">{{item.employeesFormatted}}<text class="risk-tier3-unit">人</text></view>
+              <view class="risk-tier3-meta text-ellipsis gov-num">{{item.metaText}}</view>
+            </view>
+            <view
+              wx:if="{{geoView.tier3ShowMoreTile}}"
+              class="risk-tier3 risk-tier3-more"
+              hover-class="tap-active"
+              bindtap="onToggleGeoTiles"
+            >
+              <view class="risk-tier3-more-sub text-ellipsis">{{geoView.tier3MoreSub}}</view>
+              <view class="risk-tier3-more-act">查看全部 ›</view>
+            </view>
+          </view>
+
+          <view
+            wx:if="{{geoView.tier3CanCollapse}}"
+            class="risk-tier3-collapse"
+            hover-class="tap-active"
+            bindtap="onToggleGeoTiles"
+          >
+            收起部分乡镇 ▴
           </view>
         </view>
 
@@ -485,41 +539,93 @@
           </view>
         </view>
 
-        <!-- 可直点三色流失率预警矩形网格 -->
-        <view wx:if="{{industryView.riskTiles.length > 0}}" class="gov-card">
-          <view class="gov-section-head">
-            <text class="gov-section-title">重点行业体量与稳岗预警</text>
-            <text class="gov-section-sub">点任意行业查详情</text>
+        <!-- 方案 A：三档体量阶梯卡片 + 轻底色预警（行业） -->
+        <view wx:if="{{industryView.tier1}}" class="gov-card">
+          <view class="gp-risk-head">
+            <view class="gp-risk-title">重点行业体量与稳岗预警</view>
+            <view class="gp-risk-hint">点击查详情 ›</view>
           </view>
           <view class="risk-legend-row">
             <view class="risk-legend-item">
-              <view class="risk-legend-dot gp-dot-blue"></view>
+              <view class="risk-legend-dot dot-calm"></view>
               <text>平稳 ≤5%</text>
             </view>
             <view class="risk-legend-item">
-              <view class="risk-legend-dot gp-dot-amber"></view>
-              <text>流动偏高 5–10%</text>
+              <view class="risk-legend-dot dot-warn"></view>
+              <text>关注 5–10%</text>
             </view>
             <view class="risk-legend-item">
-              <view class="risk-legend-dot gp-dot-rose"></view>
-              <text>重点预警 >10%</text>
+              <view class="risk-legend-dot dot-danger"></view>
+              <text>高流失 >10%</text>
             </view>
           </view>
-          <view class="risk-treemap-grid">
+
+          <!-- 第一梯队（第 1 名，通栏大卡） -->
+          <view
+            class="risk-tier1 {{industryView.tier1.tierClass}}"
+            hover-class="tap-active"
+            data-name="{{industryView.tier1.name}}"
+            bindtap="onOpenIndustryDetail"
+          >
+            <view class="risk-tier1-main">
+              <view class="risk-tier1-name text-ellipsis">{{industryView.tier1.name}}</view>
+              <view class="risk-tier1-val gov-num">{{industryView.tier1.employeesFormatted}}<text class="risk-tier-unit">人</text></view>
+              <view class="risk-tier1-meta text-ellipsis gov-num">{{industryView.tier1.metaText}}</view>
+            </view>
+            <view class="risk-tier1-arrow">›</view>
+          </view>
+
+          <!-- 第二梯队（第 2–3 名，2 列中卡；仅 1 项时单列铺满） -->
+          <view
+            wx:if="{{industryView.tier2.length > 0}}"
+            class="risk-tier2-grid {{industryView.tier2.length === 1 ? 'risk-tier2-grid-single' : ''}}"
+          >
             <view
-              wx:for="{{industryView.riskTiles}}"
+              wx:for="{{industryView.tier2}}"
               wx:key="name"
-              class="risk-tile {{item.isLarge ? 'risk-tile-lg' : ''}} {{item.riskClass}}"
+              class="risk-tier2 {{item.tierClass}}"
               hover-class="tap-active"
               data-name="{{item.name}}"
               bindtap="onOpenIndustryDetail"
             >
-              <text class="risk-tile-name text-ellipsis">{{item.name}}</text>
-              <view>
-                <text class="risk-tile-val gov-num">{{item.employeesFormatted}}人</text>
-                <view class="risk-tile-sub gov-num">流失率 {{item.turnoverRateLabel}} · {{item.companyCount}}企</view>
-              </view>
+              <view class="risk-tier2-name text-ellipsis">{{item.name}}</view>
+              <view class="risk-tier2-val gov-num">{{item.employeesFormatted}}<text class="risk-tier-unit">人</text></view>
+              <view class="risk-tier2-meta text-ellipsis gov-num">{{item.metaText}}</view>
             </view>
+          </view>
+
+          <!-- 第三梯队（第 4 名及以后，3 列轻透紧凑小卡 + 第 9 格查看全部） -->
+          <view wx:if="{{industryView.tier3Visible.length > 0}}" class="risk-tier3-grid">
+            <view
+              wx:for="{{industryView.tier3Visible}}"
+              wx:key="name"
+              class="risk-tier3 {{item.tierClass}}"
+              hover-class="tap-active"
+              data-name="{{item.name}}"
+              bindtap="onOpenIndustryDetail"
+            >
+              <view class="risk-tier3-name text-ellipsis">{{item.name}}</view>
+              <view class="risk-tier3-val gov-num">{{item.employeesFormatted}}<text class="risk-tier3-unit">人</text></view>
+              <view class="risk-tier3-meta text-ellipsis gov-num">{{item.metaText}}</view>
+            </view>
+            <view
+              wx:if="{{industryView.tier3ShowMoreTile}}"
+              class="risk-tier3 risk-tier3-more"
+              hover-class="tap-active"
+              bindtap="onToggleIndTiles"
+            >
+              <view class="risk-tier3-more-sub text-ellipsis">{{industryView.tier3MoreSub}}</view>
+              <view class="risk-tier3-more-act">查看全部 ›</view>
+            </view>
+          </view>
+
+          <view
+            wx:if="{{industryView.tier3CanCollapse}}"
+            class="risk-tier3-collapse"
+            hover-class="tap-active"
+            bindtap="onToggleIndTiles"
+          >
+            收起部分行业 ▴
           </view>
         </view>
 
@@ -676,18 +782,18 @@
             </view>
             <text class="gp-kpi-sub gov-num">占比 {{talentView.kpis.mgmtPct}}</text>
           </view>
-          <view class="gov-card gp-kpi-card gp-kpi-card-wide">
-            <view class="row-between">
-              <view>
-                <text class="gov-metric-label">近期急需计划招募</text>
-                <view class="gp-kpi-val-line">
-                  <text class="gp-kpi-val text-amber gov-num">{{talentView.kpis.plannedFormatted}}</text>
-                  <text class="gp-kpi-unit">人</text>
-                </view>
-              </view>
-              <text class="badge badge-amber">企业直报计划</text>
+        </view>
+
+        <!-- 近期急需计划招募：单行紧凑白卡，让下方圆环图首屏直接露出 -->
+        <view class="gov-card gp-planned-bar">
+          <view class="gp-planned-left">
+            <text class="gp-planned-lbl">近期急需计划招募</text>
+            <view class="gp-planned-val-wrap">
+              <text class="gp-planned-val text-amber gov-num">{{talentView.kpis.plannedFormatted}}</text>
+              <text class="gp-planned-unit">人</text>
             </view>
           </view>
+          <text class="badge badge-amber">企业直报计划</text>
         </view>
 
         <!-- 急缺工种占比空心圆环图 -->

@@ -6,6 +6,12 @@ const request = requestLib.request;
 const getStoredUser = requestLib.getStoredUser;
 const buildWatermarkStyle = watermarkLib.buildWatermarkStyle;
 
+const PHONE_ICON_BLUE =
+  'data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>'
+  );
+
 function safeDecode(val) {
   if (!val) return '';
   const str = String(val);
@@ -86,18 +92,38 @@ function callChart(fnName, args) {
 function normalizeStatus(rawStatus) {
   const status = String(rawStatus || '').trim().toUpperCase();
   if (status === 'APPROVED' || status === '已审定' || status === '已通过') {
-    return { label: '已审定', badgeClass: 'badge-emerald' };
+    return {
+      label: '已审定',
+      badgeClass: 'badge-emerald',
+      statusClass: 'ar-status-approved',
+      statusTextClass: 'ar-val-emerald',
+    };
   }
   if (status === 'SUBMITTED' || status === 'PENDING_REVIEW' || status === '待审核') {
-    return { label: '待审核', badgeClass: 'badge-blue' };
+    return {
+      label: '待审核',
+      badgeClass: 'badge-blue',
+      statusClass: 'ar-status-pending',
+      statusTextClass: 'ar-val-amber',
+    };
   }
   if (status === 'REJECTED' || status === '已退回') {
-    return { label: '已退回', badgeClass: 'badge-rose' };
+    return {
+      label: '已退回',
+      badgeClass: 'badge-rose',
+      statusClass: 'ar-status-rejected',
+      statusTextClass: 'ar-val-rose',
+    };
   }
   if (status === 'PENDING' || status === 'UNSUBMITTED' || status === 'DRAFT') {
-    return { label: '待报送', badgeClass: 'badge-amber' };
+    return {
+      label: '待报送',
+      badgeClass: 'badge-amber',
+      statusClass: 'ar-status-pending',
+      statusTextClass: 'ar-val-amber',
+    };
   }
-  return { label: '', badgeClass: 'badge-slate' };
+  return { label: '', badgeClass: 'badge-slate', statusClass: 'ar-status-muted', statusTextClass: '' };
 }
 
 function normalizeProfilingTags(rawTags) {
@@ -109,11 +135,11 @@ function normalizeProfilingTags(rawTags) {
       const label = String(t.label || '').trim();
       if (!label) return null;
       const tone = String(t.tone || '').toLowerCase();
-      let tagClass = 'tag-stable';
+      let tagClass = 'ar-tag-stable';
       if (tone === 'rose' || tone === 'turnover' || key.indexOf('turnover') !== -1 || label.indexOf('流失') !== -1) {
-        tagClass = 'tag-turnover';
+        tagClass = 'ar-tag-turnover';
       } else if (tone === 'amber' || tone === 'seasonal' || key.indexOf('season') !== -1 || label.indexOf('季节') !== -1) {
-        tagClass = 'tag-seasonal';
+        tagClass = 'ar-tag-seasonal';
       }
       return { key, label, tagClass };
     })
@@ -126,8 +152,7 @@ function formatYoY(val, inverse) {
   }
   const n = Number(val);
   const arrow = n >= 0 ? '↑' : '↓';
-  const sign = n > 0 ? '+' : '';
-  const label = `同比 ${arrow} ${sign}${n.toFixed(1)}%`;
+  const label = `同比 ${arrow} ${Math.abs(n).toFixed(1)}%`;
   let toneClass = 'ar-yoy-flat';
   if (n > 0) {
     toneClass = inverse ? 'ar-yoy-bad' : 'ar-yoy-good';
@@ -163,54 +188,95 @@ function normalizeYearStats(rawStats) {
   };
 }
 
-function normalizeMonthlyCompare(rawCompare, fallbackHistory) {
+function parseOptionalNum(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
+}
+
+function normalizeMonthlyCompare(rawCompare, fallbackHistory, latestMonthStr) {
   let list = Array.isArray(rawCompare) && rawCompare.length > 0 ? rawCompare : [];
   if (list.length === 0 && Array.isArray(fallbackHistory) && fallbackHistory.length > 0) {
     list = fallbackHistory.map((h) => ({
       month: h.month,
-      employees: Number(h.employeesTotal) || 0,
+      employees: parseOptionalNum(h.employeesTotal),
       prevYearEmployees: null,
-      shortage: Number(h.shortageTotal) || 0,
-      recruited: Number(h.recruitedNew) || 0,
-      resigned: Number(h.resignedTotal) || 0,
-      netGrowth: (Number(h.recruitedNew) || 0) - (Number(h.resignedTotal) || 0),
+      shortage: parseOptionalNum(h.shortageTotal),
+      recruited: parseOptionalNum(h.recruitedNew),
+      resigned: parseOptionalNum(h.resignedTotal),
+      netGrowth:
+        parseOptionalNum(h.recruitedNew) !== null || parseOptionalNum(h.resignedTotal) !== null
+          ? (Number(h.recruitedNew) || 0) - (Number(h.resignedTotal) || 0)
+          : null,
     }));
   }
 
+  const latestMonth = String(latestMonthStr || '').trim();
+  const hasLatestYM = /^\d{4}-\d{2}$/.test(latestMonth);
+
   return list.map((pt, idx) => {
+    const monthStr = String(pt.month || `m_${idx}`).trim();
     const rawEmp = pt.employees !== undefined ? pt.employees : pt.employeesTotal;
-    const emp =
-      rawEmp === null || rawEmp === undefined || !Number.isFinite(Number(rawEmp))
-        ? null
-        : Math.max(0, Number(rawEmp));
-    const prevEmp =
-      pt.prevYearEmployees !== null &&
-      pt.prevYearEmployees !== undefined &&
-      Number.isFinite(Number(pt.prevYearEmployees))
-        ? Number(pt.prevYearEmployees)
-        : null;
-    const sh = Math.max(0, Number(pt.shortage ?? pt.shortageTotal) || 0);
-    const rec = Math.max(0, Number(pt.recruited ?? pt.recruitedNew) || 0);
-    const res = Math.max(0, Number(pt.resigned ?? pt.resignedTotal) || 0);
-    const net =
-      pt.netGrowth !== undefined && pt.netGrowth !== null && Number.isFinite(Number(pt.netGrowth))
-        ? Number(pt.netGrowth)
-        : rec - res;
+    const empNum = parseOptionalNum(rawEmp);
+    const shNum = parseOptionalNum(pt.shortage !== undefined ? pt.shortage : pt.shortageTotal);
+    const recNum = parseOptionalNum(pt.recruited !== undefined ? pt.recruited : pt.recruitedNew);
+    const resNum = parseOptionalNum(pt.resigned !== undefined ? pt.resigned : pt.resignedTotal);
+    const prevEmp = parseOptionalNum(pt.prevYearEmployees);
+
+    const safeEmp = empNum !== null ? Math.max(0, empNum) : null;
+    const safeSh = shNum !== null ? Math.max(0, shNum) : 0;
+    const safeRec = recNum !== null ? Math.max(0, recNum) : 0;
+    const safeRes = resNum !== null ? Math.max(0, resNum) : 0;
+
+    const isAfterLatest = hasLatestYM && /^\d{4}-\d{2}$/.test(monthStr) && monthStr > latestMonth;
+    const isAllZero = safeEmp === 0 && safeRec === 0 && safeRes === 0 && safeSh === 0;
+    const isUnreported = safeEmp === null || isAllZero || (isAfterLatest && safeEmp === 0);
+
     const label = formatChartMonth(pt.month || `${idx + 1}月`);
+    if (isUnreported) {
+      return {
+        index: idx,
+        month: monthStr,
+        label,
+        monthFullLabel: formatMonthLabel(pt.month) || label,
+        hasCurrentData: false,
+        employees: null,
+        employeesFormatted: '未报',
+        prevYearEmployees: prevEmp,
+        prevYearFormatted: prevEmp !== null ? fmtNum(prevEmp) : '无',
+        shortage: null,
+        shortageFormatted: '—',
+        hasShortage: false,
+        recruited: null,
+        recruitedFormatted: '0',
+        resigned: null,
+        resignedFormatted: '0',
+        netGrowth: null,
+        netGrowthFormatted: '未报',
+        netToneClass: '',
+      };
+    }
+
+    const rawNet = parseOptionalNum(pt.netGrowth);
+    const net = rawNet !== null ? rawNet : safeRec - safeRes;
+
     return {
-      month: String(pt.month || `m_${idx}`),
+      index: idx,
+      month: monthStr,
       label,
       monthFullLabel: formatMonthLabel(pt.month) || label,
-      employees: emp,
-      employeesFormatted: emp !== null ? fmtNum(emp) : '未报',
+      hasCurrentData: true,
+      employees: safeEmp,
+      employeesFormatted: fmtNum(safeEmp),
       prevYearEmployees: prevEmp,
       prevYearFormatted: prevEmp !== null ? fmtNum(prevEmp) : '无',
-      shortage: sh,
-      shortageFormatted: fmtNum(sh),
-      recruited: rec,
-      recruitedFormatted: fmtNum(rec),
-      resigned: res,
-      resignedFormatted: fmtNum(res),
+      shortage: safeSh,
+      shortageFormatted: fmtNum(safeSh),
+      hasShortage: safeSh > 0,
+      recruited: safeRec,
+      recruitedFormatted: fmtNum(safeRec),
+      resigned: safeRes,
+      resignedFormatted: fmtNum(safeRes),
       netGrowth: net,
       netGrowthFormatted: fmtSigned(net),
       netToneClass: net > 0 ? 'ar-val-emerald' : net < 0 ? 'ar-val-rose' : '',
@@ -220,21 +286,21 @@ function normalizeMonthlyCompare(rawCompare, fallbackHistory) {
 
 function buildArchiveCharts(compareRows, activeYear, highlightIndex) {
   if (!Array.isArray(compareRows) || compareRows.length === 0) {
-    return { stockChartUri: '', flowChartUri: '' };
+    return { stockChartUri: '', flowChartUri: '', hasPrevYear: false };
   }
 
   const categories = compareRows.map((r) => r.label);
   const hasPrevYear = compareRows.some((r) => r.prevYearEmployees !== null);
-  const leftSeries = [
+  const topSeries = [
     {
-      name: activeYear ? `${activeYear}在岗` : '本期在岗',
+      name: activeYear ? `${activeYear}在岗` : '本年在岗',
       color: '#2563EB',
       type: 'area',
       data: compareRows.map((r) => r.employees),
     },
   ];
   if (hasPrevYear) {
-    leftSeries.push({
+    topSeries.push({
       name: '上年同期',
       color: '#94A3B8',
       type: 'line',
@@ -243,24 +309,45 @@ function buildArchiveCharts(compareRows, activeYear, highlightIndex) {
     });
   }
 
-  const stockChartUri = callChart('buildDualAxisChart', {
-    categories,
-    leftSeries,
-    rightSeries: [
-      {
+  // 主副分轨联动图（上轨在岗面积线 + 上年灰虚线，下轨当月缺工珊瑚粉柱，无右 Y 轴、贯通高亮虚线）
+  let stockChartUri = '';
+  if (svgCharts && typeof svgCharts.buildSplitTrackChart === 'function') {
+    stockChartUri = callChart('buildSplitTrackChart', {
+      categories,
+      topSeries,
+      bottomSeries: {
         name: '当月缺工',
-        color: '#EF4444',
-        type: 'bar',
+        color: '#FB7185',
+        label: '缺工(人)',
         data: compareRows.map((r) => r.shortage),
       },
-    ],
-    height: 245,
-    leftUnit: '在岗(人)',
-    rightUnit: '缺工(人)',
-    highlightIndex: typeof highlightIndex === 'number' ? highlightIndex : undefined,
-  });
+      width: 680,
+      height: 300,
+      highlightIndex: typeof highlightIndex === 'number' && highlightIndex >= 0 ? highlightIndex : undefined,
+      hideLegend: true,
+    });
+  } else {
+    stockChartUri = callChart('buildDualAxisChart', {
+      categories,
+      leftSeries: topSeries,
+      rightSeries: [
+        {
+          name: '当月缺工',
+          color: '#FB7185',
+          type: 'bar',
+          data: compareRows.map((r) => r.shortage),
+        },
+      ],
+      height: 245,
+      leftUnit: '在岗(人)',
+      rightUnit: '缺工(人)',
+      highlightIndex: typeof highlightIndex === 'number' && highlightIndex >= 0 ? highlightIndex : undefined,
+      hideLegend: true,
+      integerTicks: true,
+    });
+  }
 
-  // Chart 2: 左轴新招绿柱 + 流失琥珀柱，右轴当月净增折线（支持负值）
+  // 新招与流失动态（隐藏内置图例 + 整数刻度 + null 断点不补 0）
   const flowChartUri = callChart('buildDualAxisChart', {
     categories,
     leftSeries: [
@@ -280,18 +367,20 @@ function buildArchiveCharts(compareRows, activeYear, highlightIndex) {
     rightSeries: [
       {
         name: '当月净增',
-        color: '#1E3A8A',
+        color: '#2563EB',
         type: 'line',
         data: compareRows.map((r) => r.netGrowth),
       },
     ],
-    height: 235,
+    height: 245,
     leftUnit: '招/流(人)',
     rightUnit: '净增(人)',
-    highlightIndex: typeof highlightIndex === 'number' ? highlightIndex : undefined,
+    highlightIndex: typeof highlightIndex === 'number' && highlightIndex >= 0 ? highlightIndex : undefined,
+    hideLegend: true,
+    integerTicks: true,
   });
 
-  return { stockChartUri, flowChartUri };
+  return { stockChartUri, flowChartUri, hasPrevYear };
 }
 
 function normalizeLatest(raw) {
@@ -324,6 +413,7 @@ function normalizeLatest(raw) {
       key: 'general',
       label: '普工',
       shortage: shortageGeneral,
+      hasShortage: shortageGeneral > 0,
       shortageFormatted: fmtNum(shortageGeneral),
       salaryLabel: fmtSalary(raw.salaryGeneral),
       hasSalary: (Number(raw.salaryGeneral) || 0) > 0,
@@ -334,6 +424,7 @@ function normalizeLatest(raw) {
       key: 'tech',
       label: '技工',
       shortage: shortageTech,
+      hasShortage: shortageTech > 0,
       shortageFormatted: fmtNum(shortageTech),
       salaryLabel: fmtSalary(raw.salaryTech),
       hasSalary: (Number(raw.salaryTech) || 0) > 0,
@@ -344,11 +435,12 @@ function normalizeLatest(raw) {
       key: 'mgmt',
       label: '管理销售',
       shortage: shortageMgmt,
+      hasShortage: shortageMgmt > 0,
       shortageFormatted: fmtNum(shortageMgmt),
       salaryLabel: fmtSalary(raw.salaryMgmt ?? raw.salaryManagement),
       hasSalary: (Number(raw.salaryMgmt ?? raw.salaryManagement) || 0) > 0,
       barPct: calcPct(shortageMgmt),
-      barClass: 'gov-bar-fill gov-bar-fill-emerald',
+      barClass: 'gov-bar-fill ar-bar-slate',
     },
   ];
 
@@ -367,6 +459,7 @@ function normalizeLatest(raw) {
     hasShortage: shortageTotal > 0,
     statusLabel: statusInfo.label,
     statusBadgeClass: statusInfo.badgeClass,
+    statusClass: statusInfo.statusClass,
     jobRows,
   };
 }
@@ -450,6 +543,7 @@ function normalizeHistory(rawList) {
       isLatest: idx === recent.length - 1,
       statusLabel: statusInfo.label,
       statusBadgeClass: statusInfo.badgeClass,
+      statusTextClass: statusInfo.statusTextClass,
     };
   });
 
@@ -459,8 +553,11 @@ function normalizeHistory(rawList) {
   const netLabel = netDiff > 0 ? `+${fmtNum(netDiff)}人` : netDiff < 0 ? `${fmtNum(netDiff)}人` : '持平';
   const avgShortage = Math.round(totalShortage / rows.length);
 
+  // 台账列表按最新月份倒序排列（最新期次置顶，阅读效率更高）
+  const descRows = rows.slice().reverse();
+
   return {
-    rows,
+    rows: descRows,
     hasAnyShortage,
     summary: {
       periodCount: rows.length,
@@ -475,6 +572,7 @@ function normalizeHistory(rawList) {
 
 Page({
   data: {
+    phoneIcon: PHONE_ICON_BLUE,
     watermarkStyle: '',
     loading: true,
     errorMsg: '',
@@ -487,8 +585,12 @@ Page({
     yearStats: null,
 
     compareRows: [],
+    reportedMonths: [],
+    trendTab: 'stock', // 'stock' | 'flow'
     selectedMonthIndex: -1,
+    monthScrollIntoView: '',
     activeMonthPoint: null,
+    hasPrevYear: false,
     stockChartUri: '',
     flowChartUri: '',
 
@@ -496,7 +598,7 @@ Page({
     historyRows: [],
     historySummary: null,
     hasAnyShortage: false,
-    showMonthlyDetail: false,
+    showMonthlyDetail: true,
 
     revealingPhone: false,
   },
@@ -516,10 +618,6 @@ Page({
         : '';
 
     this.setData({ watermarkStyle });
-
-    if (this._companyName) {
-      wx.setNavigationBarTitle({ title: this._companyName.slice(0, 14) });
-    }
 
     if (!this._companyId && !this._companyName) {
       this.setData({
@@ -632,22 +730,17 @@ Page({
       const latest = hasLatestReport ? normalizeLatest(rawLatest) : null;
       const historyResult = normalizeHistory(rawHistory);
 
-      const compareRows = normalizeMonthlyCompare(res && res.monthlyCompare, rawHistory);
-      let defaultIdx = compareRows.length > 0 ? compareRows.length - 1 : -1;
+      const latestMonthStr = (rawLatest && rawLatest.month) || '';
+      const compareRows = normalizeMonthlyCompare(res && res.monthlyCompare, rawHistory, latestMonthStr);
+      const reportedMonths = compareRows.filter((r) => r.hasCurrentData);
+      let defaultIdx = -1;
       for (let i = compareRows.length - 1; i >= 0; i--) {
-        if (compareRows[i].employees !== null) {
+        if (compareRows[i].hasCurrentData) {
           defaultIdx = i;
           break;
         }
       }
       const charts = buildArchiveCharts(compareRows, activeYear, defaultIdx);
-      const hasCharts = Boolean(charts.stockChartUri || charts.flowChartUri);
-
-      if (company.name) {
-        wx.setNavigationBarTitle({
-          title: company.name.length > 12 ? '企业用工档案' : company.name,
-        });
-      }
 
       this.setData({
         loading: false,
@@ -659,15 +752,18 @@ Page({
         activeYear,
         yearStats,
         compareRows,
+        reportedMonths,
         selectedMonthIndex: defaultIdx,
+        monthScrollIntoView: defaultIdx >= 0 ? `ar-m-${defaultIdx}` : '',
         activeMonthPoint: defaultIdx >= 0 ? compareRows[defaultIdx] : null,
+        hasPrevYear: charts.hasPrevYear,
         stockChartUri: charts.stockChartUri,
         flowChartUri: charts.flowChartUri,
         latest,
         historyRows: historyResult.rows,
         historySummary: historyResult.summary,
         hasAnyShortage: historyResult.hasAnyShortage,
-        showMonthlyDetail: isYearSwitch ? this.data.showMonthlyDetail : !hasCharts,
+        showMonthlyDetail: isYearSwitch ? this.data.showMonthlyDetail : true,
       });
 
       return company;
@@ -702,14 +798,22 @@ Page({
     this.loadDetail({ year: yr, isYearSwitch: true });
   },
 
+  onSwitchTrendTab(e) {
+    const tab = e.currentTarget.dataset.tab;
+    if (!tab || tab === this.data.trendTab) return;
+    this.setData({ trendTab: tab });
+  },
+
   onSelectMonth(e) {
     const idx = Number(e.currentTarget.dataset.index);
     const rows = this.data.compareRows || [];
     if (!Number.isInteger(idx) || idx < 0 || idx >= rows.length) return;
+    if (!rows[idx].hasCurrentData) return;
     if (idx === this.data.selectedMonthIndex) return;
     const charts = buildArchiveCharts(rows, this.data.activeYear, idx);
     this.setData({
       selectedMonthIndex: idx,
+      monthScrollIntoView: `ar-m-${idx}`,
       activeMonthPoint: rows[idx],
       stockChartUri: charts.stockChartUri,
       flowChartUri: charts.flowChartUri,

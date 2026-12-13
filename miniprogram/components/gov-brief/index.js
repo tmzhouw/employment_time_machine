@@ -1,18 +1,25 @@
 const { request, getStoredUser, haptic } = require('../../utils/request');
 const { getCache, setCache } = require('../../utils/cache');
 const svgCharts = require('../../utils/svg-charts');
+const { USER_ICON_WHITE } = require('../../utils/tab-icons');
+const { getNavMetrics } = require('../../utils/nav');
 
 const DEFAULT_CACHE_KEY = 'etm_mp_gov_brief';
 
 const RANK_TABS = [
-  { key: 'shortage', label: '缺工红名单', tone: 'rose' },
+  { key: 'shortage', label: '缺工红榜', tone: 'rose' },
   { key: 'turnover', label: '流失预警', tone: 'amber' },
-  { key: 'growth', label: '用工增长', tone: 'emerald' },
+  { key: 'growth', label: '增长榜', tone: 'emerald' },
 ];
 
 const TREND_MODES = [
-  { key: 'scissor', label: '供需剪刀差' },
-  { key: 'flow', label: '招工与流失' },
+  { key: 'scissor', label: '剪刀差' },
+  { key: 'flow', label: '招流' },
+];
+
+const DIST_TABS = [
+  { key: 'industry', label: '重点产业' },
+  { key: 'town', label: '重点乡镇' },
 ];
 
 function fmtNum(val) {
@@ -187,6 +194,9 @@ function renderTrendSvg(trends, mode, highlightIndex) {
       leftUnit: '在岗(人)',
       rightUnit: '新招/流失',
       highlightIndex,
+      smooth: true,
+      hideNonHighlightDots: true,
+      integerTicks: true,
       height: 245,
     });
   }
@@ -212,6 +222,9 @@ function renderTrendSvg(trends, mode, highlightIndex) {
     leftUnit: '在岗(人)',
     rightUnit: '缺工(人)',
     highlightIndex,
+    smooth: true,
+    hideNonHighlightDots: true,
+    integerTicks: true,
     height: 245,
   });
 }
@@ -234,6 +247,10 @@ Component({
   },
 
   data: {
+    navTop: 48,
+    navHeight: 32,
+    rightSafePx: 104,
+    userIcon: USER_ICON_WHITE || '',
     loading: true,
     refreshing: false,
     switchingFilter: false,
@@ -241,8 +258,10 @@ Component({
     errorMsg: '',
     updatedTimeLabel: '',
 
-    // 驾驶舱筛选状态（年份横向胶囊 + 带企业计数乡镇选择器）
+    // 单行双下拉筛选条（左乡镇含企业数 + 右年份）
     yearOptions: [],
+    yearLabels: [],
+    yearIndex: 0,
     defaultYear: '',
     activeYear: '',
     townOptions: ['全部'],
@@ -262,7 +281,6 @@ Component({
     latestMonthRatePct: 0,
     hasData: true,
 
-    adminProgress: null,
     kpis: null,
 
     trendModes: TREND_MODES,
@@ -282,15 +300,24 @@ Component({
     },
     activeRankList: [],
 
+    distTabs: DIST_TABS,
+    distTab: 'industry',
     topIndustryBars: [],
     topTownBars: [],
+    activeDistList: [],
   },
 
   lifetimes: {
     attached() {
       this._reqSeq = 0;
+      const nav = getNavMetrics();
       const cachedUser = getStoredUser() || {};
-      this.setData({ user: cachedUser });
+      this.setData({
+        navTop: nav.navTop,
+        navHeight: nav.navHeight,
+        rightSafePx: nav.rightSafePx,
+        user: cachedUser,
+      });
 
       const cached = getCache(DEFAULT_CACHE_KEY);
       if (cached && cached.data) {
@@ -324,9 +351,12 @@ Component({
       });
     },
 
-    onSelectYear(e) {
-      const nextYear = String(e.currentTarget.dataset.year || '');
-      if (!nextYear || nextYear === this.data.activeYear) return;
+    onYearPickerChange(e) {
+      const idx = Number(e.detail && e.detail.value);
+      const years = this.data.yearOptions || [];
+      if (!isFinite(idx) || idx < 0 || idx >= years.length) return;
+      const nextYear = years[idx];
+      if (nextYear === this.data.activeYear) return;
 
       haptic('light');
       const nextTown = this.data.townLocked ? '' : this.data.activeTown;
@@ -334,7 +364,7 @@ Component({
         (Boolean(this.data.defaultYear) && nextYear !== this.data.defaultYear) ||
         (!this.data.townLocked && this.data.activeTown !== '全部');
 
-      this.setData({ activeYear: nextYear, canResetFilter });
+      this.setData({ yearIndex: idx, activeYear: nextYear, canResetFilter });
 
       const cacheKey = buildFilterCacheKey(nextYear, nextTown);
       const cached = getCache(cacheKey);
@@ -382,9 +412,11 @@ Component({
       if (!this.data.canResetFilter) return;
       haptic('light');
       const targetYear = this.data.defaultYear || (this.data.yearOptions && this.data.yearOptions[0]) || '';
+      const targetYearIdx = Math.max(0, (this.data.yearOptions || []).indexOf(targetYear));
       const targetTown = this.data.townLocked ? this.data.activeTown : '全部';
 
       this.setData({
+        yearIndex: targetYearIdx,
         activeYear: targetYear,
         townIndex: 0,
         activeTown: targetTown,
@@ -485,12 +517,14 @@ Component({
               .slice()
               .sort((a, b) => Number(b) - Number(a))
           : this.data.yearOptions;
+      const yearLabels = yearOptions.map((y) => `${y}年`);
       const defaultYear = fm.defaultYear
         ? String(fm.defaultYear)
         : this.data.defaultYear || yearOptions[0] || '';
       const activeYear = fm.activeYear
         ? String(fm.activeYear)
         : this.data.activeYear || defaultYear || '';
+      const yearIndex = Math.max(0, yearOptions.indexOf(activeYear));
 
       const townLocked = Boolean(fm.townLocked);
       const townCounts = (fm.townCounts && typeof fm.townCounts === 'object') ? fm.townCounts : {};
@@ -547,23 +581,15 @@ Component({
           })
         : null;
 
-      // Admin progress
-      let adminProgress = null;
+      // Admin progress -> 点亮底部「调度」Tab 红点 / 待审数字角标
       if (data.adminProgress && typeof data.adminProgress === 'object') {
         const ap = data.adminProgress;
-        const rateNum = Math.max(0, Math.min(100, parseFloat(ap.completionRate) || 0));
         const pendingReviewCount =
           ap.pendingReviewCount !== undefined
             ? Number(ap.pendingReviewCount) || 0
             : Number(ap.awaitingAudit) || 0;
-        adminProgress = Object.assign({}, ap, {
-          total: Number(ap.total) || 0,
-          submitted: Number(ap.submitted) || 0,
-          pending: Number(ap.pending) || 0,
-          pendingReviewCount,
-          completionRate: ap.completionRate !== undefined ? String(ap.completionRate) : '0.0',
-          completionRateNum: rateNum,
-        });
+        const pending = Number(ap.pending) || 0;
+        this.triggerEvent('dispatchbadge', { pendingReviewCount, pending });
       }
 
       // Trends + Dual-Axis SVG Chart with highlightIndex & monthly shortage rate
@@ -572,8 +598,11 @@ Component({
         const info = parseMonthInfo(t.month);
         const emp = Number(t.employees) || 0;
         const sh = Number(t.shortage) || 0;
+        const rec = Number(t.recruited) || 0;
+        const res = Number(t.resigned) || 0;
+        const net = rec - res;
         const denom = emp + sh;
-        const shortageRateStr = denom > 0 ? `${((sh / denom) * 100).toFixed(1)}%` : '0.0%';
+        const shortageRateStr = denom > 0 ? `${((sh / denom) * 100).toFixed(2)}%` : '0.00%';
         return {
           idx,
           month: t.month || '',
@@ -581,12 +610,14 @@ Component({
           fullLabel: info.fullLabel,
           employees: emp,
           shortage: sh,
-          recruited: Number(t.recruited) || 0,
-          resigned: Number(t.resigned) || 0,
+          recruited: rec,
+          resigned: res,
+          netPositive: net >= 0,
+          netFmt: fmtSigned(net),
           employeesFmt: fmtNum(emp),
           shortageFmt: fmtNum(sh),
-          recruitedFmt: fmtNum(t.recruited),
-          resignedFmt: fmtNum(t.resigned),
+          recruitedFmt: fmtNum(rec),
+          resignedFmt: fmtNum(res),
           shortageRateStr,
         };
       });
@@ -614,26 +645,19 @@ Component({
       const topIndustryBars = top5Inds.map((item, idx) => {
         const emp = Number(item.employees) || 0;
         const sh = Number(item.shortage) || 0;
-        const meta = getPolicyTagMeta(item.policyTag);
         return {
           rank: idx + 1,
+          isTop3: idx < 3,
           name: item.name || '未分类',
-          policyTag: item.policyTag || '',
-          badgeClass: meta.badgeClass,
-          barClass: meta.barClass,
-          enterprises: Number(item.enterprises) || 0,
+          subTag: item.policyTag || `${Number(item.enterprises) || 0}家`,
           employeesFmt: fmtNum(emp),
           shortage: sh,
           shortageFmt: fmtNum(sh),
-          sharePct:
-            item.sharePct !== undefined && item.sharePct !== null
-              ? Number(item.sharePct).toFixed(1)
-              : '0.0',
           barPct: maxIndEmp > 0 && emp > 0 ? Math.max(8, Math.round((emp / maxIndEmp) * 100)) : 0,
         };
       });
 
-      // Compact TOP 5 Town Bars (aligned with Web BarChartSection)
+      // Compact TOP 5 Town Bars
       const rawTowns = Array.isArray(data.townStats) ? data.townStats : [];
       const top5Towns = rawTowns.slice(0, 5);
       const maxTownEmp = top5Towns.reduce((m, item) => Math.max(m, Number(item.employees) || 0), 0);
@@ -642,22 +666,28 @@ Component({
         const sh = Number(item.shortage) || 0;
         return {
           rank: idx + 1,
+          isTop3: idx < 3,
           name: item.name || '未分类',
-          enterprises: Number(item.enterprises) || 0,
+          subTag: `${Number(item.enterprises) || 0}家`,
           employeesFmt: fmtNum(emp),
           shortage: sh,
           shortageFmt: fmtNum(sh),
-          shortageRate: item.shortageRate || '0.0%',
-          sharePct:
-            item.sharePct !== undefined && item.sharePct !== null
-              ? Number(item.sharePct).toFixed(1)
-              : '0.0',
           barPct: maxTownEmp > 0 && emp > 0 ? Math.max(8, Math.round((emp / maxTownEmp) * 100)) : 0,
         };
       });
 
+      const curDistTab =
+        this.data.distTab === 'town' && topTownBars.length > 0
+          ? 'town'
+          : topIndustryBars.length > 0
+            ? 'industry'
+            : 'town';
+      const activeDistList = curDistTab === 'town' ? topTownBars : topIndustryBars;
+
       this.setData({
         yearOptions,
+        yearLabels,
+        yearIndex,
         defaultYear,
         activeYear,
         townOptions,
@@ -677,7 +707,6 @@ Component({
         latestMonthRatePct: data.latestMonthRatePct || 0,
         hasData: data.hasData !== false,
         updatedTimeLabel: timeLabel || this.data.updatedTimeLabel,
-        adminProgress,
         kpis,
         trends,
         selectedTrendIndex: defaultIdx,
@@ -685,8 +714,10 @@ Component({
         trendSvgUrl,
         rankings,
         activeRankList: rankings[curTab] || [],
+        distTab: curDistTab,
         topIndustryBars,
         topTownBars,
+        activeDistList,
       });
     },
 
@@ -703,6 +734,23 @@ Component({
     onJumpPanorama(e) {
       const subTab = (e.currentTarget.dataset && e.currentTarget.dataset.subtab) || '';
       haptic('light');
+      this.triggerEvent('switchtab', { tab: 'panorama', subTab });
+    },
+
+    onSelectDistTab(e) {
+      const key = e.currentTarget.dataset.key;
+      if (!key || key === this.data.distTab) return;
+      haptic('light');
+      const list = key === 'town' ? this.data.topTownBars : this.data.topIndustryBars;
+      this.setData({
+        distTab: key,
+        activeDistList: list || [],
+      });
+    },
+
+    onJumpDistDetail() {
+      haptic('light');
+      const subTab = this.data.distTab === 'town' ? 'geography' : 'industry';
       this.triggerEvent('switchtab', { tab: 'panorama', subTab });
     },
 

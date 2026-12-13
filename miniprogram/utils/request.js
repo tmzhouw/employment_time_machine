@@ -63,6 +63,17 @@ function clearSession() {
   } catch (e) {
     // ignore storage remove error
   }
+  try {
+    const cache = require('./cache');
+    if (cache && typeof cache.clearByPrefix === 'function') {
+      cache.clearByPrefix('etm_mp_gov_');
+    }
+    if (cache && typeof cache.removeCache === 'function') {
+      cache.removeCache('etm_mp_ent_report');
+    }
+  } catch (e) {
+    // ignore cache clear error
+  }
   syncGlobalUser(null);
 }
 

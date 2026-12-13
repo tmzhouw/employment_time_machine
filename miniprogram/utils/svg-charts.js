@@ -36,6 +36,7 @@ function esc(s) {
 }
 
 function num(v) {
+  if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
@@ -195,6 +196,40 @@ function balancedAxis(values) {
   return zero();
 }
 
+/** 强制生成与指定区间数严格对齐的纯整数刻度（杜绝 6.3 / 18.8 等小数人数） */
+function integerAxis(values, intervals) {
+  const k = Math.max(1, intervals || 4);
+  const vals = (values || []).filter((v) => v !== null);
+  if (!vals.length) {
+    return {
+      lower: 0,
+      upper: k,
+      ticks: Array.from({ length: k + 1 }, (_, i) => i),
+    };
+  }
+  const minV = Math.min(0, ...vals);
+  const maxV = Math.max(0, ...vals);
+  if (minV === 0 && maxV === 0) {
+    return {
+      lower: 0,
+      upper: k,
+      ticks: Array.from({ length: k + 1 }, (_, i) => i),
+    };
+  }
+  let step = pickNiceStep(Math.max(1, Math.ceil(((maxV - minV) * 1.05) / k)));
+  let lower = minV < 0 ? Math.floor(minV / step) * step : 0;
+  let upper = lower + step * k;
+  let guard = 0;
+  while (upper < maxV && guard < 20) {
+    step = pickNiceStep(step + 1);
+    lower = minV < 0 ? Math.floor(minV / step) * step : 0;
+    upper = lower + step * k;
+    guard += 1;
+  }
+  const ticks = Array.from({ length: k + 1 }, (_, i) => lower + step * i);
+  return { lower, upper, ticks };
+}
+
 /* ------------------------------------------------------------------ */
 /* 图例                                                                */
 /* ------------------------------------------------------------------ */
@@ -257,7 +292,7 @@ function buildFrame(opts) {
   const { categories, height, legendItems, yUnit, axis, rightAxis, rightUnit } = opts;
   const lg = legend(legendItems, 4, W);
   const unitRow = yUnit || rightUnit ? 18 : 0;
-  const top = 6 + lg.height + unitRow + 6;
+  const top = 6 + lg.height + unitRow + 6 + (opts.extraTop || 0);
   const leftW = Math.max(...axis.ticks.map((t) => textWidth(axisLabel(t), FS_TICK))) + 8;
   const rightW = rightAxis ? Math.max(...rightAxis.ticks.map((t) => textWidth(axisLabel(t), FS_TICK))) + 8 : 10;
   const x0 = leftW + 2;
@@ -316,6 +351,65 @@ function buildFrame(opts) {
   return { svg, x0, x1, y0, y1, plotW, plotH, slot, xOf, yOf, yOfR };
 }
 
+/** 按 null 切分连续有效点段 */
+function splitSegments(points) {
+  const segs = [];
+  let cur = [];
+  (points || []).forEach((p) => {
+    if (p) cur.push(p);
+    else if (cur.length) {
+      segs.push(cur);
+      cur = [];
+    }
+  });
+  if (cur.length) segs.push(cur);
+  return segs;
+}
+
+/** 单调平滑三次贝塞尔路径（不越界、无过冲，null 处自然断开） */
+function smoothSegPath(seg) {
+  if (!seg.length) return '';
+  if (seg.length === 1) return `M${r1(seg[0][0])},${r1(seg[0][1])}`;
+  if (seg.length === 2) return `M${r1(seg[0][0])},${r1(seg[0][1])}L${r1(seg[1][0])},${r1(seg[1][1])}`;
+  const n = seg.length;
+  const slopes = [];
+  for (let i = 0; i < n - 1; i += 1) {
+    const dx = seg[i + 1][0] - seg[i][0] || 1;
+    slopes.push((seg[i + 1][1] - seg[i][1]) / dx);
+  }
+  const tangents = [slopes[0]];
+  for (let i = 1; i < n - 1; i += 1) {
+    const s0 = slopes[i - 1];
+    const s1 = slopes[i];
+    if (s0 * s1 <= 0) tangents.push(0);
+    else tangents.push((s0 + s1) / 2);
+  }
+  tangents.push(slopes[n - 2]);
+
+  let d = `M${r1(seg[0][0])},${r1(seg[0][1])}`;
+  for (let i = 0; i < n - 1; i += 1) {
+    const p0 = seg[i];
+    const p1 = seg[i + 1];
+    const dx = (p1[0] - p0[0]) / 3;
+    const minY = Math.min(p0[1], p1[1]);
+    const maxY = Math.max(p0[1], p1[1]);
+    const cy1 = Math.max(minY, Math.min(maxY, p0[1] + tangents[i] * dx));
+    const cy2 = Math.max(minY, Math.min(maxY, p1[1] - tangents[i + 1] * dx));
+    d += `C${r1(p0[0] + dx)},${r1(cy1)} ${r1(p1[0] - dx)},${r1(cy2)} ${r1(p1[0])},${r1(p1[1])}`;
+  }
+  return d;
+}
+
+function smoothLinePath(points) {
+  return splitSegments(points).map(smoothSegPath).join('');
+}
+
+function smoothAreaPaths(points, baseY) {
+  return splitSegments(points)
+    .filter((s) => s.length > 1)
+    .map((s) => `${smoothSegPath(s)}L${r1(s[s.length - 1][0])},${r1(baseY)}L${r1(s[0][0])},${r1(baseY)}Z`);
+}
+
 function linePath(points) {
   let d = '';
   let pen = false;
@@ -357,19 +451,25 @@ function renderLine(points, color, opts) {
   const o = opts || {};
   let svg = '';
   if (o.area && !o.dashed) {
-    areaPaths(points, o.baseY).forEach((d) => {
+    const areas = o.smooth ? smoothAreaPaths(points, o.baseY) : areaPaths(points, o.baseY);
+    areas.forEach((d) => {
       svg += `<path d="${d}" fill="url(#${o.gradId})" stroke="none"/>`;
     });
   }
   const dashAttr = o.dashed ? ' stroke-dasharray="5 3"' : '';
   const sw = o.dashed ? '1.8' : '2.2';
-  svg += `<path d="${linePath(points)}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"${dashAttr}/>`;
-  const showDots = (!o.dashed || o.showDots) && points.filter(Boolean).length <= 24;
+  const dPath = o.smooth ? smoothLinePath(points) : linePath(points);
+  if (dPath) {
+    svg += `<path d="${dPath}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"${dashAttr}/>`;
+  }
+  const validCount = points.filter(Boolean).length;
   const hi = Number.isInteger(o.highlightIndex) ? o.highlightIndex : -1;
-  if (showDots) {
+  const showAllDots = !o.hideNonHighlightDots && (!o.dashed || o.showDots) && validCount <= 24;
+  const showOnlySingleDot = o.hideNonHighlightDots && validCount === 1;
+  if (showAllDots || showOnlySingleDot) {
     points.forEach((p, idx) => {
       if (p && idx !== hi) {
-        svg += `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="2.6" fill="#FFFFFF" stroke="${color}" stroke-width="1.6"/>`;
+        svg += `<circle cx="${r1(p[0])}" cy="${r1(p[1])}" r="${showOnlySingleDot ? '3.2' : '2.6'}" fill="#FFFFFF" stroke="${color}" stroke-width="${showOnlySingleDot ? '2' : '1.6'}"/>`;
       }
     });
   }
@@ -402,7 +502,7 @@ function barRect(x, yTop, w, yBase, color) {
     h = 1.5;
   }
   if (h <= 0) return '';
-  const rx = Math.min(2.5, w / 3, h / 2);
+  const rx = Math.min(4, w / 4, h / 2);
   return `<rect x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="${r1(rx)}" fill="${color}"/>`;
 }
 
@@ -455,7 +555,7 @@ function buildLineChart(opts) {
 /* ------------------------------------------------------------------ */
 
 /**
- * @param {{ categories: string[], leftSeries: Array<{name,color?,data,type?:'area'|'line'|'bar',dashed?:boolean}>, rightSeries: Array<{name,color?,data,type?:'bar'|'line',dashed?:boolean}>, height?: number, leftUnit?: string, rightUnit?: string, leftBalanced?: boolean, highlightIndex?: number }} opts
+ * @param {{ categories: string[], leftSeries: Array<{name,color?,data,type?:'area'|'line'|'bar',dashed?:boolean}>, rightSeries: Array<{name,color?,data,type?:'bar'|'line',dashed?:boolean}>, height?: number, leftUnit?: string, rightUnit?: string, leftBalanced?: boolean, highlightIndex?: number, hideLegend?: boolean, integerTicks?: boolean, smooth?: boolean, hideNonHighlightDots?: boolean }} opts
  */
 function buildDualAxisChart(opts) {
   const o = opts || {};
@@ -463,7 +563,7 @@ function buildDualAxisChart(opts) {
   const left = (Array.isArray(o.leftSeries) ? o.leftSeries : o.leftSeries ? [o.leftSeries] : []).filter(Boolean);
   const right = (Array.isArray(o.rightSeries) ? o.rightSeries : o.rightSeries ? [o.rightSeries] : []).filter(Boolean);
   if (!categories.length || (!hasData(left) && !hasData(right))) return '';
-  const height = o.height || 250;
+  const height = o.height || (o.hideLegend ? 226 : 250);
   const leftVals = [];
   left.forEach((s) => (s.data || []).forEach((v) => leftVals.push(num(v))));
   const rightVals = [];
@@ -471,34 +571,45 @@ function buildDualAxisChart(opts) {
 
   const leftHasBars = left.some((s) => s.type === 'bar');
   const useLeftBalanced = o.leftBalanced === true || (o.leftBalanced !== false && !leftHasBars);
-  const axis = useLeftBalanced ? balancedAxis(leftVals) : zeroAxis(leftVals);
+  const axis = useLeftBalanced
+    ? balancedAxis(leftVals)
+    : o.integerTicks
+      ? integerAxis(leftVals, 4)
+      : zeroAxis(leftVals);
 
-  const rAxisRaw = zeroAxis(rightVals);
   const tickCount = Math.max(2, axis.ticks.length);
-  const rStep = (rAxisRaw.upper - rAxisRaw.lower) / (tickCount - 1);
-  const rightAxis = {
-    lower: rAxisRaw.lower,
-    upper: rAxisRaw.upper,
-    ticks: Array.from({ length: tickCount }, (_, k) => Number((rAxisRaw.lower + rStep * k).toFixed(4))),
-  };
+  let rightAxis;
+  if (o.integerTicks) {
+    rightAxis = integerAxis(rightVals, tickCount - 1);
+  } else {
+    const rAxisRaw = zeroAxis(rightVals);
+    const rStep = (rAxisRaw.upper - rAxisRaw.lower) / (tickCount - 1);
+    rightAxis = {
+      lower: rAxisRaw.lower,
+      upper: rAxisRaw.upper,
+      ticks: Array.from({ length: tickCount }, (_, k) => Number((rAxisRaw.lower + rStep * k).toFixed(4))),
+    };
+  }
 
   const leftColors = ['#2563EB', '#94A3B8', '#10B981', '#F59E0B'];
   const rightColors = ['#EF4444', '#F59E0B', '#10B981', BRONZE];
-  const legendItems = left
-    .map((s, i) => ({
-      name: s.name,
-      color: s.color || leftColors[i % leftColors.length],
-      shape: s.type === 'bar' ? 'bar' : 'line',
-      dashed: Boolean(s.dashed),
-    }))
-    .concat(
-      right.map((s, i) => ({
-        name: s.name,
-        color: s.color || rightColors[i % rightColors.length],
-        shape: s.type === 'line' ? 'line' : 'bar',
-        dashed: Boolean(s.dashed),
-      }))
-    );
+  const legendItems = o.hideLegend
+    ? []
+    : left
+        .map((s, i) => ({
+          name: s.name,
+          color: s.color || leftColors[i % leftColors.length],
+          shape: s.type === 'bar' ? 'bar' : 'line',
+          dashed: Boolean(s.dashed),
+        }))
+        .concat(
+          right.map((s, i) => ({
+            name: s.name,
+            color: s.color || rightColors[i % rightColors.length],
+            shape: s.type === 'line' ? 'line' : 'bar',
+            dashed: Boolean(s.dashed),
+          }))
+        );
 
   const f = buildFrame({
     categories,
@@ -566,6 +677,8 @@ function buildDualAxisChart(opts) {
         gradId,
         dashed: Boolean(s.dashed),
         highlightIndex: hi,
+        smooth: Boolean(o.smooth),
+        hideNonHighlightDots: Boolean(o.hideNonHighlightDots),
       });
     });
 
@@ -582,10 +695,211 @@ function buildDualAxisChart(opts) {
       body += renderLine(pts, color, {
         dashed: Boolean(s.dashed),
         highlightIndex: hi,
+        smooth: Boolean(o.smooth),
+        hideNonHighlightDots: Boolean(o.hideNonHighlightDots),
       });
     });
 
   return wrap(W, height, body, defs);
+}
+
+/* ------------------------------------------------------------------ */
+/* 2b. 上下主副分轨联动图（上轨在岗规模 + 下轨当月缺工，共 X 轴与贯通高亮） */
+/* ------------------------------------------------------------------ */
+
+/**
+ * @param {{
+ *   categories: string[],
+ *   topSeries: Array<{ name: string, color?: string, type?: 'area'|'line', dashed?: boolean, data: Array<number|null> }>,
+ *   bottomSeries?: { name?: string, color?: string, label?: string, data: Array<number|null> },
+ *   width?: number,
+ *   height?: number,
+ *   highlightIndex?: number,
+ *   hideLegend?: boolean
+ * }} opts
+ */
+function buildSplitTrackChart(opts) {
+  const o = opts || {};
+  const categories = (o.categories || []).map(String);
+  const rawTop = Array.isArray(o.topSeries) ? o.topSeries : o.topSeries ? [o.topSeries] : [];
+  const topSeries = rawTop.filter(Boolean);
+  const bottom = o.bottomSeries && Array.isArray(o.bottomSeries.data) ? o.bottomSeries : null;
+  const bottomData = bottom ? bottom.data.map((v) => num(v)) : [];
+  const hasTop = hasData(topSeries);
+  const hasBottomAny = bottomData.some((v) => v !== null);
+  if (!categories.length || (!hasTop && !hasBottomAny)) return '';
+
+  const positiveBottom = bottomData.filter((v) => v !== null && v > 0);
+  const hasBottomPositive = positiveBottom.length > 0;
+  const maxShortage = hasBottomPositive ? Math.max(...positiveBottom) : 0;
+  const botTopTick = hasBottomPositive ? pickNiceStep(Math.max(1, Math.ceil(maxShortage * 1.15))) : 0;
+
+  // 统一在 W=340 逻辑画布绘制，确保等效字号 ≥ 24rpx；兼容传入 width:680,height:300 比例
+  const hideLegend = o.hideLegend !== false;
+  const legendItems = hideLegend
+    ? []
+    : topSeries
+        .map((s, i) => ({
+          name: s.name,
+          color: s.color || (i === 0 ? '#2563EB' : '#94A3B8'),
+          shape: 'line',
+          dashed: Boolean(s.dashed),
+        }))
+        .concat(
+          bottom && bottom.name
+            ? [{ name: bottom.name, color: bottom.color || '#FB7185', shape: 'bar' }]
+            : []
+        );
+  const lg = legend(legendItems, 4, W);
+
+  const baseH = o.height
+    ? o.width && o.width > 420 && o.height <= 340
+      ? Math.max(220, Math.round((o.height / o.width) * W * 1.55))
+      : o.height
+    : 238;
+  const totalH = hasBottomPositive ? baseH : Math.max(198, baseH - 22);
+
+  // 收集上轨数值并生成规整整数平衡刻度
+  const topVals = [];
+  topSeries.forEach((s) => (s.data || []).forEach((v) => topVals.push(num(v))));
+  const topAxis = balancedAxis(topVals);
+  // 若上轨 5 档高度偏紧，保留 4~5 档均极清晰；同时确保左留白容纳上下两轨所有刻度
+  const leftLabels = topAxis.ticks.map((t) => axisLabel(t));
+  if (hasBottomPositive) leftLabels.push(axisLabel(botTopTick), '0');
+  const leftW = Math.max(...leftLabels.map((l) => textWidth(l, FS_TICK)), 28) + 8;
+
+  const x0 = leftW + 2;
+  const x1 = W - 8;
+  const n = categories.length;
+  const slot = (x1 - x0) / Math.max(1, n);
+  const xOf = (i) => x0 + slot * i + slot / 2;
+
+  const topY0 = 10 + lg.height;
+  const xAxisH = 24;
+  const gapBetweenTracks = 24;
+  const botPlotH = hasBottomPositive ? Math.max(46, Math.round((totalH - topY0 - xAxisH - gapBetweenTracks) * 0.30)) : 28;
+  const topY1 = totalH - xAxisH - botPlotH - gapBetweenTracks;
+  const topPlotH = Math.max(88, topY1 - topY0);
+  const botY0 = topY1 + gapBetweenTracks;
+  const botY1 = totalH - xAxisH;
+
+  const yOfTop = (v) => topY1 - ((v - topAxis.lower) / (topAxis.upper - topAxis.lower || 1)) * topPlotH;
+  const yOfBot = (v) => botY1 - (v / (botTopTick || 1)) * (botY1 - botY0);
+
+  let defs = '';
+  let body = lg.svg;
+
+  // 上轨水平网格与左轴整数刻度（仅左轴，无右轴）
+  topAxis.ticks.forEach((t, idx) => {
+    const y = yOfTop(t);
+    body +=
+      idx === 0
+        ? `<line x1="${r1(x0)}" y1="${r1(y)}" x2="${r1(x1)}" y2="${r1(y)}" stroke="${GRID}" stroke-width="1"/>`
+        : `<line x1="${r1(x0)}" y1="${r1(y)}" x2="${r1(x1)}" y2="${r1(y)}" stroke="#F1F5F9" stroke-width="1" stroke-dasharray="3 3"/>`;
+    body += text(x0 - 6, y, axisLabel(t), { anchor: 'end', color: TICK });
+  });
+
+  // 贯通上下两轨的选中月份竖虚线
+  const hi = Number.isInteger(o.highlightIndex) && o.highlightIndex >= 0 && o.highlightIndex < n ? o.highlightIndex : -1;
+  if (hi >= 0) {
+    const hx = xOf(hi);
+    body += `<line x1="${r1(hx)}" y1="${r1(topY0)}" x2="${r1(hx)}" y2="${r1(botY1)}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" opacity="0.78"/>`;
+  }
+
+  // 上轨系列：先画虚线对比系列（如上年同期），再画主系列（面积+蓝线）
+  const orderedTop = topSeries
+    .map((s, idx) => ({ s, idx }))
+    .sort((a, b) => (b.s.dashed ? 1 : 0) - (a.s.dashed ? 1 : 0));
+
+  const topHighlightDots = [];
+  orderedTop.forEach(({ s, idx }) => {
+    const color = s.color || (s.dashed ? '#94A3B8' : '#2563EB');
+    const pts = categories.map((_, i) => {
+      const v = num((s.data || [])[i]);
+      return v === null ? null : [xOf(i), yOfTop(Math.max(topAxis.lower, Math.min(topAxis.upper, v)))];
+    });
+    const useArea = !s.dashed && s.type !== 'line';
+    if (useArea) {
+      const gradId = `st${idx}`;
+      defs +=
+        `<linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">` +
+        `<stop offset="0%" stop-color="${color}" stop-opacity="0.20"/>` +
+        `<stop offset="100%" stop-color="${color}" stop-opacity="0.01"/>` +
+        '</linearGradient>';
+      smoothAreaPaths(pts, topY1).forEach((d) => {
+        body += `<path d="${d}" fill="url(#${gradId})" stroke="none"/>`;
+      });
+    }
+    const dashAttr = s.dashed ? ' stroke-dasharray="5 3"' : '';
+    const sw = s.dashed ? '1.6' : '2.2';
+    const dPath = smoothLinePath(pts);
+    if (dPath) {
+      body += `<path d="${dPath}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"${dashAttr}/>`;
+    }
+    // 仅单个孤立点时补一个小圆点，避免 1 个月数据看不见
+    splitSegments(pts).forEach((seg) => {
+      if (seg.length === 1) {
+        body += `<circle cx="${r1(seg[0][0])}" cy="${r1(seg[0][1])}" r="3.2" fill="#FFFFFF" stroke="${color}" stroke-width="2"/>`;
+      }
+    });
+    if (hi >= 0 && pts[hi]) {
+      topHighlightDots.push({ pt: pts[hi], color, primary: !s.dashed });
+    }
+  });
+
+  // 上轨高亮圆环置于曲线最顶层（虚线点在下、主线点在上）
+  topHighlightDots
+    .sort((a, b) => (a.primary ? 1 : 0) - (b.primary ? 1 : 0))
+    .forEach(({ pt, color, primary }) => {
+      if (primary) {
+        body += `<circle cx="${r1(pt[0])}" cy="${r1(pt[1])}" r="6.5" fill="${color}" fill-opacity="0.16"/>`;
+      }
+      body += `<circle cx="${r1(pt[0])}" cy="${r1(pt[1])}" r="${primary ? '4.1' : '3.4'}" fill="#FFFFFF" stroke="${color}" stroke-width="${primary ? '2.2' : '1.8'}"/>`;
+    });
+
+  // 下轨：当月缺工（与上轨 100% 同 X 坐标）
+  const botLabel = (bottom && bottom.label) || '缺工(人)';
+  body += text(2, topY1 + 11, botLabel, { size: FS_TICK, color: '#94A3B8' });
+
+  if (hasBottomPositive) {
+    // 顶部整数刻度线 + 0 基线
+    body += `<line x1="${r1(x0)}" y1="${r1(botY0)}" x2="${r1(x1)}" y2="${r1(botY0)}" stroke="#F1F5F9" stroke-width="1" stroke-dasharray="3 3"/>`;
+    body += `<line x1="${r1(x0)}" y1="${r1(botY1)}" x2="${r1(x1)}" y2="${r1(botY1)}" stroke="${GRID}" stroke-width="1"/>`;
+    body += text(x0 - 6, botY0, axisLabel(botTopTick), { anchor: 'end', color: TICK });
+    body += text(x0 - 6, botY1, '0', { anchor: 'end', color: TICK });
+
+    const barColor = (bottom && bottom.color) || '#FB7185';
+    const hiBarColor = '#F43F5E';
+    const bw = Math.min(slot * 0.44, 11.5);
+    categories.forEach((_, i) => {
+      const v = bottomData[i];
+      if (v === null || v <= 0) return;
+      const x = xOf(i) - bw / 2;
+      const yTop = yOfBot(Math.min(v, botTopTick));
+      const h = Math.max(2, botY1 - yTop);
+      const rx = Math.min(3, bw / 3, h / 2);
+      const fill = i === hi ? hiBarColor : barColor;
+      body += `<rect x="${r1(x)}" y="${r1(botY1 - h)}" width="${r1(bw)}" height="${r1(h)}" rx="${r1(rx)}" fill="${fill}"/>`;
+    });
+  } else {
+    body += `<line x1="${r1(x0)}" y1="${r1(botY1)}" x2="${r1(x1)}" y2="${r1(botY1)}" stroke="${GRID}" stroke-width="1"/>`;
+    body += text((x0 + x1) / 2, (botY0 + botY1) / 2, '本年各月暂无缺工', { anchor: 'middle', color: '#94A3B8', size: FS_TICK });
+  }
+
+  // 底部统一 X 轴（1月 3月 5月 7月 9月 11月）
+  const maxLabelW = Math.max(...categories.map((c) => textWidth(c, FS_TICK)), 1);
+  const every = Math.max(1, Math.ceil((maxLabelW + 6) / slot));
+  categories.forEach((c, i) => {
+    const isLast = i === n - 1;
+    if (i % every !== 0 && !(isLast && (n - 1) % every >= every * 0.75)) return;
+    body += text(xOf(i), botY1 + 13, truncate(c, slot * every - 2, FS_TICK), {
+      anchor: 'middle',
+      color: i === hi ? INK : TICK,
+      weight: i === hi ? 600 : 0,
+    });
+  });
+
+  return wrap(W, totalH, body, defs);
 }
 
 /* ------------------------------------------------------------------ */
@@ -606,12 +920,24 @@ function buildGroupedBarChart(opts) {
   series.forEach((s) => (s.data || []).forEach((v) => all.push(num(v))));
   const axis = o.balancedAxis ? balancedAxis(all) : zeroAxis(all);
   const legendItems = series.length > 1 ? series.map((s, i) => ({ name: s.name, color: colorAt(i, s.color) })) : [];
-  const f = buildFrame({ categories, height, legendItems, yUnit: o.yUnit, axis, labelMode: o.labelMode || 'wrap' });
+  const showValues = o.showValues !== undefined ? o.showValues : series.length * categories.length <= 8;
+  const extraTop = showValues && !legendItems.length && !o.yUnit ? 12 : 0;
+  const f = buildFrame({ categories, height, legendItems, yUnit: o.yUnit, axis, labelMode: o.labelMode || 'wrap', extraTop });
   let body = f.svg;
-  const groupW = Math.min(f.slot * 0.68, series.length * 18);
+  const maxBarW =
+    series.length === 1
+      ? categories.length <= 4
+        ? 36
+        : categories.length <= 6
+          ? 26
+          : 18
+      : categories.length <= 4
+        ? 22
+        : 18;
+  const slotRatio = series.length === 1 && categories.length <= 4 ? 0.44 : 0.68;
+  const groupW = Math.min(f.slot * slotRatio, series.length * maxBarW);
   const bw = groupW / series.length;
   const base = f.yOf(Math.max(axis.lower, 0));
-  const showValues = o.showValues !== undefined ? o.showValues : series.length * categories.length <= 8;
   series.forEach((s, si) => {
     const color = colorAt(si, s.color);
     categories.forEach((_, i) => {
@@ -621,7 +947,8 @@ function buildGroupedBarChart(opts) {
       const clamped = Math.max(axis.lower, Math.min(axis.upper, v));
       body += barRect(x + 0.6, f.yOf(clamped), bw - 1.2, base, color);
       if (showValues && v !== 0) {
-        body += text(x + bw / 2, f.yOf(clamped) - 9, formatNum(v), { anchor: 'middle', color: '#334155', size: FS_TICK });
+        const labelY = Math.max(10, f.yOf(clamped) - 10);
+        body += text(x + bw / 2, labelY, formatNum(v), { anchor: 'middle', color: '#334155', size: FS_TICK, weight: 600 });
       }
     });
   });
@@ -1005,6 +1332,7 @@ module.exports = {
   formatNum,
   buildLineChart,
   buildDualAxisChart,
+  buildSplitTrackChart,
   buildGroupedBarChart,
   buildStackedBarChart,
   buildHorizontalBarChart,

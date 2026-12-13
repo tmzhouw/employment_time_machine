@@ -13,6 +13,7 @@
       active="{{activeTab === 'brief'}}"
       bind:switchtab="onChildSwitchTab"
       bind:userloaded="onUserLoaded"
+      bind:dispatchbadge="onDispatchBadge"
     />
   </view>
 
@@ -41,10 +42,11 @@
       active="{{activeTab === 'dispatch'}}"
       user="{{user}}"
       mode="dispatch"
+      bind:reviewchanged="onDispatchBadge"
     />
   </view>
 
-  <!-- 政务端底部导航（领导 3 栏：总体概况/全景分析/分析报告；管理员 4 栏：概况/全景/报告/调度） -->
+  <!-- 政务端底部导航（领导 3 栏：总体概况/全景分析/分析报告；管理员 4 栏：概况/全景/报告/调度 + 调度待审角标） -->
   <view class="gov-tabbar">
     <view class="gov-tabbar-inner">
       <view
@@ -56,11 +58,21 @@
         bindtap="onTabTap"
       >
         <view class="gov-tab-pill-wrap">
-          <image
-            class="gov-tab-svg"
-            src="{{activeTab === item.key ? item.activeIcon : item.icon}}"
-            mode="aspectFit"
-          />
+          <view class="gov-tab-icon-box">
+            <image
+              class="gov-tab-svg"
+              src="{{activeTab === item.key ? item.activeIcon : item.icon}}"
+              mode="aspectFit"
+            />
+            <view
+              wx:if="{{item.key === 'dispatch' && pendingReviewCount > 0}}"
+              class="gov-num gov-tab-badge-num"
+            >{{pendingReviewBadge}}</view>
+            <view
+              wx:elif="{{item.key === 'dispatch' && adminPendingCount > 0}}"
+              class="gov-tab-badge-dot"
+            ></view>
+          </view>
         </view>
         <text class="gov-tab-label">{{item.label}}</text>
       </view>

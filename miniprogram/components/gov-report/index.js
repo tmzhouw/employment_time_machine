@@ -1,6 +1,8 @@
 const { request, haptic } = require('../../utils/request');
 const { getCache, setCache } = require('../../utils/cache');
 const svgCharts = require('../../utils/svg-charts');
+const { USER_ICON_WHITE } = require('../../utils/tab-icons');
+const { getNavMetrics } = require('../../utils/nav');
 
 const DEFAULT_CACHE_KEY = 'etm_mp_gov_report_v3';
 
@@ -148,6 +150,10 @@ Component({
   },
 
   data: {
+    navTop: 48,
+    navHeight: 32,
+    rightSafePx: 104,
+    userIcon: USER_ICON_WHITE || '',
     loading: true,
     switching: false,
     hasData: false,
@@ -217,6 +223,12 @@ Component({
   lifetimes: {
     attached() {
       this._reqSeq = 0;
+      const nav = getNavMetrics();
+      this.setData({
+        navTop: nav.navTop,
+        navHeight: nav.navHeight,
+        rightSafePx: nav.rightSafePx,
+      });
       if (this.data.active && !this._hasLoadedOnce) {
         this._hasLoadedOnce = true;
         this.initLoad();
@@ -633,34 +645,34 @@ Component({
                     data: series.map((m) => Number(m.employees) || 0),
                   },
                 ],
-                height: 190,
-                yUnit: '人',
+                height: 195,
                 balancedAxis: true,
-                showValues: false,
+                showValues: series.length <= 6,
               })
             : '';
 
-        let chartFootText = '';
+        let peakLabelText = '';
         if (series.length > 0) {
           const peakPt = series.reduce(
             (a, b) => ((Number(b.employees) || 0) > (Number(a.employees) || 0) ? b : a),
             series[0]
           );
-          const lastPt = series[series.length - 1];
-          chartFootText = `峰值 ${peakPt.month} ${fmtNum(peakPt.employees)}人 · 期末 ${lastPt.month} ${fmtNum(
-            lastPt.employees
-          )}人`;
+          peakLabelText = `峰值 ${peakPt.month} ${fmtNum(peakPt.employees)}人`;
         }
 
         const topCompanies = (Array.isArray(ind.topCompanies) ? ind.topCompanies : [])
           .slice(0, 5)
-          .map((c) => ({
-            name: c.name || '未命名企业',
-            avgEmployeesFmt: fmtNum(c.avgEmployees),
-            newHiresFmt: fmtNum(c.newHires),
-            attritionFmt: fmtNum(c.attrition),
-            vacancyFmt: fmtNum(c.vacancy),
-          }));
+          .map((c) => {
+            const vac = Number(c.vacancy) || 0;
+            return {
+              name: c.name || '未命名企业',
+              avgEmployeesFmt: fmtNum(c.avgEmployees),
+              newHiresFmt: fmtNum(c.newHires),
+              attritionFmt: fmtNum(c.attrition),
+              vacancy: vac,
+              vacancyFmt: fmtNum(vac),
+            };
+          });
 
         const topTowns = Array.isArray(ind.topTowns) ? ind.topTowns : [];
         const topTownsText = topTowns
@@ -688,7 +700,7 @@ Component({
           totalNewHiresFmt: fmtNum(ind.totalNewHires),
           netGrowthSigned: fmtSigned(ind.netGrowth),
           chartSvg,
-          chartFootText,
+          peakLabelText,
           topCompanies,
           topTownsText,
           briefSummary,

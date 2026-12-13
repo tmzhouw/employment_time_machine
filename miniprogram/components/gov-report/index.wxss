@@ -4,54 +4,17 @@
   box-sizing: border-box;
 }
 
-.rpt-hero-meta-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10rpx;
+.rpt-subline-inline {
+  margin-top: 0;
 }
 
-.rpt-meta-sync {
-  color: rgba(219, 234, 254, 0.85);
-}
-
-/* 顶部期次切换台（4 年份与下方 4 季度 1:1 上下对齐 + 年度整行条） */
+/* 顶部期次切换卡（1:1 复刻报告效果图） */
 .rpt-picker-card {
-  padding: 20rpx 22rpx;
+  padding: 24rpx 24rpx;
   display: flex;
   flex-direction: column;
-  gap: 14rpx;
+  gap: 20rpx;
   box-sizing: border-box;
-}
-
-.rpt-year-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10rpx;
-  padding: 0 8rpx;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.rpt-year-cell {
-  height: 58rpx;
-  border-radius: 12rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 25rpx;
-  font-weight: 600;
-  color: #475569;
-  background-color: #F8FAFC;
-  border: 2rpx solid #E2E8F0;
-  box-sizing: border-box;
-}
-
-.rpt-year-cell-active {
-  color: #FFFFFF;
-  background-color: #1e3a5f;
-  border-color: #1e3a5f;
-  box-shadow: 0 4rpx 12rpx rgba(30, 58, 95, 0.2);
 }
 
 .rpt-year-chip {
@@ -76,14 +39,11 @@
   border-color: #1e3a5f;
 }
 
-/* 4 季度四宫格分段栏（与上方 rpt-year-grid 1:1 列宽对齐） */
+/* 4 季度四等分细竖线分隔（与上方 seg-track-4 1:1 垂直对齐） */
 .rpt-quarter-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10rpx;
-  background-color: #F1F5F9;
-  padding: 8rpx;
-  border-radius: 16rpx;
+  padding: 6rpx 6rpx;
   width: 100%;
   box-sizing: border-box;
 }
@@ -93,16 +53,32 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 14rpx 6rpx;
+  padding: 10rpx 6rpx;
   border-radius: 12rpx;
-  color: #334155;
+  color: #0F172A;
   text-align: center;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.rpt-quarter-sep::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 16%;
+  bottom: 16%;
+  width: 2rpx;
+  background-color: #E2E8F0;
 }
 
 .rpt-quarter-active {
   background-color: #1e3a5f;
   color: #FFFFFF;
   box-shadow: 0 4rpx 12rpx rgba(30, 58, 95, 0.2);
+}
+
+.rpt-quarter-active::after {
+  display: none;
 }
 
 .rpt-quarter-disabled {
@@ -351,8 +327,39 @@
   min-width: 960rpx;
 }
 
-.rpt-ind-table {
-  min-width: 720rpx;
+.rpt-ind-table-fit {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.rpt-fit-name {
+  flex: 2.3;
+  min-width: 0;
+  padding-left: 10rpx;
+  padding-right: 6rpx;
+}
+
+.rpt-fit-emp {
+  flex: 1.05;
+  min-width: 0;
+  padding-left: 4rpx;
+  padding-right: 6rpx;
+}
+
+.rpt-fit-sm {
+  flex: 0.78;
+  min-width: 0;
+  padding-left: 4rpx;
+  padding-right: 8rpx;
+}
+
+.rpt-td-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  word-break: normal;
+  font-weight: 500;
+  color: #0F172A;
 }
 
 .rpt-q-col-name { flex: 1.35; min-width: 150rpx; }
@@ -365,8 +372,7 @@
 .rpt-col-sm { flex: 0.9; min-width: 96rpx; }
 .rpt-col-pct { flex: 0.85; min-width: 90rpx; }
 
-.rpt-c-col-name { flex: 2.1; min-width: 220rpx; }
-.rpt-c-col-num { flex: 0.95; min-width: 108rpx; }
+
 
 .rpt-ongoing-tag {
   margin-left: 8rpx;
@@ -443,62 +449,70 @@
   color: #FFFFFF;
 }
 
-/* 第四章：六大产业专卡 */
+/* 第四章：六大产业专卡（1:1 对齐参考图：对称白卡 + 单行标题徽标 + 无边框灰块指标 + 无框图） */
 .rpt-ind-head {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  justify-content: space-between;
+  gap: 12rpx;
   margin-bottom: 18rpx;
-}
-
-.rpt-ind-title-box {
-  flex: 1;
-  min-width: 0;
+  box-sizing: border-box;
 }
 
 .rpt-ind-title {
-  font-size: 30rpx;
+  flex: 1;
+  min-width: 0;
+  font-size: 29rpx;
   font-weight: 700;
   color: #1e3a5f;
   line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .rpt-ind-cat-pill {
   display: inline-flex;
   align-items: center;
-  margin-top: 8rpx;
-  padding: 4rpx 16rpx;
-  border-radius: 8rpx;
+  justify-content: center;
+  height: 44rpx;
+  padding: 0 16rpx;
+  border-radius: 10rpx;
   font-size: 24rpx;
   font-weight: 600;
   color: #FFFFFF;
+  flex-shrink: 0;
+  white-space: nowrap;
+  box-sizing: border-box;
 }
 
 .rpt-ind-metric {
-  background-color: #FFFFFF;
-  border: 2rpx solid #E2E8F0;
-  border-radius: 12rpx;
-  padding: 16rpx 12rpx;
+  background-color: #F8FAFC;
+  border: none;
+  border-radius: 16rpx;
+  padding: 20rpx 12rpx;
   text-align: center;
+  box-sizing: border-box;
 }
 
 .rpt-ind-mval {
-  font-size: 30rpx;
+  font-size: 36rpx;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .rpt-ind-mlabel {
   font-size: 24rpx;
   color: #64748B;
-  margin-top: 6rpx;
+  margin-top: 8rpx;
 }
 
 .rpt-ind-subblock {
-  margin-top: 22rpx;
+  margin-top: 24rpx;
   display: flex;
   flex-direction: column;
   gap: 10rpx;
+  box-sizing: border-box;
 }
 
 .rpt-ind-subhead-row {
@@ -509,22 +523,22 @@
 }
 
 .rpt-ind-subhead {
-  font-size: 25rpx;
+  font-size: 27rpx;
   font-weight: 700;
-  color: #334155;
+  color: #0F172A;
+}
+
+.rpt-ind-peak {
+  font-size: 24rpx;
+  color: #64748B;
+  flex-shrink: 0;
 }
 
 .rpt-tap-hint {
   font-size: 24rpx;
-  color: #2c5282;
+  font-weight: 600;
+  color: #1D4ED8;
   flex-shrink: 0;
-}
-
-.rpt-ind-foot {
-  font-size: 24rpx;
-  color: #475569;
-  text-align: right;
-  margin-top: -8rpx;
 }
 
 .rpt-ind-towns {

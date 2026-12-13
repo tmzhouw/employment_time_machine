@@ -46,6 +46,11 @@ view, text, input, textarea, button, scroll-view, image, navigator, label, picke
 
 /* 微信自定义组件 apply-shared 不穿透标签选择器，所有共享类显式声明 border-box */
 .gov-hero,
+.gov-hero-slim,
+.gov-hero-immersive,
+.gov-hero-cap-row,
+.gov-hero-cap-title,
+.gov-hero-sub-row,
 .gov-hero-top,
 .gov-hero-pill,
 .gov-hero-action,
@@ -89,6 +94,7 @@ view, text, input, textarea, button, scroll-view, image, navigator, label, picke
 .doc-cover-meta,
 .doc-summary-box,
 .doc-chart-frame,
+.doc-chart-bare,
 .doc-table,
 .doc-thead,
 .doc-tbody,
@@ -109,6 +115,14 @@ view, text, input, textarea, button, scroll-view, image, navigator, label, picke
 .risk-treemap-grid,
 .risk-tile,
 .risk-tile-lg,
+.risk-tier1,
+.risk-tier1-main,
+.risk-tier2-grid,
+.risk-tier2,
+.risk-tier3-grid,
+.risk-tier3,
+.risk-tier3-more,
+.risk-tier3-collapse,
 .tag-stable,
 .tag-turnover,
 .tag-seasonal,
@@ -187,16 +201,16 @@ view, text, input, textarea, button, scroll-view, image, navigator, label, picke
   background: linear-gradient(180deg, #1E3A8A 0%, #1E3A8A 18%, #1E40AF 64%, #1D4ED8 100%);
 }
 
-/* 右上角柔光装饰，提升层次而不喧宾夺主 */
+/* 右上角柔光装饰，下移适配全屏沉浸刘海区，从最顶端到筛选条丝滑无断层 */
 .gov-hero::before {
   content: "";
   position: absolute;
-  top: -160rpx;
-  right: -120rpx;
-  width: 420rpx;
-  height: 420rpx;
+  top: -60rpx;
+  right: -100rpx;
+  width: 440rpx;
+  height: 440rpx;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(96, 165, 250, 0.28) 0%, rgba(96, 165, 250, 0) 70%);
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.22) 0%, rgba(96, 165, 250, 0) 70%);
   pointer-events: none;
 }
 
@@ -1141,7 +1155,7 @@ button.btn-ghost[disabled]:not([type]) {
   flex-shrink: 0;
 }
 
-/* ---------- SVG 图表装裱框 ---------- */
+/* ---------- SVG 图表装裱框 / 无框纯铺容器 ---------- */
 .doc-chart-frame {
   background-color: #FFFFFF;
   border: 2rpx solid #E2E8F0;
@@ -1149,6 +1163,16 @@ button.btn-ghost[disabled]:not([type]) {
   padding: 18rpx 12rpx 14rpx;
   margin: 12rpx 0 20rpx;
   overflow: hidden;
+  box-sizing: border-box;
+}
+
+.doc-chart-bare {
+  background-color: transparent;
+  border: none;
+  padding: 4rpx 0 8rpx;
+  margin: 8rpx 0 16rpx;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .doc-svg-img {
@@ -1280,47 +1304,47 @@ button.btn-ghost[disabled]:not([type]) {
 .doc-ind-card {
   position: relative;
   overflow: hidden;
-  background-color: #F8FAFC;
+  background-color: #FFFFFF;
   border: 2rpx solid #E2E8F0;
-  border-radius: 18rpx;
-  padding: 24rpx 22rpx 24rpx 30rpx;
+  border-radius: 20rpx;
+  padding: 26rpx 24rpx;
   margin: 20rpx 0;
+  box-sizing: border-box;
 }
 
 .doc-ind-bar {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 10rpx;
-  background-color: #1e3a5f;
+  display: none;
 }
 
-.doc-ind-bar-main { background-color: #1e3a5f; }
-.doc-ind-bar-new { background-color: #2563EB; }
-.doc-ind-bar-support { background-color: #059669; }
-.doc-ind-bar-bronze { background-color: #b8860b; }
+.doc-ind-bar-main,
+.doc-ind-bar-new,
+.doc-ind-bar-support,
+.doc-ind-bar-bronze {
+  display: none;
+}
 
 .doc-metric-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14rpx;
-  margin: 16rpx 0 20rpx;
+  margin: 18rpx 0 22rpx;
+  box-sizing: border-box;
 }
 
 .doc-metric-grid-4 {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10rpx;
 }
 
 .doc-metric-item {
-  background-color: #FFFFFF;
-  border: 2rpx solid #E2E8F0;
-  border-radius: 14rpx;
-  padding: 16rpx 14rpx;
+  background-color: #F8FAFC;
+  border: none;
+  border-radius: 16rpx;
+  padding: 20rpx 16rpx;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  box-sizing: border-box;
 }
 
 .doc-metric-label {
@@ -1490,15 +1514,16 @@ button.btn-ghost[disabled]:not([type]) {
   color: #64748B;
 }
 
-/* 可直点三色风险预警矩形树图网格（全景地域/行业） */
+/* 可直点三色风险预警矩形树图网格 & 方案 A 三档体量阶梯卡片（全景地域/行业） */
 .risk-legend-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 18rpx 24rpx;
+  gap: 14rpx 24rpx;
   margin: 0 0 18rpx;
   font-size: 24rpx;
-  color: #475569;
+  color: #64748B;
+  box-sizing: border-box;
 }
 
 .risk-legend-item {
@@ -1508,10 +1533,301 @@ button.btn-ghost[disabled]:not([type]) {
 }
 
 .risk-legend-dot {
-  width: 16rpx;
-  height: 16rpx;
-  border-radius: 4rpx;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
   flex-shrink: 0;
+}
+
+.dot-calm { background-color: #2563EB; }
+.dot-warn { background-color: #F59E0B; }
+.dot-danger { background-color: #E11D48; }
+
+/* 第一梯队：第 1 名通栏大卡 */
+.risk-tier1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  width: 100%;
+  padding: 24rpx 28rpx;
+  border-radius: 20rpx;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
+  color: #FFFFFF;
+  box-shadow: 0 6rpx 18rpx rgba(30, 58, 138, 0.16);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.risk-tier1-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.risk-tier1-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.94);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.risk-tier1-val {
+  margin-top: 6rpx;
+  display: flex;
+  align-items: baseline;
+  gap: 6rpx;
+  font-size: 44rpx;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.risk-tier-unit {
+  font-size: 26rpx;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.risk-tier1-meta {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.86);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.risk-tier1-arrow {
+  flex-shrink: 0;
+  font-size: 36rpx;
+  font-weight: 400;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* 第二梯队：第 2–3 名 2 列中卡 */
+.risk-tier2-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14rpx;
+  margin-top: 14rpx;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.risk-tier2-grid-single {
+  grid-template-columns: 1fr;
+}
+
+.risk-tier2 {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 20rpx 22rpx;
+  border-radius: 18rpx;
+  color: #FFFFFF;
+  overflow: hidden;
+  box-shadow: 0 4rpx 14rpx rgba(15, 23, 42, 0.09);
+  box-sizing: border-box;
+}
+
+.risk-tier2-blue1 {
+  background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
+}
+
+.risk-tier2-blue2 {
+  background: linear-gradient(135deg, #0284C7 0%, #0EA5E9 100%);
+}
+
+.risk-tier2-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.94);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.risk-tier2-val {
+  margin-top: 8rpx;
+  display: flex;
+  align-items: baseline;
+  gap: 4rpx;
+  font-size: 36rpx;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.risk-tier2-meta {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.88);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Tier 1 / Tier 2 预警态修饰类（置于冷静蓝背景之后确保覆盖优先级） */
+.risk-tier-warn {
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  box-shadow: 0 6rpx 16rpx rgba(217, 119, 6, 0.22);
+}
+
+.risk-tier-danger {
+  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%);
+  box-shadow: 0 6rpx 16rpx rgba(190, 18, 60, 0.22);
+}
+
+/* 第三梯队：第 4 名及以后 3 列轻透紧凑小卡 */
+.risk-tier3-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14rpx;
+  margin-top: 14rpx;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.risk-tier3 {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 136rpx;
+  padding: 18rpx 14rpx;
+  border-radius: 18rpx;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.risk-tier3-calm {
+  background-color: #EFF6FF;
+  border: 2rpx solid #DBEAFE;
+}
+
+.risk-tier3-calm .risk-tier3-name { color: #334155; }
+.risk-tier3-calm .risk-tier3-val { color: #0F172A; }
+.risk-tier3-calm .risk-tier3-unit { color: #334155; }
+.risk-tier3-calm .risk-tier3-meta { color: #64748B; }
+
+.risk-tier3-warn {
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  border: 2rpx solid transparent;
+  box-shadow: 0 4rpx 14rpx rgba(217, 119, 6, 0.22);
+}
+
+.risk-tier3-danger {
+  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%);
+  border: 2rpx solid transparent;
+  box-shadow: 0 4rpx 14rpx rgba(190, 18, 60, 0.22);
+}
+
+.risk-tier3-warn .risk-tier3-name,
+.risk-tier3-danger .risk-tier3-name {
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.risk-tier3-warn .risk-tier3-val,
+.risk-tier3-danger .risk-tier3-val {
+  color: #FFFFFF;
+}
+
+.risk-tier3-warn .risk-tier3-unit,
+.risk-tier3-danger .risk-tier3-unit,
+.risk-tier3-warn .risk-tier3-meta,
+.risk-tier3-danger .risk-tier3-meta {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.risk-tier3-name {
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.risk-tier3-val {
+  margin-top: 8rpx;
+  display: flex;
+  align-items: baseline;
+  gap: 2rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.risk-tier3-unit {
+  font-size: 24rpx;
+  font-weight: 500;
+}
+
+.risk-tier3-meta {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  line-height: 1.35;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.risk-tier3-more {
+  background-color: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 8rpx;
+  box-sizing: border-box;
+}
+
+.risk-tier3-more-sub {
+  width: 100%;
+  font-size: 24rpx;
+  line-height: 1.35;
+  color: #64748B;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.risk-tier3-more-act {
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #1E3A8A;
+  white-space: nowrap;
+}
+
+.risk-tier3-collapse {
+  margin-top: 16rpx;
+  padding: 14rpx 0 4rpx;
+  text-align: center;
+  font-size: 24rpx;
+  font-weight: 500;
+  color: #64748B;
+  box-sizing: border-box;
 }
 
 .risk-treemap-grid {
@@ -1726,23 +2042,31 @@ button.btn-ghost[disabled]:not([type]) {
   box-shadow: 0 4rpx 12rpx rgba(30, 58, 95, 0.22);
 }
 
-/* 头部个人账号与设置入口胶囊（替代底部「我的」栏，轻透可点） */
+/* 头部个人账号与设置入口胶囊（效果图同款：半透明微亮边框 + 28rpx 白色小人像 + 账号 ›） */
 .gov-hero-acct {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8rpx;
-  height: 50rpx;
-  padding: 0 20rpx;
+  height: 56rpx;
+  padding: 0 22rpx;
   border-radius: 999rpx;
-  font-size: 24rpx;
-  font-weight: 600;
+  font-size: 25rpx;
+  font-weight: 500;
   line-height: 1;
   color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.16);
-  border: 2rpx solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.14);
+  border: 2rpx solid rgba(255, 255, 255, 0.24);
   white-space: nowrap;
+  flex-shrink: 0;
   box-sizing: border-box;
+}
+
+.gov-hero-acct-icon {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
+  flex-shrink: 0;
 }
 
 .gov-hero-acct-dot {
@@ -1751,4 +2075,220 @@ button.btn-ghost[disabled]:not([type]) {
   border-radius: 50%;
   background-color: #FDE68A;
   flex-shrink: 0;
+}
+
+/* ==========================================================================
+   四图 1:1 极简精修底座：2 行蓝头 · 单行双下拉条 · 无边框分段槽 · 底栏红点徽标
+   ========================================================================== */
+
+/* 极简 2 行头部（配合 .gov-hero 或 .gov-hero.doc-hero-navy） */
+.gov-hero-slim {
+  padding: 16rpx 32rpx 52rpx;
+  box-sizing: border-box;
+}
+
+/* 全屏一体式沉浸头部（navigationStyle: custom，标题与微信胶囊水平齐平） */
+.gov-hero-immersive {
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+  padding-bottom: 50rpx;
+  box-sizing: border-box;
+}
+
+.gov-hero-cap-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gov-hero-cap-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1.2;
+  letter-spacing: 0.5rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+.gov-hero-sub-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 16rpx;
+  font-size: 25rpx;
+  line-height: 1.45;
+  color: #BFDBFE;
+  box-sizing: border-box;
+}
+
+/* 沉浸头部内嵌副标行清零自身上边距，锁死全端标题与副标间距为 16rpx */
+.gov-hero-sub-row .gov-hero-subline {
+  margin-top: 0;
+}
+
+.gov-hero-head-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  box-sizing: border-box;
+}
+
+.gov-hero-h1 {
+  flex: 1;
+  min-width: 0;
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 1.28;
+  color: #FFFFFF;
+  letter-spacing: 0.5rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+.gov-hero-subline {
+  position: relative;
+  z-index: 1;
+  margin-top: 10rpx;
+  font-size: 25rpx;
+  line-height: 1.45;
+  color: #BFDBFE;
+  box-sizing: border-box;
+}
+
+/* 单行叠压双下拉筛选白条（概况页：乡镇 | 年份） */
+.dual-filter-bar {
+  height: 88rpx;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.dual-filter-picker {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.dual-filter-half {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #0F172A;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.dual-filter-divider {
+  width: 2rpx;
+  height: 36rpx;
+  background-color: #E2E8F0;
+  flex-shrink: 0;
+}
+
+/* 无边框浅灰 4 等分一体分段槽（报告页年份槽） */
+.seg-track-4 {
+  width: 100%;
+  background-color: #F1F5F9;
+  border-radius: 999rpx;
+  padding: 6rpx;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4rpx;
+  box-sizing: border-box;
+}
+
+.seg-track-item {
+  height: 60rpx;
+  padding: 0 8rpx;
+  border-radius: 999rpx;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
+  font-weight: 500;
+  line-height: 1;
+  color: #475569;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: all 0.16s ease;
+}
+
+.seg-track-active-navy {
+  background-color: #1E3A5F;
+  color: #FFFFFF;
+  font-weight: 600;
+  border-radius: 999rpx;
+}
+
+/* 底栏小红点与数字角标（调度待办提示） */
+.gov-tab-icon-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.gov-tab-badge-dot {
+  position: absolute;
+  top: -4rpx;
+  right: -6rpx;
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background-color: #E11D48;
+  border: 2rpx solid #FFFFFF;
+  box-sizing: border-box;
+  z-index: 2;
+}
+
+.gov-tab-badge-num {
+  position: absolute;
+  top: -12rpx;
+  right: -22rpx;
+  min-width: 34rpx;
+  height: 34rpx;
+  padding: 0 8rpx;
+  border-radius: 999rpx;
+  background-color: #E11D48;
+  border: 2rpx solid #FFFFFF;
+  color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  box-sizing: border-box;
+  z-index: 2;
 }

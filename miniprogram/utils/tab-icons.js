@@ -61,9 +61,12 @@ function buildEnterpriseTabs() {
   ]);
 }
 
+const USER_ICON_WHITE = makeTabIcon(ICON_PATHS.mine, '#FFFFFF');
+
 module.exports = {
   makeTabIcon,
   ICON_PATHS,
+  USER_ICON_WHITE,
   buildTabs,
   buildGovTabs,
   buildEnterpriseTabs,

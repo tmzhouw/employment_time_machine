@@ -6,19 +6,12 @@ const {
   hideHomeButton,
 } = require('../../../utils/request');
 const { getCache, setCache, removeCache } = require('../../../utils/cache');
-const { buildTabs } = require('../../../utils/tab-icons');
+const { buildEnterpriseTabs, USER_ICON_WHITE } = require('../../../utils/tab-icons');
+const { getNavMetrics } = require('../../../utils/nav');
 
-const TABS = buildTabs([
-  { key: 'report', label: '本月直报', icon: 'fill' },
-  { key: 'history', label: '历月回执', icon: 'receipt' },
-]);
+const TABS = buildEnterpriseTabs();
 
 const REPORT_CACHE_KEY = 'etm_mp_ent_report';
-
-const TAB_TITLES = {
-  report: '本月直报',
-  history: '历月回执',
-};
 
 const CORE_FIELD_ORDER = [
   'recruitedNew',
@@ -105,6 +98,10 @@ Page({
   data: {
     activeTab: 'report',
     tabs: TABS,
+    userIconWhite: USER_ICON_WHITE,
+    navTop: 48,
+    navHeight: 32,
+    rightSafePx: 104,
     user: {},
     company: null,
     companyMetaLine: '',
@@ -177,6 +174,13 @@ Page({
 
   onLoad() {
     hideHomeButton();
+    const nav = getNavMetrics();
+    this.setData({
+      navTop: nav.navTop,
+      navHeight: nav.navHeight,
+      rightSafePx: nav.rightSafePx,
+    });
+
     const token = getToken();
     const user = getStoredUser();
     if (!token || !user || !user.role) {
@@ -228,21 +232,16 @@ Page({
     if (!tab || tab === this.data.activeTab) return;
     haptic('light');
     this.setData({ activeTab: tab, focusField: '' });
-    if (TAB_TITLES[tab]) {
-      wx.setNavigationBarTitle({ title: TAB_TITLES[tab] });
-    }
   },
 
   goHistoryTab() {
     haptic('light');
     this.setData({ activeTab: 'history', focusField: '' });
-    wx.setNavigationBarTitle({ title: TAB_TITLES.history });
   },
 
   goReportTab() {
     haptic('light');
     this.setData({ activeTab: 'report' });
-    wx.setNavigationBarTitle({ title: TAB_TITLES.report });
   },
 
   goAccount() {

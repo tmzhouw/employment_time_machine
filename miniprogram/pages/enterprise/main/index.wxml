@@ -4,37 +4,29 @@
     hidden="{{activeTab !== 'report'}}"
     class="{{(!loading && !loadError && !alreadySubmitted) ? 'page-with-actionbar' : 'page-with-tabbar'}}"
   >
-    <!-- 无缝政务蓝品牌头 -->
-    <view class="gov-hero ent-hero">
-      <view class="gov-hero-top">
-        <view class="gov-hero-pill">
-          {{displayMonth ? displayMonth + ' 用工直报' : '当期用工直报'}}
-        </view>
+    <!-- 无缝沉浸政务蓝品牌头（标题与微信右上角胶囊齐平） -->
+    <view class="gov-hero gov-hero-immersive" style="padding-top: {{navTop}}px;">
+      <view
+        class="gov-hero-cap-row"
+        style="height: {{navHeight}}px; padding-right: {{rightSafePx}}px;"
+      >
+        <view class="gov-hero-cap-title">本月用工直报</view>
+      </view>
+      <view class="gov-hero-sub-row">
+        <view class="gov-hero-subline flex-1 text-ellipsis"><text>{{(company && company.name) || (user && user.companyName) || '重点监测企业'}}{{displayMonth ? ' · ' + displayMonth : ''}}{{hasLoadedOnce ? ' · ' + statusText : ''}}</text></view>
         <view
           class="gov-hero-acct"
           hover-class="tap-active"
           bindtap="goAccount"
         >
-          <text>账号设置</text>
+          <image
+            class="gov-hero-acct-icon"
+            src="{{userIconWhite}}"
+            mode="aspectFit"
+          />
+          <text>账号</text>
           <text class="hero-acct-arrow">›</text>
         </view>
-      </view>
-      <view class="hero-title-row">
-        <view class="gov-hero-title hero-company-name">
-          {{(company && company.name) || (user && user.companyName) || '重点监测企业'}}
-        </view>
-        <view
-          wx:if="{{hasLoadedOnce}}"
-          class="badge {{statusBadgeClass}} hero-status-badge"
-        >
-          {{statusText}}
-        </view>
-      </view>
-      <view class="gov-hero-meta">
-        <text>{{companyMetaLine || '天门市重点工业企业用工直报通道'}}</text>
-        <text wx:if="{{cacheTimeLabel}}" class="hero-sync-time">
-          · 更新于 {{cacheTimeLabel}}
-        </text>
       </view>
     </view>
 
@@ -574,23 +566,28 @@
 
   <!-- ==================== 面板 2：历月回执 ==================== -->
   <view hidden="{{activeTab !== 'history'}}" class="page-with-tabbar">
-    <view class="gov-hero ent-hero">
-      <view class="gov-hero-top">
-        <view class="gov-hero-pill">
-          {{history.length ? '电子归档台账 · 近 ' + history.length + ' 期' : '电子归档台账'}}
-        </view>
+    <view class="gov-hero gov-hero-immersive" style="padding-top: {{navTop}}px;">
+      <view
+        class="gov-hero-cap-row"
+        style="height: {{navHeight}}px; padding-right: {{rightSafePx}}px;"
+      >
+        <view class="gov-hero-cap-title">历月报送回执</view>
+      </view>
+      <view class="gov-hero-sub-row">
+        <view class="gov-hero-subline flex-1 text-ellipsis"><text>{{(company && company.name) || (user && user.companyName) || '重点监测企业'}}{{history.length ? ' · 近' + history.length + '期归档' : ' · 电子归档台账'}}</text></view>
         <view
           class="gov-hero-acct"
           hover-class="tap-active"
           bindtap="goAccount"
         >
-          <text>账号设置</text>
+          <image
+            class="gov-hero-acct-icon"
+            src="{{userIconWhite}}"
+            mode="aspectFit"
+          />
+          <text>账号</text>
           <text class="hero-acct-arrow">›</text>
         </view>
-      </view>
-      <view class="gov-hero-title">历月报送回执</view>
-      <view class="gov-hero-meta">
-        {{(company && company.name) || (user && user.companyName) || '重点监测企业'}} · 点击期次查看明细
       </view>
     </view>
 

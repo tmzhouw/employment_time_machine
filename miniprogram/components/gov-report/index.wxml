@@ -1,42 +1,49 @@
 <view class="gov-report report-page-bg">
-  <!-- 深海军蓝公文报告品牌头（与 #1e3a5f 导航栏无缝融合） -->
-  <view class="gov-hero doc-hero-navy">
-    <view class="gov-hero-top">
-      <view class="gov-hero-pill">公文白皮书 · 只读归档</view>
+  <!-- 一体式深海军蓝公文沉浸头（大标题与微信胶囊水平齐平） -->
+  <view class="gov-hero doc-hero-navy gov-hero-immersive" style="padding-top: {{navTop}}px;">
+    <view
+      class="gov-hero-cap-row"
+      style="height: {{navHeight}}px; padding-right: {{rightSafePx}}px;"
+    >
+      <view class="gov-hero-cap-title">用工分析报告</view>
+    </view>
+    <view class="gov-hero-sub-row">
+      <view class="gov-hero-subline rpt-subline-inline flex-1 text-ellipsis">
+        <text>公文白皮书 · 只读归档</text>
+        <text wx:if="{{switching}}"> · 切换期次中…</text>
+        <text wx:elif="{{updatedTimeLabel}}"> · {{updatedTimeLabel}}更新</text>
+      </view>
       <view
         class="gov-hero-acct"
         hover-class="tap-active"
         bindtap="onOpenAccount"
-      >账号 ›</view>
-    </view>
-    <view class="gov-hero-title">用工情况分析报告</view>
-    <view class="gov-hero-meta rpt-hero-meta-row">
-      <text>{{(header && header.periodLabel) || '全年 / 季度监测专题公文'}}</text>
-      <text wx:if="{{switching}}" class="rpt-meta-sync">· 切换期次中…</text>
-      <text wx:elif="{{updatedTimeLabel}}" class="rpt-meta-sync">· 更新于 {{updatedTimeLabel}}</text>
+      >
+        <image wx:if="{{userIcon}}" class="gov-hero-acct-icon" src="{{userIcon}}" mode="aspectFit" />
+        <text>账号 ›</text>
+      </view>
     </view>
   </view>
 
   <view class="gov-body gov-hero-overlap">
-    <!-- 顶部期次切换台（4 年份四等分与下方 4 季度 1:1 垂直对齐 + 年度整行条） -->
+    <!-- 顶部期次切换卡（1:1 对齐报告效果图：无边框浅灰分段槽年份 + 竖线分隔四季度 + 深蓝年度汇总条） -->
     <view wx:if="{{years.length > 0 || quarterOptions.length > 0 || annualOption || extraOptions.length > 0}}" class="gov-card rpt-picker-card">
-      <view wx:if="{{years.length > 0}}" class="rpt-year-grid">
+      <view wx:if="{{years.length > 0}}" class="seg-track-4">
         <view
           wx:for="{{years}}"
           wx:key="*this"
-          class="rpt-year-cell {{activeYear === item ? 'rpt-year-cell-active' : ''}}"
+          class="seg-track-item {{activeYear === item ? 'seg-track-active-navy' : ''}}"
           hover-class="tap-active"
           data-year="{{item}}"
           bindtap="onSelectYear"
         >{{item}}年</view>
       </view>
 
-      <!-- 4 季度四宫格分段栏 -->
+      <!-- 4 季度四等分细竖线分隔（与上方 4 年份 1:1 垂直对齐） -->
       <view wx:if="{{quarterOptions.length > 0}}" class="rpt-quarter-grid">
         <view
           wx:for="{{quarterOptions}}"
           wx:key="value"
-          class="rpt-quarter-cell {{!item.available ? 'rpt-quarter-disabled' : (activePeriod === item.value ? 'rpt-quarter-active' : '')}}"
+          class="rpt-quarter-cell {{index < quarterOptions.length - 1 ? 'rpt-quarter-sep' : ''}} {{!item.available ? 'rpt-quarter-disabled' : (activePeriod === item.value ? 'rpt-quarter-active' : '')}}"
           hover-class="{{item.available ? 'tap-active' : 'none'}}"
           data-period="{{item.value}}"
           data-disabled="{{!item.available}}"
@@ -398,80 +405,77 @@
         <view class="doc-p">{{industryIntro}}</view>
 
         <view wx:for="{{industryCards}}" wx:for-item="ind" wx:key="name" class="doc-ind-card">
-          <view class="doc-ind-bar" style="background-color: {{ind.color}};"></view>
           <view class="rpt-ind-head">
-            <view class="rpt-ind-title-box">
-              <view class="rpt-ind-title">{{ind.idx}}. {{ind.name}}产业用工分析</view>
-              <view class="rpt-ind-cat-pill" style="background-color: {{ind.color}};">{{ind.category}} · {{ind.companyCount}}家企业</view>
-            </view>
+            <view class="rpt-ind-title">{{ind.idx}}. {{ind.name}}产业用工分析</view>
+            <view class="rpt-ind-cat-pill" style="background-color: {{ind.color}};">{{ind.category}} · {{ind.companyCount}}家企业</view>
           </view>
 
-          <!-- 4 格核心指标盒 -->
+          <!-- 2×2 无边框柔和浅灰指标块 -->
           <view class="doc-metric-grid">
-            <view class="rpt-ind-metric">
+            <view class="doc-metric-item rpt-ind-metric">
               <view class="gov-num rpt-ind-mval rpt-tone-navy">{{ind.avgEmployeesFmt}}</view>
               <view class="rpt-ind-mlabel">月均用工（人）</view>
             </view>
-            <view class="rpt-ind-metric">
-              <view class="gov-num rpt-ind-mval rpt-tone-steel">{{ind.growthRateSigned}}</view>
+            <view class="doc-metric-item rpt-ind-metric">
+              <view class="gov-num rpt-ind-mval rpt-tone-navy">{{ind.growthRateSigned}}</view>
               <view class="rpt-ind-mlabel">较{{(overview && overview.baseLabel) || '年初'}}增长率</view>
             </view>
-            <view class="rpt-ind-metric">
+            <view class="doc-metric-item rpt-ind-metric">
               <view class="gov-num rpt-ind-mval rpt-tone-bronze">{{ind.totalNewHiresFmt}}</view>
               <view class="rpt-ind-mlabel">{{(overview && overview.scopeText) || '本期'}}新招（人）</view>
             </view>
-            <view class="rpt-ind-metric">
+            <view class="doc-metric-item rpt-ind-metric">
               <view class="gov-num rpt-ind-mval rpt-tone-navy">{{ind.netGrowthSigned}}</view>
               <view class="rpt-ind-mlabel">净增长（人）</view>
             </view>
           </view>
 
-          <!-- 该产业月度用工柱状图 + 峰值/期末注脚 -->
+          <!-- 无外框月度柱状图（标题行左月度趋势 + 右峰值） -->
           <view wx:if="{{ind.chartSvg}}" class="rpt-ind-subblock">
-            <view class="rpt-ind-subhead">{{ind.name}}产业月度用工趋势</view>
-            <view class="doc-chart-frame">
+            <view class="rpt-ind-subhead-row">
+              <text class="rpt-ind-subhead">月度用工趋势（人）</text>
+              <text wx:if="{{ind.peakLabelText}}" class="gov-num rpt-ind-peak">{{ind.peakLabelText}}</text>
+            </view>
+            <view class="doc-chart-bare">
               <image class="doc-svg-img" src="{{ind.chartSvg}}" mode="widthFix" />
             </view>
-            <view wx:if="{{ind.chartFootText}}" class="gov-num rpt-ind-foot">{{ind.chartFootText}}</view>
           </view>
 
-          <!-- 该产业重点企业用工明细表（动态口径列头 + 点击行直达企业档案） -->
+          <!-- 重点企业明细表（5列一屏装下零裁切，点击行直达原生档案） -->
           <view wx:if="{{ind.topCompanies.length > 0}}" class="rpt-ind-subblock">
             <view class="rpt-ind-subhead-row">
-              <text class="rpt-ind-subhead">{{ind.name}}产业重点企业用工情况（前 5 家）</text>
-              <text class="rpt-tap-hint">点击企业看档案 ›</text>
+              <text class="rpt-ind-subhead">重点企业用工明细（前5家）</text>
+              <text class="rpt-tap-hint">点击看档案 ›</text>
             </view>
-            <scroll-view class="rpt-table-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
-              <view class="doc-table rpt-ind-table">
-                <view class="doc-thead">
-                  <view class="doc-tr">
-                    <view class="doc-td rpt-c-col-name">企业名称</view>
-                    <view class="doc-td doc-td-right rpt-c-col-num">{{(overview && overview.endLabel) || '期末'}}在岗</view>
-                    <view class="doc-td doc-td-right rpt-c-col-num">{{(overview && overview.scopeText) || '本期'}}新招</view>
-                    <view class="doc-td doc-td-right rpt-c-col-num">{{(overview && overview.scopeText) || '本期'}}流失</view>
-                    <view class="doc-td doc-td-right rpt-c-col-num">{{(overview && overview.endLabel) || '期末'}}急缺</view>
-                  </view>
-                </view>
-                <view class="doc-tbody">
-                  <view
-                    wx:for="{{ind.topCompanies}}"
-                    wx:for-item="comp"
-                    wx:for-index="cIdx"
-                    wx:key="name"
-                    class="doc-tr {{cIdx % 2 === 1 ? 'doc-tr-zebra' : ''}}"
-                    hover-class="tap-active"
-                    data-name="{{comp.name}}"
-                    bindtap="onOpenCompanyArchive"
-                  >
-                    <view class="doc-td rpt-c-col-name rpt-td-link">{{comp.name}}</view>
-                    <view class="doc-td doc-td-right gov-num rpt-c-col-num">{{comp.avgEmployeesFmt}}</view>
-                    <view class="doc-td doc-td-right gov-num rpt-c-col-num">{{comp.newHiresFmt}}</view>
-                    <view class="doc-td doc-td-right gov-num rpt-c-col-num">{{comp.attritionFmt}}</view>
-                    <view class="doc-td doc-td-right gov-num rpt-c-col-num rpt-tone-bronze rpt-td-bold">{{comp.vacancyFmt}}</view>
-                  </view>
+            <view class="doc-table rpt-ind-table-fit">
+              <view class="doc-thead">
+                <view class="doc-tr">
+                  <view class="doc-td rpt-fit-name">企业名称</view>
+                  <view class="doc-td doc-td-right rpt-fit-emp">在岗</view>
+                  <view class="doc-td doc-td-right rpt-fit-sm">新招</view>
+                  <view class="doc-td doc-td-right rpt-fit-sm">流失</view>
+                  <view class="doc-td doc-td-right rpt-fit-sm">急缺</view>
                 </view>
               </view>
-            </scroll-view>
+              <view class="doc-tbody">
+                <view
+                  wx:for="{{ind.topCompanies}}"
+                  wx:for-item="comp"
+                  wx:for-index="cIdx"
+                  wx:key="name"
+                  class="doc-tr {{cIdx % 2 === 1 ? 'doc-tr-zebra' : ''}}"
+                  hover-class="tap-active"
+                  data-name="{{comp.name}}"
+                  bindtap="onOpenCompanyArchive"
+                >
+                  <view class="doc-td rpt-fit-name rpt-td-ellipsis">{{comp.name}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-fit-emp">{{comp.avgEmployeesFmt}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-fit-sm">{{comp.newHiresFmt}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-fit-sm">{{comp.attritionFmt}}</view>
+                  <view class="doc-td doc-td-right gov-num rpt-fit-sm {{comp.vacancy > 0 ? 'rpt-tone-bronze rpt-td-bold' : 'rpt-td-muted'}}">{{comp.vacancyFmt}}</view>
+                </view>
+              </view>
+            </view>
           </view>
 
           <!-- 主要分布乡镇与小结 -->
