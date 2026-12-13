@@ -33,7 +33,40 @@ function getStoredUser() {
   }
 }
 
+function getUserScopeSignature(user) {
+  if (!user || typeof user !== 'object') return '';
+  const id = user.id !== undefined && user.id !== null ? String(user.id) : '';
+  const username = user.username ? String(user.username) : '';
+  const role = user.role ? String(user.role) : '';
+  const town = user.town ? String(user.town) : '';
+  if (!id && !username && !role && !town) return '';
+  return `${id}|${username}|${role}|${town}`;
+}
+
+function clearScopedCaches() {
+  try {
+    const cache = require('./cache');
+    if (cache && typeof cache.clearUserCache === 'function') {
+      cache.clearUserCache();
+      return;
+    }
+    if (cache && typeof cache.clearByPrefix === 'function') {
+      cache.clearByPrefix('etm_mp_gov_');
+    }
+    if (cache && typeof cache.removeCache === 'function') {
+      cache.removeCache('etm_mp_ent_report');
+    }
+  } catch (e) {
+    // ignore cache clear error
+  }
+}
+
 function saveSession(token, user) {
+  const prevScope = getUserScopeSignature(getStoredUser());
+  const nextScope = getUserScopeSignature(user);
+  if (prevScope && prevScope !== nextScope) {
+    clearScopedCaches();
+  }
   try {
     if (token) wx.setStorageSync(TOKEN_KEY, token);
     wx.setStorageSync(USER_KEY, user || null);
@@ -46,7 +79,12 @@ function saveSession(token, user) {
 
 function updateStoredUser(patch) {
   const current = getStoredUser() || {};
+  const prevScope = getUserScopeSignature(current);
   const next = Object.assign({}, current, patch || {});
+  const nextScope = getUserScopeSignature(next);
+  if (prevScope && nextScope && prevScope !== nextScope) {
+    clearScopedCaches();
+  }
   try {
     wx.setStorageSync(USER_KEY, next);
   } catch (e) {
@@ -63,17 +101,7 @@ function clearSession() {
   } catch (e) {
     // ignore storage remove error
   }
-  try {
-    const cache = require('./cache');
-    if (cache && typeof cache.clearByPrefix === 'function') {
-      cache.clearByPrefix('etm_mp_gov_');
-    }
-    if (cache && typeof cache.removeCache === 'function') {
-      cache.removeCache('etm_mp_ent_report');
-    }
-  } catch (e) {
-    // ignore cache clear error
-  }
+  clearScopedCaches();
   syncGlobalUser(null);
 }
 
@@ -125,8 +153,33 @@ function handle401(payload) {
   }, 300);
 }
 
+function extractHeaderCaseInsensitive(headerObj, targetName) {
+  if (!headerObj || typeof headerObj !== 'object') return '';
+  const target = String(targetName || '').toLowerCase();
+  const keys = Object.keys(headerObj);
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (String(k).toLowerCase() === target) {
+      const val = headerObj[k];
+      if (val === undefined || val === null) return '';
+      return String(val).trim();
+    }
+  }
+  return '';
+}
+
 /**
- * @param {{ path: string, method?: string, data?: any, headers?: object, timeout?: number, skipAuthRedirect?: boolean }} options
+ * @param {{
+ *   path: string,
+ *   method?: string,
+ *   data?: any,
+ *   headers?: object,
+ *   timeout?: number,
+ *   skipAuthRedirect?: boolean,
+ *   etag?: string,
+ *   ifNoneMatch?: string,
+ *   withMeta?: boolean
+ * }} options
  * @returns {Promise<any>}
  */
 function request(options) {
@@ -138,6 +191,16 @@ function request(options) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
+  const rawEtag =
+    typeof opts.etag === 'string' && opts.etag.trim()
+      ? opts.etag.trim()
+      : typeof opts.ifNoneMatch === 'string' && opts.ifNoneMatch.trim()
+        ? opts.ifNoneMatch.trim()
+        : '';
+  if (rawEtag && !headers['If-None-Match'] && !headers['if-none-match']) {
+    headers['If-None-Match'] = rawEtag;
+  }
+
   return new Promise((resolve, reject) => {
     wx.request({
       url,
@@ -147,6 +210,7 @@ function request(options) {
       timeout: opts.timeout || 15000,
       success(res) {
         const status = res.statusCode || 500;
+        const resEtag = extractHeaderCaseInsensitive(res.header, 'etag');
         const payload = res.data || {};
         if (status === 401 && !opts.skipAuthRedirect) {
           handle401(payload);
@@ -155,7 +219,38 @@ function request(options) {
           reject(err);
           return;
         }
+        if (status === 304) {
+          resolve({
+            __notModified: true,
+            notModified: true,
+            statusCode: 304,
+            etag: resEtag || rawEtag || '',
+            data: null,
+          });
+          return;
+        }
         if (status >= 200 && status < 300) {
+          if (opts.withMeta) {
+            resolve({
+              __notModified: false,
+              notModified: false,
+              statusCode: status,
+              etag: resEtag,
+              data: payload,
+            });
+            return;
+          }
+          if (resEtag && payload && typeof payload === 'object') {
+            try {
+              Object.defineProperty(payload, '__etag', {
+                value: resEtag,
+                enumerable: false,
+                configurable: true,
+              });
+            } catch (e) {
+              // ignore non-extensible payload
+            }
+          }
           resolve(payload);
         } else {
           const err = new Error(payload.error || `请求失败 (${status})`);

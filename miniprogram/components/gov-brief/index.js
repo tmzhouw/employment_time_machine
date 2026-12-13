@@ -1,10 +1,12 @@
 const { request, getStoredUser, haptic } = require('../../utils/request');
-const { getCache, setCache } = require('../../utils/cache');
+const { getCache, setCache, touchCache } = require('../../utils/cache');
 const svgCharts = require('../../utils/svg-charts');
 const { USER_ICON_WHITE } = require('../../utils/tab-icons');
 const { getNavMetrics } = require('../../utils/nav');
 
 const DEFAULT_CACHE_KEY = 'etm_mp_gov_brief';
+const MAX_TREND_SVG_CACHE = 96;
+const _trendSvgCache = new Map();
 
 const RANK_TABS = [
   { key: 'shortage', label: '缺工红榜', tone: 'rose' },
@@ -229,6 +231,51 @@ function renderTrendSvg(trends, mode, highlightIndex) {
   });
 }
 
+function buildTrendsSignature(trends, year, town) {
+  if (!Array.isArray(trends) || trends.length === 0) return '';
+  const parts = [];
+  for (let i = 0; i < trends.length; i += 1) {
+    const t = trends[i];
+    parts.push(`${t.month}:${t.employees},${t.shortage},${t.recruited},${t.resigned}`);
+  }
+  return `${year || ''}|${town || ''}|${parts.join(';')}`;
+}
+
+function getCachedTrendSvg(trends, mode, highlightIndex, signature) {
+  if (!Array.isArray(trends) || trends.length === 0) return '';
+  const sig = signature || buildTrendsSignature(trends, '', '');
+  const cacheKey = `${sig}|${mode || 'scissor'}|${highlightIndex}`;
+  if (_trendSvgCache.has(cacheKey)) {
+    const hit = _trendSvgCache.get(cacheKey);
+    _trendSvgCache.delete(cacheKey);
+    _trendSvgCache.set(cacheKey, hit);
+    return hit;
+  }
+  const uri = renderTrendSvg(trends, mode, highlightIndex);
+  if (uri) {
+    _trendSvgCache.set(cacheKey, uri);
+    if (_trendSvgCache.size > MAX_TREND_SVG_CACHE) {
+      const oldestKey = _trendSvgCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        _trendSvgCache.delete(oldestKey);
+      }
+    }
+  }
+  return uri;
+}
+
+function pickTrendReadout(item) {
+  if (!item) return null;
+  return {
+    shortLabel: item.shortLabel || '',
+    employeesFmt: item.employeesFmt || '0',
+    shortageFmt: item.shortageFmt || '0',
+    shortageRateStr: item.shortageRateStr || '0.00%',
+    netPositive: Boolean(item.netPositive),
+    netFmt: item.netFmt || '0',
+  };
+}
+
 function buildFilterCacheKey(year, town) {
   if (!year && (!town || town === '全部')) return DEFAULT_CACHE_KEY;
   return `${DEFAULT_CACHE_KEY}_${year || 'default'}_${town || 'all'}`;
@@ -310,6 +357,9 @@ Component({
   lifetimes: {
     attached() {
       this._reqSeq = 0;
+      this._trendsRaw = [];
+      this._trendSig = '';
+      this._briefReadyEmitted = false;
       const nav = getNavMetrics();
       const cachedUser = getStoredUser() || {};
       this.setData({
@@ -326,6 +376,7 @@ Component({
         if (cached.data.user) {
           this.triggerEvent('userloaded', { user: cached.data.user });
         }
+        this._emitBriefReady();
         this.fetchBrief({ silent: true, year: '', town: '' });
       } else {
         this.fetchBrief({ silent: false, year: '', town: '' });
@@ -334,6 +385,11 @@ Component({
   },
 
   methods: {
+    _emitBriefReady() {
+      if (this._briefReadyEmitted) return;
+      this._briefReadyEmitted = true;
+      this.triggerEvent('briefready');
+    },
     refresh() {
       return this.fetchBrief({
         silent: false,
@@ -457,21 +513,53 @@ Component({
       if (town && town !== '全部') query.push(`town=${encodeURIComponent(town)}`);
       const path = `/api/mp/gov/brief${query.length ? '?' + query.join('&') : ''}`;
 
+      const isDefaultQuery = !year && (!town || town === '全部');
+      const reqCacheKey = buildFilterCacheKey(year, town);
+      const cachedEntry = getCache(reqCacheKey);
+      const reqEtag = cachedEntry && cachedEntry.data && cachedEntry.etag ? cachedEntry.etag : '';
+
       return request({
         path,
         method: 'GET',
+        etag: reqEtag,
+        withMeta: true,
       })
-        .then((res) => {
-          if (reqId !== this._reqSeq) return res;
-          if (!year && (!town || town === '全部')) {
-            setCache(DEFAULT_CACHE_KEY, res);
+        .then((resp) => {
+          if (reqId !== this._reqSeq) return resp && resp.data ? resp.data : null;
+
+          const nowLabel = formatNowHHmm();
+          if (resp && resp.__notModified) {
+            const refreshed = touchCache(reqCacheKey, resp.etag);
+            if (isDefaultQuery && reqCacheKey !== DEFAULT_CACHE_KEY) {
+              touchCache(DEFAULT_CACHE_KEY, resp.etag);
+            }
+            const reusedData = (refreshed && refreshed.data) || (cachedEntry && cachedEntry.data) || null;
+            if (!this.data.kpis && reusedData) {
+              this._applyBriefPayload(reusedData, nowLabel);
+            }
+            this.setData({
+              loading: false,
+              refreshing: false,
+              switchingFilter: false,
+              hasCache: true,
+              errorMsg: '',
+              updatedTimeLabel: nowLabel,
+            });
+            this._emitBriefReady();
+            return reusedData;
+          }
+
+          const res = resp && resp.data ? resp.data : resp;
+          const nextEtag = (resp && resp.etag) || '';
+
+          if (isDefaultQuery) {
+            setCache(DEFAULT_CACHE_KEY, res, nextEtag);
           }
           const fm = (res && res.filterMeta) || {};
           const resolvedYear = fm.activeYear || year;
           const resolvedTown = fm.activeTown || town || '全部';
-          setCache(buildFilterCacheKey(resolvedYear, resolvedTown), res);
+          setCache(buildFilterCacheKey(resolvedYear, resolvedTown), res, nextEtag);
 
-          const nowLabel = formatNowHHmm();
           this._applyBriefPayload(res, nowLabel);
           this.setData({
             loading: false,
@@ -483,6 +571,7 @@ Component({
           if (res && res.user) {
             this.triggerEvent('userloaded', { user: res.user });
           }
+          this._emitBriefReady();
           return res;
         })
         .catch((err) => {
@@ -622,9 +711,15 @@ Component({
         };
       });
       const defaultIdx = trends.length > 0 ? trends.length - 1 : 0;
-      const selectedTrend = trends[defaultIdx] || null;
+      const selectedTrend = pickTrendReadout(trends[defaultIdx]);
       const trendMode = this.data.trendMode || 'scissor';
-      const trendSvgUrl = renderTrendSvg(trends, trendMode, defaultIdx);
+      this._trendsRaw = trends;
+      this._trendSig = buildTrendsSignature(trends, activeYear, activeTown);
+      const trendSvgUrl = getCachedTrendSvg(trends, trendMode, defaultIdx, this._trendSig);
+      const compactTrends = trends.map((t) => ({
+        month: t.month,
+        shortLabel: t.shortLabel,
+      }));
 
       // Rankings
       const rawRankings = data.rankings || {};
@@ -708,7 +803,7 @@ Component({
         hasData: data.hasData !== false,
         updatedTimeLabel: timeLabel || this.data.updatedTimeLabel,
         kpis,
-        trends,
+        trends: compactTrends,
         selectedTrendIndex: defaultIdx,
         selectedTrend,
         trendSvgUrl,
@@ -758,21 +853,23 @@ Component({
       const key = e.currentTarget.dataset.key;
       if (!key || key === this.data.trendMode) return;
       haptic('light');
-      const trendSvgUrl = renderTrendSvg(this.data.trends, key, this.data.selectedTrendIndex);
+      const trends = this._trendsRaw || [];
+      const trendSvgUrl = getCachedTrendSvg(trends, key, this.data.selectedTrendIndex, this._trendSig);
       this.setData({ trendMode: key, trendSvgUrl });
     },
 
     onSelectTrendMonth(e) {
       const idx = Number(e.currentTarget.dataset.index);
-      const trends = this.data.trends || [];
+      const trends = this._trendsRaw || [];
       if (!isFinite(idx) || idx < 0 || idx >= trends.length) return;
       if (idx === this.data.selectedTrendIndex) return;
 
       haptic('light');
+      const trendSvgUrl = getCachedTrendSvg(trends, this.data.trendMode, idx, this._trendSig);
       this.setData({
         selectedTrendIndex: idx,
-        selectedTrend: trends[idx],
-        trendSvgUrl: renderTrendSvg(trends, this.data.trendMode, idx),
+        selectedTrend: pickTrendReadout(trends[idx]),
+        trendSvgUrl,
       });
     },
 

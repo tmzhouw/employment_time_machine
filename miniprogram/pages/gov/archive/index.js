@@ -284,50 +284,104 @@ function normalizeMonthlyCompare(rawCompare, fallbackHistory, latestMonthStr) {
   });
 }
 
-function buildArchiveCharts(compareRows, activeYear, highlightIndex) {
+const MAX_ARCHIVE_CHART_CACHE = 96;
+const _archiveChartSvgCache = new Map();
+
+function getOrSetChartCache(key, builder) {
+  if (_archiveChartSvgCache.has(key)) {
+    const hit = _archiveChartSvgCache.get(key);
+    _archiveChartSvgCache.delete(key);
+    _archiveChartSvgCache.set(key, hit);
+    return hit;
+  }
+  const uri = builder() || '';
+  if (uri) {
+    _archiveChartSvgCache.set(key, uri);
+    if (_archiveChartSvgCache.size > MAX_ARCHIVE_CHART_CACHE) {
+      const oldestKey = _archiveChartSvgCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        _archiveChartSvgCache.delete(oldestKey);
+      }
+    }
+  }
+  return uri;
+}
+
+function buildArchiveChartSignature(companyKey, activeYear, compareRows) {
+  if (!Array.isArray(compareRows) || compareRows.length === 0) return '';
+  const parts = [];
+  for (let i = 0; i < compareRows.length; i += 1) {
+    const r = compareRows[i];
+    parts.push(
+      `${r.month}:${r.employees === null ? 'n' : r.employees},${r.prevYearEmployees === null ? 'n' : r.prevYearEmployees},${r.shortage === null ? 'n' : r.shortage},${r.recruited === null ? 'n' : r.recruited},${r.resigned === null ? 'n' : r.resigned},${r.netGrowth === null ? 'n' : r.netGrowth}`
+    );
+  }
+  return `${companyKey || ''}|${activeYear || ''}|${parts.join(';')}`;
+}
+
+function pickMonthReadout(row) {
+  if (!row) return null;
+  return {
+    monthFullLabel: row.monthFullLabel || '',
+    netToneClass: row.netToneClass || '',
+    netGrowthFormatted: row.netGrowthFormatted || '0',
+    employeesFormatted: row.employeesFormatted || '0',
+    prevYearFormatted: row.prevYearFormatted || '无',
+    hasShortage: Boolean(row.hasShortage),
+    shortageFormatted: row.shortageFormatted || '0',
+    recruitedFormatted: row.recruitedFormatted || '0',
+    resignedFormatted: row.resignedFormatted || '0',
+  };
+}
+
+function buildArchiveStockChart(compareRows, activeYear, highlightIndex, dataSig) {
   if (!Array.isArray(compareRows) || compareRows.length === 0) {
-    return { stockChartUri: '', flowChartUri: '', hasPrevYear: false };
+    return { stockChartUri: '', hasPrevYear: false };
   }
-
-  const categories = compareRows.map((r) => r.label);
   const hasPrevYear = compareRows.some((r) => r.prevYearEmployees !== null);
-  const topSeries = [
-    {
-      name: activeYear ? `${activeYear}在岗` : '本年在岗',
-      color: '#2563EB',
-      type: 'area',
-      data: compareRows.map((r) => r.employees),
-    },
-  ];
-  if (hasPrevYear) {
-    topSeries.push({
-      name: '上年同期',
-      color: '#94A3B8',
-      type: 'line',
-      dashed: true,
-      data: compareRows.map((r) => r.prevYearEmployees),
-    });
-  }
+  const hi = typeof highlightIndex === 'number' && highlightIndex >= 0 ? highlightIndex : -1;
+  const sig = dataSig || buildArchiveChartSignature('', activeYear, compareRows);
+  const cacheKey = `${sig}|stock|${hi}`;
 
-  // 主副分轨联动图（上轨在岗面积线 + 上年灰虚线，下轨当月缺工珊瑚粉柱，无右 Y 轴、贯通高亮虚线）
-  let stockChartUri = '';
-  if (svgCharts && typeof svgCharts.buildSplitTrackChart === 'function') {
-    stockChartUri = callChart('buildSplitTrackChart', {
-      categories,
-      topSeries,
-      bottomSeries: {
-        name: '当月缺工',
-        color: '#FB7185',
-        label: '缺工(人)',
-        data: compareRows.map((r) => r.shortage),
+  const stockChartUri = getOrSetChartCache(cacheKey, () => {
+    const categories = compareRows.map((r) => r.label);
+    const topSeries = [
+      {
+        name: activeYear ? `${activeYear}在岗` : '本年在岗',
+        color: '#2563EB',
+        type: 'area',
+        data: compareRows.map((r) => r.employees),
       },
-      width: 680,
-      height: 300,
-      highlightIndex: typeof highlightIndex === 'number' && highlightIndex >= 0 ? highlightIndex : undefined,
-      hideLegend: true,
-    });
-  } else {
-    stockChartUri = callChart('buildDualAxisChart', {
+    ];
+    if (hasPrevYear) {
+      topSeries.push({
+        name: '上年同期',
+        color: '#94A3B8',
+        type: 'line',
+        dashed: true,
+        data: compareRows.map((r) => r.prevYearEmployees),
+      });
+    }
+
+    // 主副分轨联动图（上轨在岗面积线 + 上年灰虚线，下轨当月缺工珊瑚粉柱，无右 Y 轴、贯通高亮虚线）
+    if (svgCharts && typeof svgCharts.buildSplitTrackChart === 'function') {
+      return callChart('buildSplitTrackChart', {
+        categories,
+        topSeries,
+        bottomSeries: {
+          name: '当月缺工',
+          color: '#FB7185',
+          label: '缺工(人)',
+          data: compareRows.map((r) => r.shortage),
+        },
+        width: 680,
+        height: 300,
+        highlightIndex: hi >= 0 ? hi : undefined,
+        hideLegend: true,
+      });
+    }
+
+    return callChart('buildDualAxisChart', {
       categories,
       leftSeries: topSeries,
       rightSeries: [
@@ -341,46 +395,58 @@ function buildArchiveCharts(compareRows, activeYear, highlightIndex) {
       height: 245,
       leftUnit: '在岗(人)',
       rightUnit: '缺工(人)',
-      highlightIndex: typeof highlightIndex === 'number' && highlightIndex >= 0 ? highlightIndex : undefined,
+      highlightIndex: hi >= 0 ? hi : undefined,
       hideLegend: true,
       integerTicks: true,
     });
-  }
-
-  // 新招与流失动态（隐藏内置图例 + 整数刻度 + null 断点不补 0）
-  const flowChartUri = callChart('buildDualAxisChart', {
-    categories,
-    leftSeries: [
-      {
-        name: '当月新招',
-        color: '#10B981',
-        type: 'bar',
-        data: compareRows.map((r) => r.recruited),
-      },
-      {
-        name: '当月流失',
-        color: '#F59E0B',
-        type: 'bar',
-        data: compareRows.map((r) => r.resigned),
-      },
-    ],
-    rightSeries: [
-      {
-        name: '当月净增',
-        color: '#2563EB',
-        type: 'line',
-        data: compareRows.map((r) => r.netGrowth),
-      },
-    ],
-    height: 245,
-    leftUnit: '招/流(人)',
-    rightUnit: '净增(人)',
-    highlightIndex: typeof highlightIndex === 'number' && highlightIndex >= 0 ? highlightIndex : undefined,
-    hideLegend: true,
-    integerTicks: true,
   });
 
-  return { stockChartUri, flowChartUri, hasPrevYear };
+  return { stockChartUri, hasPrevYear };
+}
+
+function buildArchiveFlowChart(compareRows, activeYear, highlightIndex, dataSig) {
+  if (!Array.isArray(compareRows) || compareRows.length === 0) {
+    return '';
+  }
+  const hi = typeof highlightIndex === 'number' && highlightIndex >= 0 ? highlightIndex : -1;
+  const sig = dataSig || buildArchiveChartSignature('', activeYear, compareRows);
+  const cacheKey = `${sig}|flow|${hi}`;
+
+  return getOrSetChartCache(cacheKey, () => {
+    const categories = compareRows.map((r) => r.label);
+    // 新招与流失动态（隐藏内置图例 + 整数刻度 + null 断点不补 0）
+    return callChart('buildDualAxisChart', {
+      categories,
+      leftSeries: [
+        {
+          name: '当月新招',
+          color: '#10B981',
+          type: 'bar',
+          data: compareRows.map((r) => r.recruited),
+        },
+        {
+          name: '当月流失',
+          color: '#F59E0B',
+          type: 'bar',
+          data: compareRows.map((r) => r.resigned),
+        },
+      ],
+      rightSeries: [
+        {
+          name: '当月净增',
+          color: '#2563EB',
+          type: 'line',
+          data: compareRows.map((r) => r.netGrowth),
+        },
+      ],
+      height: 245,
+      leftUnit: '招/流(人)',
+      rightUnit: '净增(人)',
+      highlightIndex: hi >= 0 ? hi : undefined,
+      hideLegend: true,
+      integerTicks: true,
+    });
+  });
 }
 
 function normalizeLatest(raw) {
@@ -584,7 +650,6 @@ Page({
     activeYear: '',
     yearStats: null,
 
-    compareRows: [],
     reportedMonths: [],
     trendTab: 'stock', // 'stock' | 'flow'
     selectedMonthIndex: -1,
@@ -610,6 +675,10 @@ Page({
     this._revealedPhone = '';
     this._maskedPhone = '';
     this._activeYear = '';
+    this._compareRows = [];
+    this._chartDataSig = '';
+    this._stockChartIdx = -2;
+    this._flowChartIdx = -2;
 
     const user = (typeof getStoredUser === 'function' ? getStoredUser() : null) || {};
     const watermarkStyle =
@@ -732,7 +801,13 @@ Page({
 
       const latestMonthStr = (rawLatest && rawLatest.month) || '';
       const compareRows = normalizeMonthlyCompare(res && res.monthlyCompare, rawHistory, latestMonthStr);
-      const reportedMonths = compareRows.filter((r) => r.hasCurrentData);
+      const reportedMonths = compareRows
+        .filter((r) => r.hasCurrentData)
+        .map((r) => ({
+          index: r.index,
+          month: r.month,
+          label: r.label,
+        }));
       let defaultIdx = -1;
       for (let i = compareRows.length - 1; i >= 0; i--) {
         if (compareRows[i].hasCurrentData) {
@@ -740,7 +815,36 @@ Page({
           break;
         }
       }
-      const charts = buildArchiveCharts(compareRows, activeYear, defaultIdx);
+
+      this._compareRows = compareRows;
+      this._chartDataSig = buildArchiveChartSignature(company.id || company.name, activeYear, compareRows);
+
+      const curTrendTab = this.data.trendTab || 'stock';
+      let stockChartUri = '';
+      let flowChartUri = '';
+      let hasPrevYear = compareRows.some((r) => r.prevYearEmployees !== null);
+
+      if (curTrendTab === 'flow') {
+        flowChartUri = buildArchiveFlowChart(compareRows, activeYear, defaultIdx, this._chartDataSig);
+        this._flowChartIdx = defaultIdx;
+        this._stockChartIdx = -2;
+        if (!flowChartUri) {
+          const stockBuilt = buildArchiveStockChart(compareRows, activeYear, defaultIdx, this._chartDataSig);
+          stockChartUri = stockBuilt.stockChartUri;
+          hasPrevYear = stockBuilt.hasPrevYear;
+          this._stockChartIdx = defaultIdx;
+        }
+      } else {
+        const stockBuilt = buildArchiveStockChart(compareRows, activeYear, defaultIdx, this._chartDataSig);
+        stockChartUri = stockBuilt.stockChartUri;
+        hasPrevYear = stockBuilt.hasPrevYear;
+        this._stockChartIdx = defaultIdx;
+        this._flowChartIdx = -2;
+        if (!stockChartUri) {
+          flowChartUri = buildArchiveFlowChart(compareRows, activeYear, defaultIdx, this._chartDataSig);
+          this._flowChartIdx = defaultIdx;
+        }
+      }
 
       this.setData({
         loading: false,
@@ -751,14 +855,13 @@ Page({
         availableYears,
         activeYear,
         yearStats,
-        compareRows,
         reportedMonths,
         selectedMonthIndex: defaultIdx,
         monthScrollIntoView: defaultIdx >= 0 ? `ar-m-${defaultIdx}` : '',
-        activeMonthPoint: defaultIdx >= 0 ? compareRows[defaultIdx] : null,
-        hasPrevYear: charts.hasPrevYear,
-        stockChartUri: charts.stockChartUri,
-        flowChartUri: charts.flowChartUri,
+        activeMonthPoint: defaultIdx >= 0 ? pickMonthReadout(compareRows[defaultIdx]) : null,
+        hasPrevYear,
+        stockChartUri,
+        flowChartUri,
         latest,
         historyRows: historyResult.rows,
         historySummary: historyResult.summary,
@@ -801,23 +904,48 @@ Page({
   onSwitchTrendTab(e) {
     const tab = e.currentTarget.dataset.tab;
     if (!tab || tab === this.data.trendTab) return;
-    this.setData({ trendTab: tab });
+    const rows = this._compareRows || [];
+    const idx = this.data.selectedMonthIndex;
+    const patch = { trendTab: tab };
+
+    if (rows.length > 0) {
+      if (tab === 'flow' && this._flowChartIdx !== idx) {
+        patch.flowChartUri = buildArchiveFlowChart(rows, this.data.activeYear, idx, this._chartDataSig);
+        this._flowChartIdx = idx;
+      } else if (tab === 'stock' && this._stockChartIdx !== idx) {
+        const stockBuilt = buildArchiveStockChart(rows, this.data.activeYear, idx, this._chartDataSig);
+        patch.stockChartUri = stockBuilt.stockChartUri;
+        this._stockChartIdx = idx;
+      }
+    }
+
+    this.setData(patch);
   },
 
   onSelectMonth(e) {
     const idx = Number(e.currentTarget.dataset.index);
-    const rows = this.data.compareRows || [];
+    const rows = this._compareRows || [];
     if (!Number.isInteger(idx) || idx < 0 || idx >= rows.length) return;
     if (!rows[idx].hasCurrentData) return;
     if (idx === this.data.selectedMonthIndex) return;
-    const charts = buildArchiveCharts(rows, this.data.activeYear, idx);
-    this.setData({
+
+    const activeTab = this.data.trendTab || 'stock';
+    const patch = {
       selectedMonthIndex: idx,
       monthScrollIntoView: `ar-m-${idx}`,
-      activeMonthPoint: rows[idx],
-      stockChartUri: charts.stockChartUri,
-      flowChartUri: charts.flowChartUri,
-    });
+      activeMonthPoint: pickMonthReadout(rows[idx]),
+    };
+
+    if (activeTab === 'flow') {
+      patch.flowChartUri = buildArchiveFlowChart(rows, this.data.activeYear, idx, this._chartDataSig);
+      this._flowChartIdx = idx;
+    } else {
+      const stockBuilt = buildArchiveStockChart(rows, this.data.activeYear, idx, this._chartDataSig);
+      patch.stockChartUri = stockBuilt.stockChartUri;
+      this._stockChartIdx = idx;
+    }
+
+    this.setData(patch);
   },
 
   onToggleMonthlyDetail() {
