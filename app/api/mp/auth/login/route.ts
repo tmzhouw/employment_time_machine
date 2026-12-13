@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
+import { verifyPasswordAsync } from '@/lib/bcrypt-worker';
 import {
     isWeChatMpConfigured,
     exchangeWeChatCode,
@@ -191,7 +191,7 @@ export async function POST(request: NextRequest) {
                 );
             }
 
-            const matched = await bcrypt.compare(password, userRow.password_hash);
+            const matched = await verifyPasswordAsync(password, userRow.password_hash);
             if (!matched) {
                 const fail = recordLoginFailure(username, clientIp);
                 return NextResponse.json(

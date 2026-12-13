@@ -6,6 +6,7 @@ import {
     registerUserSession,
     removeUserSession,
     isUserSessionValid,
+    invalidateUserSessionCache,
 } from './security-guard';
 import {
     signSessionToken,
@@ -120,8 +121,11 @@ export async function logout() {
     const existingToken = cookieStore.get('session')?.value;
     if (existingToken) {
         const parsed = await verifySessionToken(existingToken);
-        if (parsed?.user?.id && parsed.sid) {
-            await removeUserSession(parsed.user.id, parsed.sid);
+        if (parsed?.user?.id) {
+            if (parsed.sid) {
+                await removeUserSession(parsed.user.id, parsed.sid);
+            }
+            invalidateUserSessionCache(parsed.user.id);
         }
     }
     cookieStore.set('session', '', {
@@ -129,5 +133,5 @@ export async function logout() {
         httpOnly: true,
         sameSite: 'lax',
         path: '/',
-        });
+    });
 }

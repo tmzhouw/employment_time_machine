@@ -5,7 +5,8 @@ import { getPgPool } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import { writeAuditLog } from '@/lib/audit';
 import { invalidateDataCache } from '@/lib/data';
-import bcrypt from 'bcryptjs';
+import { hashPasswordAsync } from '@/lib/bcrypt-worker';
+import { revokeAllUserSessions, invalidateUserSessionCache } from '@/lib/security-guard';
 import { revalidatePath } from 'next/cache';
 
 export async function getEnterprises(
@@ -261,7 +262,7 @@ export async function createEnterprise(prevState: any, formData: FormData) {
 
     const pool = getPgPool();
     try {
-        const defaultPasswordHash = await bcrypt.hash('123456', 10);
+        const defaultPasswordHash = await hashPasswordAsync('123456', 10);
         let newCompanyId: string;
 
         if (pool) {
@@ -360,6 +361,7 @@ export async function updateEnterpriseData(
     }
 
     const pool = getPgPool();
+    const affectedUserIds: string[] = [];
     if (pool) {
         const dup = await pool.query(
             'SELECT id FROM auth_users WHERE username = $1 AND (company_id IS DISTINCT FROM $2::uuid) LIMIT 1',
@@ -384,12 +386,16 @@ export async function updateEnterpriseData(
             ]
         );
 
-        await pool.query(
+        const updatedAuthRes = await pool.query(
             `UPDATE auth_users
              SET username = $1, is_active = $2
-             WHERE company_id = $3 AND role = 'ENTERPRISE'`,
+             WHERE company_id = $3 AND role = 'ENTERPRISE'
+             RETURNING id`,
             [payload.contact_phone, payload.is_active, companyId]
         );
+        for (const row of updatedAuthRes.rows || []) {
+            if (row?.id) affectedUserIds.push(String(row.id));
+        }
     } else {
         const { data: duplicate } = await supabaseAdmin
             .from('auth_users')
@@ -414,16 +420,28 @@ export async function updateEnterpriseData(
 
         if (compErr) throw new Error(compErr.message);
 
-        const { error: authErr } = await supabaseAdmin
+        const { data: updatedAuthRows, error: authErr } = await supabaseAdmin
             .from('auth_users')
             .update({
                 username: payload.contact_phone,
                 is_active: payload.is_active,
             })
             .eq('company_id', companyId)
-            .eq('role', 'ENTERPRISE');
+            .eq('role', 'ENTERPRISE')
+            .select('id');
 
         if (authErr) throw new Error(authErr.message);
+        for (const row of updatedAuthRows || []) {
+            if (row?.id) affectedUserIds.push(String(row.id));
+        }
+    }
+
+    // 同步失效受影响企业账号的会话缓存；停用时立即吊销其全部在线会话
+    for (const uid of affectedUserIds) {
+        if (!payload.is_active) {
+            await revokeAllUserSessions(uid);
+        }
+        invalidateUserSessionCache(uid);
     }
 
     await writeAuditLog({

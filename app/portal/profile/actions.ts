@@ -3,7 +3,8 @@
 import { getSession, login } from '@/lib/auth';
 import { getPgPool } from '@/lib/db';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import bcrypt from 'bcryptjs';
+import { hashPasswordAsync } from '@/lib/bcrypt-worker';
+import { revokeAllUserSessions, invalidateUserSessionCache } from '@/lib/security-guard';
 
 export async function changePassword(prevState: any, formData: FormData) {
     const session = await getSession();
@@ -24,7 +25,7 @@ export async function changePassword(prevState: any, formData: FormData) {
     }
 
     try {
-        const passwordHash = await bcrypt.hash(newPassword, 10);
+        const passwordHash = await hashPasswordAsync(newPassword, 10);
         const pool = getPgPool();
 
         if (pool) {
@@ -44,6 +45,10 @@ export async function changePassword(prevState: any, formData: FormData) {
                 return { error: '由于系统原因修改失败，请稍后重试。' };
             }
         }
+
+        // 改密后先吊销全部旧会话并立即失效缓存，再为当前 Web 设备签发新会话
+        await revokeAllUserSessions(session.user.id);
+        invalidateUserSessionCache(session.user.id);
 
         await login({
             ...session.user,

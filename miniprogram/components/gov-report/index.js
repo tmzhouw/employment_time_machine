@@ -1,5 +1,5 @@
 const { request, haptic } = require('../../utils/request');
-const { getCache, setCache } = require('../../utils/cache');
+const { getCache, setCache, touchCache } = require('../../utils/cache');
 const svgCharts = require('../../utils/svg-charts');
 const { USER_ICON_WHITE } = require('../../utils/tab-icons');
 const { getNavMetrics } = require('../../utils/nav');
@@ -341,21 +341,50 @@ Component({
       if (period) query.push(`period=${encodeURIComponent(period)}`);
       const path = `/api/mp/gov/report${query.length ? '?' + query.join('&') : ''}`;
 
+      const isDefaultQuery = !year && !period;
+      const reqCacheKey = buildPeriodCacheKey(year, period);
+      const cachedEntry = getCache(reqCacheKey);
+      const reqEtag = cachedEntry && cachedEntry.data && cachedEntry.etag ? cachedEntry.etag : '';
+
       return request({
         path,
         method: 'GET',
+        etag: reqEtag,
+        withMeta: true,
       })
-        .then((res) => {
-          if (reqId !== this._reqSeq) return res;
+        .then((resp) => {
+          if (reqId !== this._reqSeq) return resp && resp.data ? resp.data : null;
 
           const nowLabel = formatNowHHmm();
-          if (!year && !period) {
-            setCache(DEFAULT_CACHE_KEY, res);
+          if (resp && resp.__notModified) {
+            const refreshed = touchCache(reqCacheKey, resp.etag);
+            if (isDefaultQuery && reqCacheKey !== DEFAULT_CACHE_KEY) {
+              touchCache(DEFAULT_CACHE_KEY, resp.etag);
+            }
+            const reusedData = (refreshed && refreshed.data) || (cachedEntry && cachedEntry.data) || null;
+            if (!this.data.hasData && reusedData) {
+              this._applyReportPayload(reusedData, nowLabel);
+            }
+            this.setData({
+              loading: false,
+              switching: false,
+              hasData: true,
+              errorMsg: '',
+              updatedTimeLabel: nowLabel,
+            });
+            return reusedData;
+          }
+
+          const res = resp && resp.data ? resp.data : resp;
+          const nextEtag = (resp && resp.etag) || '';
+
+          if (isDefaultQuery) {
+            setCache(DEFAULT_CACHE_KEY, res, nextEtag);
           }
           const resolvedYear = (res && res.activeYear) || year;
           const resolvedPeriod = (res && res.activePeriod) || period;
           if (resolvedYear || resolvedPeriod) {
-            setCache(buildPeriodCacheKey(resolvedYear, resolvedPeriod), res);
+            setCache(buildPeriodCacheKey(resolvedYear, resolvedPeriod), res, nextEtag);
           }
 
           this._applyReportPayload(res, nowLabel);

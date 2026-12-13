@@ -9,6 +9,14 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const COOLDOWN_DURATION_MS = 30 * 60 * 1000;
 const MAX_CONCURRENT_SESSIONS = 2;
+const SESSION_CACHE_TTL_MS = 15_000;
+const SESSION_CACHE_MAX_ENTRIES = 2000;
+
+interface SessionCacheEntry {
+    isActive: boolean;
+    sids: string[];
+    expiresAt: number;
+}
 
 interface UniqueWindowRecord {
     /** companyKey -> firstSeenTimestamp within 1-min window */
@@ -32,7 +40,7 @@ interface SecurityStore {
     aiByUser: Map<string, CounterWindowRecord>;
     drilldownByUser: Map<string, CounterWindowRecord>;
     cooldownUntilByUser: Map<string, number>;
-    activeSessionsByUser: Map<string, { sids: string[]; syncedAt: number }>;
+    activeSessionsByUser: Map<string, SessionCacheEntry>;
     pgColumnEnsured: boolean;
 }
 
@@ -82,24 +90,93 @@ export async function getRequestClientIp(): Promise<string> {
     }
 }
 
+function getCachedSessionEntry(
+    store: SecurityStore,
+    userId: string
+): SessionCacheEntry | undefined {
+    const entry = store.activeSessionsByUser.get(userId);
+    if (!entry) return undefined;
+    // Touch entry for LRU recency
+    store.activeSessionsByUser.delete(userId);
+    store.activeSessionsByUser.set(userId, entry);
+    return entry;
+}
+
+function setCachedSessionEntry(
+    store: SecurityStore,
+    userId: string,
+    entry: SessionCacheEntry
+): void {
+    if (store.activeSessionsByUser.has(userId)) {
+        store.activeSessionsByUser.delete(userId);
+    }
+    store.activeSessionsByUser.set(userId, entry);
+    while (store.activeSessionsByUser.size > SESSION_CACHE_MAX_ENTRIES) {
+        const oldestKey = store.activeSessionsByUser.keys().next().value;
+        if (oldestKey === undefined) break;
+        store.activeSessionsByUser.delete(oldestKey);
+    }
+}
+
+/**
+ * 立即失效指定用户的 15 秒会话校验内存缓存
+ */
+export function invalidateUserSessionCache(userId: string): void {
+    if (!userId) return;
+    getStore().activeSessionsByUser.delete(userId);
+}
+
+/**
+ * 吊销指定用户的全部在线会话：清空数据库 active_session_ids 并立即失效内存缓存
+ */
+export async function revokeAllUserSessions(userId: string): Promise<void> {
+    if (!userId) return;
+    const store = getStore();
+    const now = Date.now();
+    // 先将内存缓存置为空会话槽位，防止 DB 更新期间出现并发竞态放行
+    setCachedSessionEntry(store, userId, {
+        isActive: true,
+        sids: [],
+        expiresAt: now + SESSION_CACHE_TTL_MS,
+    });
+
+    const pool = getPgPool();
+    if (pool) {
+        await ensureSessionColumn();
+        try {
+            await pool.query(
+                'UPDATE auth_users SET active_session_ids = $1 WHERE id = $2',
+                [[] as string[], userId]
+            );
+        } catch {
+            // ignore
+        }
+        // DB 更新后立即移除缓存，确保下次鉴权重新读取最新 is_active 与空会话列表
+        invalidateUserSessionCache(userId);
+    }
+}
+
 /**
  * 登记新登录会话：同一账号最多保留最近 2 台设备在线，第 3 台登录自动淘汰最早会话
  */
 export async function registerUserSession(userId: string, sid: string): Promise<void> {
     const store = getStore();
     const pool = getPgPool();
-    let existing: string[] = store.activeSessionsByUser.get(userId)?.sids || [];
+    const existingEntry = getCachedSessionEntry(store, userId);
+    let existing: string[] = existingEntry?.sids || [];
+    let isActive = existingEntry ? existingEntry.isActive : true;
 
     if (pool) {
         await ensureSessionColumn();
         try {
             const res = await pool.query(
-                'SELECT active_session_ids FROM auth_users WHERE id = $1 LIMIT 1',
+                'SELECT active_session_ids, is_active FROM auth_users WHERE id = $1 LIMIT 1',
                 [userId]
             );
-            const dbSids = res.rows[0]?.active_session_ids;
-            if (Array.isArray(dbSids) && dbSids.length > 0) {
-                existing = dbSids;
+            const row = res.rows[0];
+            if (row) {
+                isActive = row.is_active !== false;
+                existing = Array.isArray(row.active_session_ids) ? row.active_session_ids : [];
             }
         } catch {
             // fallback to memory
@@ -107,7 +184,11 @@ export async function registerUserSession(userId: string, sid: string): Promise<
     }
 
     const nextSids = [...existing.filter((x) => x && x !== sid), sid].slice(-MAX_CONCURRENT_SESSIONS);
-    store.activeSessionsByUser.set(userId, { sids: nextSids, syncedAt: Date.now() });
+    setCachedSessionEntry(store, userId, {
+        isActive,
+        sids: nextSids,
+        expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+    });
 
     if (pool) {
         try {
@@ -116,34 +197,55 @@ export async function registerUserSession(userId: string, sid: string): Promise<
                 userId,
             ]);
         } catch {
-            // ignore
+            invalidateUserSessionCache(userId);
         }
     }
 }
 
 export async function removeUserSession(userId: string, sid?: string): Promise<void> {
-    if (!sid) return;
+    if (!userId) return;
+    if (!sid) {
+        invalidateUserSessionCache(userId);
+        return;
+    }
     const store = getStore();
-    const cur = store.activeSessionsByUser.get(userId)?.sids || [];
+    const existingEntry = getCachedSessionEntry(store, userId);
+    const cur = existingEntry?.sids || [];
     const nextSids = cur.filter((x) => x !== sid);
-    store.activeSessionsByUser.set(userId, { sids: nextSids, syncedAt: Date.now() });
+    setCachedSessionEntry(store, userId, {
+        isActive: existingEntry ? existingEntry.isActive : true,
+        sids: nextSids,
+        expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+    });
 
     const pool = getPgPool();
     if (pool) {
         await ensureSessionColumn();
         try {
-            await pool.query(
-                'UPDATE auth_users SET active_session_ids = array_remove(active_session_ids, $1) WHERE id = $2',
+            const res = await pool.query(
+                'UPDATE auth_users SET active_session_ids = array_remove(active_session_ids, $1) WHERE id = $2 RETURNING active_session_ids, is_active',
                 [sid, userId]
             );
+            const row = res.rows[0];
+            if (row) {
+                setCachedSessionEntry(store, userId, {
+                    isActive: row.is_active !== false,
+                    sids: Array.isArray(row.active_session_ids) ? row.active_session_ids : [],
+                    expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+                });
+            } else {
+                invalidateUserSessionCache(userId);
+            }
         } catch {
-            // ignore
+            invalidateUserSessionCache(userId);
         }
     }
 }
 
 /**
  * 校验当前会话是否仍在有效设备槽位且未处于反爬冷却期
+ * - 带 15 秒内存 LRU 缓存（上限 2000 条）
+ * - 只要传入 sid，必须满足 isActive === true 且 sids.includes(sid)（sids 为空时一律拒绝）
  */
 export async function isUserSessionValid(
     userId: string,
@@ -159,10 +261,10 @@ export async function isUserSessionValid(
         return false;
     }
 
-    // 2. 检查并发设备上限（最多 2 台）
-    let cached = store.activeSessionsByUser.get(userId);
+    // 2. 检查并发设备上限（最多 2 台）与账号启用状态（15 秒 LRU 缓存）
+    let cached = getCachedSessionEntry(store, userId);
     const pool = getPgPool();
-    if (pool && (!cached || now - cached.syncedAt > 15_000)) {
+    if (pool && (!cached || cached.expiresAt <= now)) {
         await ensureSessionColumn();
         try {
             const res = await pool.query(
@@ -170,19 +272,40 @@ export async function isUserSessionValid(
                 [userId]
             );
             const row = res.rows[0];
-            if (row && row.is_active === false) {
+            if (!row) {
+                cached = {
+                    isActive: false,
+                    sids: [],
+                    expiresAt: now + SESSION_CACHE_TTL_MS,
+                };
+                setCachedSessionEntry(store, userId, cached);
                 return false;
             }
-            const dbSids = Array.isArray(row?.active_session_ids) ? row.active_session_ids : [];
-            cached = { sids: dbSids, syncedAt: now };
-            store.activeSessionsByUser.set(userId, cached);
+            const isActive = row.is_active !== false;
+            const dbSids = Array.isArray(row.active_session_ids)
+                ? row.active_session_ids.filter((x: unknown): x is string => typeof x === 'string' && x.length > 0)
+                : [];
+            cached = {
+                isActive,
+                sids: dbSids,
+                expiresAt: now + SESSION_CACHE_TTL_MS,
+            };
+            setCachedSessionEntry(store, userId, cached);
         } catch {
-            // fallback to memory
+            // fallback to stale memory entry if DB temporarily unavailable
         }
     }
 
-    if (cached && cached.sids.length > 0) {
-        if (!sid || !cached.sids.includes(sid)) {
+    if (cached) {
+        if (!cached.isActive) {
+            return false;
+        }
+        if (sid) {
+            // 严禁在 sids 为空时跳过校验放行：只要携带 sid，必须明确在有效槽位内
+            return cached.sids.includes(sid);
+        }
+        // 兼容未携带 sid 的历史会话：仅当尚无任何 sid 登记记录时放行
+        if (cached.sids.length > 0) {
             return false;
         }
     }
@@ -246,14 +369,7 @@ export async function checkCompanyHistoryAccess(
     if (rec.rawMinuteHits.length > burstLimit) {
         store.cooldownUntilByUser.set(userId, now + COOLDOWN_DURATION_MS);
         if (!isSuper) {
-            store.activeSessionsByUser.set(userId, { sids: [], syncedAt: now });
-            const pool = getPgPool();
-            if (pool) {
-                await ensureSessionColumn();
-                await pool
-                    .query('UPDATE auth_users SET active_session_ids = $1 WHERE id = $2', [[], userId])
-                    .catch(() => {});
-            }
+            await revokeAllUserSessions(userId);
         }
         const ip = await getRequestClientIp();
         await writeAuditLog({

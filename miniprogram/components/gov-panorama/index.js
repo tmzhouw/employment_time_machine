@@ -1,8 +1,11 @@
 const { request } = require('../../utils/request');
-const { getCache, setCache } = require('../../utils/cache');
+const { getCache, setCache, touchCache } = require('../../utils/cache');
 const svgCharts = require('../../utils/svg-charts');
 const tabIcons = require('../../utils/tab-icons');
 const { getNavMetrics } = require('../../utils/nav');
+
+const MAX_TRENDS_LINE_CACHE = 96;
+const _trendsLineSvgCache = new Map();
 
 const DEFAULT_NAV = {
   statusBarHeight: 44,
@@ -127,7 +130,20 @@ function normalizeMultiPoints(rawMulti) {
 function buildTrendsLineUri(points, metricKey, highlightIndex) {
   if (!Array.isArray(points) || points.length === 0) return '';
   const meta = TREND_METRICS.find((m) => m.key === metricKey) || TREND_METRICS[0];
-  return callChart('buildLineChart', {
+  const hi = typeof highlightIndex === 'number' ? highlightIndex : -1;
+  const sigParts = [];
+  for (let i = 0; i < points.length; i += 1) {
+    const p = points[i];
+    sigParts.push(`${p.month}:${p[meta.key]}`);
+  }
+  const cacheKey = `${meta.key}|${hi}|${sigParts.join(';')}`;
+  if (_trendsLineSvgCache.has(cacheKey)) {
+    const hit = _trendsLineSvgCache.get(cacheKey);
+    _trendsLineSvgCache.delete(cacheKey);
+    _trendsLineSvgCache.set(cacheKey, hit);
+    return hit;
+  }
+  const uri = callChart('buildLineChart', {
     categories: points.map((p) => p.shortLabel),
     series: [
       {
@@ -142,6 +158,16 @@ function buildTrendsLineUri(points, metricKey, highlightIndex) {
     showArea: meta.key === 'employees',
     highlightIndex: typeof highlightIndex === 'number' ? highlightIndex : undefined,
   });
+  if (uri) {
+    _trendsLineSvgCache.set(cacheKey, uri);
+    if (_trendsLineSvgCache.size > MAX_TRENDS_LINE_CACHE) {
+      const oldestKey = _trendsLineSvgCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        _trendsLineSvgCache.delete(oldestKey);
+      }
+    }
+  }
+  return uri;
 }
 
 function buildTrendsView(payload, metricKey, highlightIndex) {
@@ -1254,6 +1280,21 @@ Component({
     user: {
       type: Object,
       value: {},
+      observer(nextUser, prevUser) {
+        const nextId = nextUser ? `${nextUser.id || ''}|${nextUser.username || ''}|${nextUser.role || ''}|${nextUser.town || ''}` : '';
+        const prevId = prevUser ? `${prevUser.id || ''}|${prevUser.username || ''}|${prevUser.role || ''}|${prevUser.town || ''}` : '';
+        if (prevId && nextId && prevId !== nextId) {
+          this._memCache = {};
+          this._lastComparePayload = null;
+          this.setData({
+            trendsView: null,
+            geoView: null,
+            industryView: null,
+            talentView: null,
+            compareView: null,
+          });
+        }
+      },
     },
     targetSubTab: {
       type: String,
@@ -1382,14 +1423,26 @@ Component({
       }
     },
 
+    _hasDimensionView(dim) {
+      if (dim === 'trends') return Boolean(this.data.trendsView);
+      if (dim === 'geography') return Boolean(this.data.geoView);
+      if (dim === 'industry') return Boolean(this.data.industryView);
+      if (dim === 'talent') return Boolean(this.data.talentView);
+      return false;
+    },
+
     ensureDimensionLoaded(dim) {
       if (dim === 'comparison') {
         if (this.data.compareView) return;
         this.loadComparison(this.data.compareMode, [], { force: false });
         return;
       }
-      if (this._memCache && this._memCache[dim]) {
-        this.applyDimensionPayload(dim, this._memCache[dim], '');
+      const cacheKey = `etm_mp_gov_panorama_v2_${dim}`;
+      const diskCached = getCache(cacheKey);
+      if (!diskCached && this._memCache && this._memCache[dim]) {
+        delete this._memCache[dim];
+      }
+      if (this._memCache && this._memCache[dim] && this._hasDimensionView(dim)) {
         return;
       }
       this.loadDimension(dim, { force: false });
@@ -1401,14 +1454,12 @@ Component({
       const cacheKey = `etm_mp_gov_panorama_v2_${dim}`;
       const seq = ++this._reqSeq;
 
-      let hasWarmData = Boolean(this._memCache && this._memCache[dim]);
-      if (!hasWarmData) {
-        const cached = getCache(cacheKey);
-        if (cached && cached.data) {
-          this._memCache[dim] = cached.data;
-          this.applyDimensionPayload(dim, cached.data, cached.timeLabel || '');
-          hasWarmData = true;
-        }
+      const cached = getCache(cacheKey);
+      let hasWarmData = Boolean(this._memCache && this._memCache[dim] && this._hasDimensionView(dim));
+      if (!hasWarmData && cached && cached.data) {
+        this._memCache[dim] = cached.data;
+        this.applyDimensionPayload(dim, cached.data, cached.timeLabel || '');
+        hasWarmData = true;
       }
 
       if (!hasWarmData) {
@@ -1417,21 +1468,50 @@ Component({
         this.setData({ dimError: '' });
       }
 
+      const reqEtag = cached && cached.data && cached.etag ? cached.etag : '';
+
       try {
-        const res = await request({
+        const resp = await request({
           path: `/api/mp/gov/analysis${buildQuery({ dim })}`,
           method: 'GET',
+          etag: reqEtag,
+          withMeta: true,
         });
 
+        const now = new Date();
+        const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+        if (resp && resp.__notModified) {
+          const refreshed = touchCache(cacheKey, resp.etag);
+          const reused = (refreshed && refreshed.data) || (cached && cached.data) || this._memCache[dim] || null;
+          if (reused) {
+            this._memCache[dim] = reused;
+          }
+          if (seq !== this._reqSeq || this.data.subTab !== dim) {
+            return;
+          }
+          if (!this._hasDimensionView(dim) && reused) {
+            this.applyDimensionPayload(dim, reused, timeLabel);
+          } else {
+            this.setData({
+              dimLoading: false,
+              dimError: '',
+              updatedTimeLabel: timeLabel,
+            });
+          }
+          return;
+        }
+
+        const res = resp && resp.data ? resp.data : resp;
+        const nextEtag = (resp && resp.etag) || '';
+
         this._memCache[dim] = res;
-        setCache(cacheKey, res);
+        setCache(cacheKey, res, nextEtag);
 
         if (seq !== this._reqSeq || this.data.subTab !== dim) {
           return;
         }
 
-        const now = new Date();
-        const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         this.applyDimensionPayload(dim, res, timeLabel);
       } catch (err) {
         if (seq !== this._reqSeq || this.data.subTab !== dim) return;
@@ -1484,9 +1564,9 @@ Component({
       const cacheKey = `etm_mp_gov_panorama_cmp2_${targetMode}_${selectedList.join('_') || 'default'}`;
       const seq = ++this._reqSeq;
 
+      const cached = getCache(cacheKey);
       let hasWarmData = false;
       if (!options.force) {
-        const cached = getCache(cacheKey);
         if (cached && cached.data) {
           this._lastComparePayload = cached.data;
           this.setData({
@@ -1508,23 +1588,56 @@ Component({
         });
       }
 
+      const reqEtag = cached && cached.data && cached.etag ? cached.etag : '';
+
       try {
         const query = buildQuery({
           dim: 'comparison',
           mode: targetMode,
           items: selectedList.length > 0 ? selectedList.join(',') : '',
         });
-        const res = await request({
+        const resp = await request({
           path: `/api/mp/gov/analysis${query}`,
           method: 'GET',
+          etag: reqEtag,
+          withMeta: true,
         });
 
         if (seq !== this._reqSeq || this.data.subTab !== 'comparison') return;
 
-        this._lastComparePayload = res;
-        setCache(cacheKey, res);
         const now = new Date();
         const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+        if (resp && resp.__notModified) {
+          const refreshed = touchCache(cacheKey, resp.etag);
+          const reused = (refreshed && refreshed.data) || (cached && cached.data) || this._lastComparePayload;
+          if (reused) {
+            this._lastComparePayload = reused;
+          }
+          if ((!this.data.compareView || this.data.compareView.mode !== targetMode) && reused) {
+            this.setData({
+              compareMode: targetMode,
+              compareView: buildComparisonView(reused, this.data.compareSearch, this.data.comparePoolExpanded),
+              dimLoading: false,
+              dimError: '',
+              updatedTimeLabel: timeLabel,
+            });
+          } else {
+            this.setData({
+              compareMode: targetMode,
+              dimLoading: false,
+              dimError: '',
+              updatedTimeLabel: timeLabel,
+            });
+          }
+          return;
+        }
+
+        const res = resp && resp.data ? resp.data : resp;
+        const nextEtag = (resp && resp.etag) || '';
+
+        this._lastComparePayload = res;
+        setCache(cacheKey, res, nextEtag);
         this.setData({
           compareMode: targetMode,
           compareView: buildComparisonView(res, this.data.compareSearch, this.data.comparePoolExpanded),

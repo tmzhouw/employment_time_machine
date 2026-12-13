@@ -29,13 +29,26 @@ export function getPgPool(): Pool | null {
     if (!databaseUrl) return null;
 
     if (!pool) {
+        const parsedMax = Number(process.env.PG_POOL_MAX);
+        const max = Number.isFinite(parsedMax) && parsedMax > 0 ? Math.min(50, Math.floor(parsedMax)) : 20;
+        const parsedStmtTimeout = Number(process.env.PG_STATEMENT_TIMEOUT_MS);
+        const statementTimeout =
+            Number.isFinite(parsedStmtTimeout) && parsedStmtTimeout > 0
+                ? Math.floor(parsedStmtTimeout)
+                : 15000;
+
         pool = new Pool({
             connectionString: databaseUrl,
-            max: 10,
+            max,
             idleTimeoutMillis: 30000,
             connectionTimeoutMillis: 5000,
+            statement_timeout: statementTimeout,
+            keepAlive: true,
         });
-        console.log('[PG] Created PostgreSQL connection pool');
+        pool.on('error', (err) => {
+            console.error('[PG] Unexpected idle client error:', err.message);
+        });
+        console.log(`[PG] Created PostgreSQL connection pool (max=${max})`);
     }
     return pool;
 }

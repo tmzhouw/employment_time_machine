@@ -23,24 +23,184 @@ export interface ReportFilters {
     year?: string;
 }
 
+export interface CompanyReportSnap {
+    company_id: string;
+    report_month: string;
+    employees_total: number;
+    recruited_new: number;
+    resigned_total: number;
+    shortage_total: number;
+    status: string;
+    updated_at: string | null;
+}
+
+export interface CompanySnapshot {
+    id: string;
+    name: string;
+    town: string | null;
+    industry: string | null;
+    contact_person: string | null;
+    manager_id: string | null;
+    currentReport: CompanyReportSnap | null;
+    prevEmployees: number | null;
+    latestReport: CompanyReportSnap | null;
+}
+
+interface RawDataIndexes {
+    byYear: Map<string, any[]>;
+    byTown: Map<string, any[]>;
+    byIndustry: Map<string, any[]>;
+    byCompanyId: Map<string, any[]>;
+}
+
+interface MemoryCacheEntry {
+    data: any[] | null;
+    indexes: RawDataIndexes | null;
+    timestamp: number;
+}
+
+function unwrapCompany(row: any): { name?: string; industry?: string | null; town?: string | null } {
+    return (Array.isArray(row?.companies) ? row.companies[0] : row?.companies) || {};
+}
+
+function stableFilterKey(filters?: ReportFilters): string {
+    if (!filters) return '{}';
+    const normalized: Record<string, string> = {};
+    if (filters.industry) normalized.industry = filters.industry;
+    if (filters.town) normalized.town = filters.town;
+    if (filters.companyName) normalized.companyName = filters.companyName;
+    if (filters.year) normalized.year = filters.year;
+    return JSON.stringify(normalized);
+}
+
 function isTestCompanyRow(row: any): boolean {
-    const comp = Array.isArray(row?.companies) ? row.companies[0] : row?.companies;
+    const comp = unwrapCompany(row);
     const name = comp?.name || row?.name || '';
     return /^security test corp/i.test(name);
 }
 
-function applyFilters(data: any[], filters?: ReportFilters) {
+function buildRawDataIndexes(rows: any[]): RawDataIndexes {
+    const byYear = new Map<string, any[]>();
+    const byTown = new Map<string, any[]>();
+    const byIndustry = new Map<string, any[]>();
+    const byCompanyId = new Map<string, any[]>();
+
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const year = (row.report_month || '').slice(0, 4);
+        if (year) {
+            let arr = byYear.get(year);
+            if (!arr) {
+                arr = [];
+                byYear.set(year, arr);
+            }
+            arr.push(row);
+        }
+
+        const comp = unwrapCompany(row);
+        const town = comp.town || '其他';
+        let townArr = byTown.get(town);
+        if (!townArr) {
+            townArr = [];
+            byTown.set(town, townArr);
+        }
+        townArr.push(row);
+
+        const industry = comp.industry || '其他';
+        let indArr = byIndustry.get(industry);
+        if (!indArr) {
+            indArr = [];
+            byIndustry.set(industry, indArr);
+        }
+        indArr.push(row);
+
+        const cid = String(row.company_id || '');
+        if (cid) {
+            let cidArr = byCompanyId.get(cid);
+            if (!cidArr) {
+                cidArr = [];
+                byCompanyId.set(cid, cidArr);
+            }
+            cidArr.push(row);
+        }
+    }
+
+    return { byYear, byTown, byIndustry, byCompanyId };
+}
+
+function applyFilters(data: any[], filters?: ReportFilters): any[] {
     if (!data) return data;
+
+    const hasIndustry = Boolean(filters?.industry && filters.industry !== '全部');
+    const hasTown = Boolean(filters?.town && filters.town !== '全部');
+    const hasCompanyName = Boolean(filters?.companyName);
+    const hasYear = Boolean(filters?.year && filters.year !== '全部');
+
+    // Fast path using in-memory inverted indexes when operating on cached clean dataset
+    if (data === _memoryCache.data && _memoryCache.indexes) {
+        if (!hasIndustry && !hasTown && !hasCompanyName && !hasYear) {
+            return data.slice();
+        }
+
+        const indexes = _memoryCache.indexes;
+        let candidate: any[] | undefined;
+
+        const pickBucket = (bucket: any[] | undefined) => {
+            if (!bucket) {
+                candidate = [];
+                return;
+            }
+            if (candidate === undefined || bucket.length < candidate.length) {
+                candidate = bucket;
+            }
+        };
+
+        if (hasYear) pickBucket(indexes.byYear.get(filters!.year!));
+        if (hasTown && candidate?.length !== 0) pickBucket(indexes.byTown.get(filters!.town!));
+        if (hasIndustry && candidate?.length !== 0) pickBucket(indexes.byIndustry.get(filters!.industry!));
+
+        if (candidate && candidate.length === 0) {
+            return [];
+        }
+
+        const source = candidate ?? data;
+
+        // If only one indexed exact-match filter is active (year or town), candidate is already exact
+        if (!hasCompanyName && !hasIndustry) {
+            if ((hasYear && !hasTown) || (hasTown && !hasYear)) {
+                return source.slice();
+            }
+        }
+
+        const targetIndustry = filters?.industry;
+        const targetTown = filters?.town;
+        const targetName = filters?.companyName;
+        const targetYear = filters?.year;
+
+        const result: any[] = [];
+        for (let i = 0; i < source.length; i++) {
+            const row = source[i];
+            const comp = unwrapCompany(row);
+            if (hasIndustry && comp.industry !== targetIndustry) continue;
+            if (hasTown && (comp.town || '其他') !== targetTown) continue;
+            if (hasCompanyName && !(comp.name || '').includes(targetName!)) continue;
+            if (hasYear && !(row.report_month || '').startsWith(targetYear!)) continue;
+            result.push(row);
+        }
+        return result;
+    }
+
+    // Fallback for external/uncached arrays
     return data.filter(row => {
         if (isTestCompanyRow(row)) return false;
         if (!filters) return true;
-        if (filters.industry && filters.industry !== '全部' && row.companies?.industry !== filters.industry) return false;
-        if (filters.town && filters.town !== '全部') {
+        if (hasIndustry && row.companies?.industry !== filters.industry) return false;
+        if (hasTown) {
             const rowTown = row.companies?.town || '其他';
             if (rowTown !== filters.town) return false;
         }
-        if (filters.companyName && !row.companies?.name.includes(filters.companyName)) return false;
-        if (filters.year && filters.year !== '全部' && !(row.report_month || '').startsWith(filters.year)) return false;
+        if (hasCompanyName && !row.companies?.name?.includes(filters.companyName)) return false;
+        if (hasYear && !(row.report_month || '').startsWith(filters.year!)) return false;
         return true;
     });
 }
@@ -53,36 +213,70 @@ async function _fetchViaPostgres(): Promise<any[]> {
     const pool = getPgPool();
     if (!pool) throw new Error('PG pool not available');
 
+    // Lean projection: omit unused bulky columns (notes, reject_reason, net_growth, created_at, updated_at, id)
+    // and avoid json_build_object per-row JSON serialization in PostgreSQL
     const result = await pool.query(`
         SELECT
-            mr.*,
-            json_build_object(
-                'name', c.name,
-                'industry', c.industry,
-                'town', c.town
-            ) as companies
+            mr.company_id,
+            mr.report_month,
+            mr.employees_total,
+            mr.recruited_new,
+            mr.resigned_total,
+            mr.shortage_total,
+            mr.shortage_detail,
+            mr.salary_general,
+            mr.salary_tech,
+            mr.salary_mgmt,
+            mr.planned_recruitment,
+            c.name AS company_name,
+            c.industry AS company_industry,
+            c.town AS company_town
         FROM monthly_reports mr
         JOIN companies c ON mr.company_id = c.id
         WHERE (mr.status != 'PENDING' OR mr.status IS NULL)
           AND c.name NOT ILIKE 'Security Test Corp%'
-        ORDER BY mr.id ASC
     `);
-    console.log(`[PG] Fetched ${result.rows.length} records from PostgreSQL`);
+    console.log(`[PG] Fetched ${result.rows.length} lean records from PostgreSQL`);
 
-    // Normalize Date objects and NUMERIC strings to match Supabase response format
-    return result.rows.map(row => {
-        if (row.report_month) {
-            row.report_month = normalizeDateOnly(row.report_month);
+    // Reuse shared company metadata object per company_id to reduce heap & GC pressure
+    const companyMetaMap = new Map<
+        string,
+        { name: string; industry: string | null; town: string | null }
+    >();
+
+    const rows = result.rows;
+    const normalized = new Array(rows.length);
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const cid = String(row.company_id);
+        let comp = companyMetaMap.get(cid);
+        if (!comp) {
+            comp = {
+                name: row.company_name,
+                industry: row.company_industry,
+                town: row.company_town,
+            };
+            companyMetaMap.set(cid, comp);
         }
-        if (row.created_at instanceof Date) row.created_at = row.created_at.toISOString();
-        if (row.updated_at instanceof Date) row.updated_at = row.updated_at.toISOString();
-        row.salary_general = Number(row.salary_general) || 0;
-        row.salary_tech = Number(row.salary_tech) || 0;
-        row.salary_mgmt = Number(row.salary_mgmt) || 0;
-        row.planned_recruitment = Number(row.planned_recruitment) || 0;
 
-        return row;
-    });
+        const rm = row.report_month;
+        normalized[i] = {
+            company_id: cid,
+            report_month: typeof rm === 'string' ? rm.slice(0, 10) : normalizeDateOnly(rm),
+            employees_total: Number(row.employees_total) || 0,
+            recruited_new: Number(row.recruited_new) || 0,
+            resigned_total: Number(row.resigned_total) || 0,
+            shortage_total: Number(row.shortage_total) || 0,
+            shortage_detail: row.shortage_detail ?? {},
+            salary_general: Number(row.salary_general) || 0,
+            salary_tech: Number(row.salary_tech) || 0,
+            salary_mgmt: Number(row.salary_mgmt) || 0,
+            planned_recruitment: Number(row.planned_recruitment) || 0,
+            companies: comp,
+        };
+    }
+
+    return normalized;
 }
 
 async function _fetchViaSupabase(): Promise<any[]> {
@@ -98,7 +292,19 @@ async function _fetchViaSupabase(): Promise<any[]> {
         const { data, error } = await supabase
             .from('monthly_reports')
             .select(`
-                *,
+                company_id,
+                report_month,
+                employees_total,
+                recruited_new,
+                resigned_total,
+                shortage_total,
+                shortage_detail,
+                salary_general,
+                salary_tech,
+                salary_mgmt,
+                planned_recruitment,
+                status,
+                updated_at,
                 companies (name, industry, town)
             `)
             .neq('status', 'PENDING')
@@ -136,11 +342,24 @@ async function _fetchAllRawDataFromDB(): Promise<any[]> {
     }
 }
 
-// In-memory cache with 5-minute TTL
-let _memoryCache: { data: any[] | null; timestamp: number } = { data: null, timestamp: 0 };
-const _derivedCache = new Map<string, { value: any; timestamp: number }>();
+// In-memory cache with 5-minute TTL, singleflight coalescing, SWR background refresh & version stamp
+let _memoryCache: MemoryCacheEntry = { data: null, indexes: null, timestamp: 0 };
+let _cacheEpoch = 1;
+let _invalidationGeneration = 1;
+let _inFlightRawPromise: Promise<any[]> | null = null;
+let _prewarmTimer: ReturnType<typeof setTimeout> | null = null;
+const _derivedCache = new Map<string, { value: any; timestamp: number; gen: number }>();
+const _inFlightDerived = new Map<string, Promise<any>>();
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 const MAX_DERIVED_CACHE_ENTRIES = 200;
+
+/**
+ * Monotonically-advancing cache version stamp for downstream weak ETag construction.
+ * Immediately updates on invalidateDataCache() and whenever a fresh snapshot replaces memory cache.
+ */
+export function getDataVersion(): string {
+    return `${_cacheEpoch}-${_memoryCache.timestamp}`;
+}
 
 function compareMonthAsc(a: { report_month?: string }, b: { report_month?: string }): number {
     const am = a.report_month || '';
@@ -154,44 +373,459 @@ function compareMonthDesc(a: { report_month?: string }, b: { report_month?: stri
     return am > bm ? -1 : am < bm ? 1 : 0;
 }
 
+function _setDerivedCacheEntry(key: string, value: any, gen: number) {
+    if (_derivedCache.has(key)) {
+        _derivedCache.delete(key);
+    } else if (_derivedCache.size >= MAX_DERIVED_CACHE_ENTRIES) {
+        const firstKey = _derivedCache.keys().next().value;
+        if (firstKey !== undefined) _derivedCache.delete(firstKey);
+    }
+    _derivedCache.set(key, { value, timestamp: Date.now(), gen });
+}
+
+function _startRawFetch(expectedGen: number, isSwrRefresh: boolean): Promise<any[]> {
+    if (_inFlightRawPromise) {
+        return _inFlightRawPromise;
+    }
+
+    let fetchPromise: Promise<any[]> | null = null;
+    fetchPromise = (async () => {
+        try {
+            console.log(
+                isSwrRefresh
+                    ? '[Cache SWR] Background refreshing from database...'
+                    : '[Cache MISS] Fetching from database...'
+            );
+            const data = await _fetchAllRawDataFromDB();
+            const now = Date.now();
+            const indexes = buildRawDataIndexes(data);
+
+            // Commit atomically only if no newer invalidateDataCache() invalidated this generation
+            if (_invalidationGeneration === expectedGen) {
+                _cacheEpoch++;
+                _memoryCache = { data, indexes, timestamp: now };
+                if (isSwrRefresh) {
+                    // Fresh SWR snapshot replaced old data: clear stale derived entries
+                    _invalidationGeneration++;
+                    _derivedCache.clear();
+                    _inFlightDerived.clear();
+                }
+            }
+            return data;
+        } catch (err) {
+            if (isSwrRefresh && _memoryCache.data) {
+                console.error(
+                    '[Cache SWR] Background refresh failed, preserving stale snapshot:',
+                    (err as Error)?.message || err
+                );
+                return _memoryCache.data;
+            }
+            throw err;
+        } finally {
+            if (_inFlightRawPromise === fetchPromise) {
+                _inFlightRawPromise = null;
+            }
+        }
+    })();
+
+    _inFlightRawPromise = fetchPromise;
+    return fetchPromise;
+}
+
+function _triggerBackgroundSwrRefresh(): void {
+    if (_inFlightRawPromise) return;
+    const gen = _invalidationGeneration;
+    void _startRawFetch(gen, true).catch((err) => {
+        console.error('[Cache SWR] Unhandled background refresh error:', (err as Error)?.message || err);
+    });
+}
+
+async function prewarmCoreViews(expectedGen: number): Promise<void> {
+    if (_invalidationGeneration !== expectedGen) return;
+    await Promise.allSettled([
+        getCompanySnapshotMap(),
+        getReportSummary(),
+    ]);
+}
+
 export function invalidateDataCache() {
-    _memoryCache = { data: null, timestamp: 0 };
+    _cacheEpoch++;
+    _invalidationGeneration++;
+    _memoryCache = { data: null, indexes: null, timestamp: 0 };
+    _inFlightRawPromise = null;
     _derivedCache.clear();
+    _inFlightDerived.clear();
+
+    if (_prewarmTimer) {
+        clearTimeout(_prewarmTimer);
+        _prewarmTimer = null;
+    }
+
     console.log('[Cache INVALIDATED] 内存监测缓存及派生结果缓存已清空');
+
+    // Background singleflight prewarm after short debounce so immediate post-review requests
+    // see fresh data (never stale) while batch invalidations coalesce into one prewarm
+    const targetGen = _invalidationGeneration;
+    _prewarmTimer = setTimeout(() => {
+        _prewarmTimer = null;
+        if (_invalidationGeneration !== targetGen) return;
+        void _cachedFetch()
+            .then(() => {
+                if (_invalidationGeneration !== targetGen) return;
+                const derivedTimer = setTimeout(() => {
+                    if (_invalidationGeneration !== targetGen) return;
+                    void prewarmCoreViews(targetGen).catch(() => {});
+                }, 15);
+                if (typeof derivedTimer.unref === 'function') derivedTimer.unref();
+            })
+            .catch(() => {
+                // Silent catch: background prewarm failure must never impact main request
+            });
+    }, 50);
+    if (typeof _prewarmTimer.unref === 'function') {
+        _prewarmTimer.unref();
+    }
 }
 
 export async function withDerivedCache<T>(key: string, compute: () => Promise<T>): Promise<T> {
     const now = Date.now();
-    if (_memoryCache.data && (now - _memoryCache.timestamp) >= CACHE_TTL) {
-        _derivedCache.clear();
+    const gen = _invalidationGeneration;
+
+    // Trigger non-blocking SWR refresh if raw snapshot TTL has expired
+    if (_memoryCache.data && now - _memoryCache.timestamp >= CACHE_TTL) {
+        _triggerBackgroundSwrRefresh();
     }
+
     const hit = _derivedCache.get(key);
-    if (hit && (now - hit.timestamp) < CACHE_TTL) {
+    if (hit && hit.gen === gen) {
+        if (now - hit.timestamp < CACHE_TTL) {
+            return hit.value as T;
+        }
+        // Natural TTL expiry on derived key: return stale immediately (0ms) + singleflight background refresh
+        if (!_inFlightDerived.has(key)) {
+            const bgPromise = Promise.resolve()
+                .then(() => compute())
+                .then((freshVal) => {
+                    if (_invalidationGeneration === gen) {
+                        _setDerivedCacheEntry(key, freshVal, gen);
+                    }
+                    return freshVal;
+                })
+                .catch((err) => {
+                    console.error(`[Derived SWR] Background refresh failed for ${key}:`, err);
+                    return hit.value;
+                })
+                .finally(() => {
+                    if (_inFlightDerived.get(key) === bgPromise) {
+                        _inFlightDerived.delete(key);
+                    }
+                });
+            _inFlightDerived.set(key, bgPromise);
+        }
         return hit.value as T;
     }
-    const value = await compute();
-    if (_derivedCache.size >= MAX_DERIVED_CACHE_ENTRIES) {
-        const firstKey = _derivedCache.keys().next().value;
-        if (firstKey !== undefined) _derivedCache.delete(firstKey);
+
+    // Singleflight coalescing for cold/invalidated derived keys
+    const existing = _inFlightDerived.get(key);
+    if (existing) {
+        return existing as Promise<T>;
     }
-    _derivedCache.set(key, { value, timestamp: Date.now() });
-    return value;
+
+    let promise: Promise<T> | null = null;
+    promise = (async () => {
+        try {
+            const value = await compute();
+            if (_invalidationGeneration === gen) {
+                _setDerivedCacheEntry(key, value, gen);
+            }
+            return value;
+        } finally {
+            if (_inFlightDerived.get(key) === promise) {
+                _inFlightDerived.delete(key);
+            }
+        }
+    })();
+
+    _inFlightDerived.set(key, promise);
+    return promise;
 }
 
 async function _cachedFetch(): Promise<any[]> {
     const now = Date.now();
-    if (_memoryCache.data && (now - _memoryCache.timestamp) < CACHE_TTL) {
+    if (_memoryCache.data) {
+        if (now - _memoryCache.timestamp < CACHE_TTL) {
+            return _memoryCache.data;
+        }
+        // Natural TTL expiration: 0ms SWR return stale snapshot + background singleflight refresh
+        _triggerBackgroundSwrRefresh();
         return _memoryCache.data;
     }
-    console.log('[Cache MISS] Fetching from database...');
-    const data = await _fetchAllRawDataFromDB();
-    _memoryCache = { data, timestamp: now };
-    _derivedCache.clear();
-    return data;
+    return _startRawFetch(_invalidationGeneration, false);
 }
 
 // Per-request deduplication
 const fetchAllRawData = cache(_cachedFetch);
+
+function resolveSnapshotMonths(reportMonth?: string): {
+    targetMonth: string;
+    prevMonth: string;
+} {
+    let yNum: number;
+    let mNum: number;
+
+    const cleaned = (reportMonth || '').trim();
+    const match = cleaned.match(/^(\d{4})-(\d{2})/);
+    if (match) {
+        yNum = parseInt(match[1], 10);
+        mNum = parseInt(match[2], 10);
+    } else {
+        const shParts = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Asia/Shanghai',
+            year: 'numeric',
+            month: '2-digit',
+        }).formatToParts(new Date());
+        const yStr = shParts.find((p) => p.type === 'year')?.value || String(new Date().getFullYear());
+        const mStr =
+            shParts.find((p) => p.type === 'month')?.value ||
+            String(new Date().getMonth() + 1).padStart(2, '0');
+        yNum = parseInt(yStr, 10);
+        mNum = parseInt(mStr, 10);
+    }
+
+    const prevYear = mNum === 1 ? yNum - 1 : yNum;
+    const prevMonthNum = mNum === 1 ? 12 : mNum - 1;
+
+    return {
+        targetMonth: `${yNum}-${String(mNum).padStart(2, '0')}-01`,
+        prevMonth: `${prevYear}-${String(prevMonthNum).padStart(2, '0')}-01`,
+    };
+}
+
+async function _fetchCompanySnapshotMap(
+    targetMonth: string,
+    prevMonth: string
+): Promise<Map<string, CompanySnapshot>> {
+    const map = new Map<string, CompanySnapshot>();
+
+    const toIso = (val: unknown): string | null => {
+        if (!val) return null;
+        if (val instanceof Date) return val.toISOString();
+        return String(val);
+    };
+
+    if (process.env.DATABASE_URL) {
+        const pool = getPgPool();
+        if (!pool) return map;
+
+        // Single lean query: companies (strictly excluding contact_phone) + current/prev/latest reports
+        const result = await pool.query(
+            `
+            SELECT
+                c.id,
+                c.name,
+                c.town,
+                c.industry,
+                c.contact_person,
+                c.manager_id,
+                cur.report_month      AS cur_report_month,
+                cur.employees_total   AS cur_employees_total,
+                cur.recruited_new     AS cur_recruited_new,
+                cur.resigned_total    AS cur_resigned_total,
+                cur.shortage_total    AS cur_shortage_total,
+                cur.status            AS cur_status,
+                cur.updated_at        AS cur_updated_at,
+                prev.employees_total  AS prev_employees_total,
+                lat.report_month      AS lat_report_month,
+                lat.employees_total   AS lat_employees_total,
+                lat.recruited_new     AS lat_recruited_new,
+                lat.resigned_total    AS lat_resigned_total,
+                lat.shortage_total    AS lat_shortage_total,
+                lat.status            AS lat_status,
+                lat.updated_at        AS lat_updated_at
+            FROM companies c
+            LEFT JOIN monthly_reports cur
+                ON cur.company_id = c.id AND cur.report_month = $1::date
+            LEFT JOIN monthly_reports prev
+                ON prev.company_id = c.id AND prev.report_month = $2::date AND prev.employees_total IS NOT NULL
+            LEFT JOIN LATERAL (
+                SELECT
+                    mr.report_month,
+                    mr.employees_total,
+                    mr.recruited_new,
+                    mr.resigned_total,
+                    mr.shortage_total,
+                    mr.status,
+                    mr.updated_at
+                FROM monthly_reports mr
+                WHERE mr.company_id = c.id
+                  AND (mr.status IS NULL OR mr.status != 'PENDING')
+                ORDER BY mr.report_month DESC
+                LIMIT 1
+            ) lat ON true
+            WHERE c.name NOT ILIKE 'Security Test Corp%'
+            ORDER BY c.name ASC
+            `,
+            [targetMonth, prevMonth]
+        );
+
+        for (const r of result.rows || []) {
+            const id = String(r.id);
+            const currentReport: CompanyReportSnap | null = r.cur_report_month
+                ? {
+                      company_id: id,
+                      report_month: normalizeDateOnly(r.cur_report_month),
+                      employees_total: Number(r.cur_employees_total) || 0,
+                      recruited_new: Number(r.cur_recruited_new) || 0,
+                      resigned_total: Number(r.cur_resigned_total) || 0,
+                      shortage_total: Number(r.cur_shortage_total) || 0,
+                      status: String(r.cur_status || 'SUBMITTED'),
+                      updated_at: toIso(r.cur_updated_at),
+                  }
+                : null;
+
+            const prevEmployees: number | null =
+                r.prev_employees_total !== null && r.prev_employees_total !== undefined
+                    ? Number(r.prev_employees_total) || 0
+                    : null;
+
+            const latestReport: CompanyReportSnap | null = r.lat_report_month
+                ? {
+                      company_id: id,
+                      report_month: normalizeDateOnly(r.lat_report_month),
+                      employees_total: Number(r.lat_employees_total) || 0,
+                      recruited_new: Number(r.lat_recruited_new) || 0,
+                      resigned_total: Number(r.lat_resigned_total) || 0,
+                      shortage_total: Number(r.lat_shortage_total) || 0,
+                      status: String(r.lat_status || 'APPROVED'),
+                      updated_at: toIso(r.lat_updated_at),
+                  }
+                : null;
+
+            map.set(id, {
+                id,
+                name: String(r.name || ''),
+                town: r.town || null,
+                industry: r.industry || null,
+                contact_person: r.contact_person || null,
+                manager_id: r.manager_id ? String(r.manager_id) : null,
+                currentReport,
+                prevEmployees,
+                latestReport,
+            });
+        }
+
+        return map;
+    }
+
+    // Supabase fallback (strictly excluding contact_phone)
+    const [{ data: compData }, rawHistoryRows] = await Promise.all([
+        supabase
+            .from('companies')
+            .select('id, name, town, industry, contact_person, manager_id')
+            .not('name', 'ilike', 'Security Test Corp%')
+            .order('name', { ascending: true }),
+        fetchAllRawData(),
+    ]);
+
+    const companies = compData || [];
+    const companyIds = companies.map((c: any) => String(c.id));
+    const latestMap = new Map<string, CompanyReportSnap>();
+
+    for (const r of rawHistoryRows) {
+        const cid = String(r.company_id || '');
+        if (!cid) continue;
+        const rm = normalizeDateOnly(r.report_month);
+        const existing = latestMap.get(cid);
+        if (!existing || rm > existing.report_month) {
+            latestMap.set(cid, {
+                company_id: cid,
+                report_month: rm,
+                employees_total: Number(r.employees_total) || 0,
+                recruited_new: Number(r.recruited_new) || 0,
+                resigned_total: Number(r.resigned_total) || 0,
+                shortage_total: Number(r.shortage_total) || 0,
+                status: String(r.status || 'APPROVED'),
+                updated_at: toIso(r.updated_at),
+            });
+        }
+    }
+
+    const curMap = new Map<string, CompanyReportSnap>();
+    const prevMap = new Map<string, number>();
+
+    if (companyIds.length > 0) {
+        const [{ data: curData }, { data: prevData }] = await Promise.all([
+            supabase
+                .from('monthly_reports')
+                .select(
+                    'company_id, report_month, employees_total, recruited_new, resigned_total, shortage_total, status, updated_at'
+                )
+                .eq('report_month', targetMonth)
+                .in('company_id', companyIds),
+            supabase
+                .from('monthly_reports')
+                .select('company_id, employees_total')
+                .eq('report_month', prevMonth)
+                .in('company_id', companyIds)
+                .not('employees_total', 'is', null),
+        ]);
+
+        for (const r of curData || []) {
+            const cid = String(r.company_id);
+            const snap: CompanyReportSnap = {
+                company_id: cid,
+                report_month: normalizeDateOnly(r.report_month),
+                employees_total: Number(r.employees_total) || 0,
+                recruited_new: Number(r.recruited_new) || 0,
+                resigned_total: Number(r.resigned_total) || 0,
+                shortage_total: Number(r.shortage_total) || 0,
+                status: String(r.status || 'SUBMITTED'),
+                updated_at: toIso(r.updated_at),
+            };
+            curMap.set(cid, snap);
+            if (snap.status !== 'PENDING') {
+                const existing = latestMap.get(cid);
+                if (!existing || snap.report_month >= existing.report_month) {
+                    latestMap.set(cid, snap);
+                }
+            }
+        }
+
+        for (const r of prevData || []) {
+            prevMap.set(String(r.company_id), Number(r.employees_total) || 0);
+        }
+    }
+
+    for (const c of companies) {
+        const id = String(c.id);
+        map.set(id, {
+            id,
+            name: String(c.name || ''),
+            town: c.town || null,
+            industry: c.industry || null,
+            contact_person: c.contact_person || null,
+            manager_id: c.manager_id ? String(c.manager_id) : null,
+            currentReport: curMap.get(id) ?? null,
+            prevEmployees: prevMap.has(id) ? prevMap.get(id)! : null,
+            latestReport: latestMap.get(id) ?? null,
+        });
+    }
+
+    return map;
+}
+
+/**
+ * Cached company-level snapshot map (current month report, previous month employees, latest non-PENDING report).
+ * Strictly excludes sensitive fields such as contact_phone.
+ */
+export async function getCompanySnapshotMap(
+    reportMonth?: string
+): Promise<Map<string, CompanySnapshot>> {
+    const { targetMonth, prevMonth } = resolveSnapshotMonths(reportMonth);
+    return withDerivedCache(`companySnapshotMap:${targetMonth}`, () =>
+        _fetchCompanySnapshotMap(targetMonth, prevMonth)
+    );
+}
 
 /** Exported clean raw monitoring rows for specialized engines (e.g. quarterly/annual report engine) */
 export async function getRawMonitoringRows() {
@@ -257,7 +891,7 @@ async function _getCockpitFilterMeta(selectedYear?: string) {
 }
 
 export async function getTrendData(filters?: ReportFilters) {
-    return withDerivedCache(`trendData:${JSON.stringify(filters || {})}`, () => _getTrendData(filters));
+    return withDerivedCache(`trendData:${stableFilterKey(filters)}`, () => _getTrendData(filters));
 }
 
 async function _getTrendData(filters?: ReportFilters) {
@@ -307,7 +941,7 @@ async function _getTrendData(filters?: ReportFilters) {
 }
 
 export async function getTopShortageCompanies(limit = 10, filters?: ReportFilters) {
-    return withDerivedCache(`topShortage:${limit}:${JSON.stringify(filters || {})}`, () =>
+    return withDerivedCache(`topShortage:${limit}:${stableFilterKey(filters)}`, () =>
         _getTopShortageCompanies(limit, filters)
     );
 }
@@ -344,7 +978,7 @@ async function _getTopShortageCompanies(limit = 10, filters?: ReportFilters) {
 }
 
 export async function getTopRecruitingCompanies(limit = 10, filters?: ReportFilters) {
-    return withDerivedCache(`topRecruiting:${limit}:${JSON.stringify(filters || {})}`, () =>
+    return withDerivedCache(`topRecruiting:${limit}:${stableFilterKey(filters)}`, () =>
         _getTopRecruitingCompanies(limit, filters)
     );
 }
@@ -387,7 +1021,7 @@ async function _getTopRecruitingCompanies(limit = 10, filters?: ReportFilters) {
 }
 
 export async function getTopTurnoverCompanies(limit = 10, filters?: ReportFilters) {
-    return withDerivedCache(`topTurnover:${limit}:${JSON.stringify(filters || {})}`, () =>
+    return withDerivedCache(`topTurnover:${limit}:${stableFilterKey(filters)}`, () =>
         _getTopTurnoverCompanies(limit, filters)
     );
 }
@@ -432,7 +1066,7 @@ async function _getTopTurnoverCompanies(limit = 10, filters?: ReportFilters) {
 }
 
 export async function getTopGrowthCompanies(limit = 10, filters?: ReportFilters) {
-    return withDerivedCache(`topGrowth:${limit}:${JSON.stringify(filters || {})}`, () =>
+    return withDerivedCache(`topGrowth:${limit}:${stableFilterKey(filters)}`, () =>
         _getTopGrowthCompanies(limit, filters)
     );
 }
@@ -481,7 +1115,7 @@ async function _getTopGrowthCompanies(limit = 10, filters?: ReportFilters) {
     companyMap.forEach((val, name) => {
         const records = val.records;
         // Sort by date
-        records.sort((a: any, b: any) => new Date(a.report_month).getTime() - new Date(b.report_month).getTime());
+        records.sort(compareMonthAsc);
 
         if (records.length === 0) return;
 
@@ -512,20 +1146,34 @@ async function _getTopGrowthCompanies(limit = 10, filters?: ReportFilters) {
         .slice(0, limit);
 }
 
-// Helper for Threshold-Based Rollout
-function getValidatedLatestMonth(allData: any[], filteredData: any[], totalEnterprises: number) {
+// Helper for Threshold-Based Rollout (single-pass Map, ISO string sort)
+function getValidatedLatestMonth(_allData: any[], filteredData: any[], totalEnterprises: number) {
     if (filteredData.length === 0) return null;
 
-    // Get all unique months in descending order
-    const allSortedDates = [...new Set(filteredData.map(d => d.report_month))]
-        .sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+    const companiesByMonth = new Map<string, Set<string>>();
+    for (let i = 0; i < filteredData.length; i++) {
+        const d = filteredData[i];
+        const rm = d.report_month;
+        if (!rm) continue;
+        let set = companiesByMonth.get(rm);
+        if (!set) {
+            set = new Set<string>();
+            companiesByMonth.set(rm, set);
+        }
+        set.add(d.company_id);
+    }
+
+    const allSortedDates = Array.from(companiesByMonth.keys()).sort((a, b) =>
+        a > b ? -1 : a < b ? 1 : 0
+    );
+    if (allSortedDates.length === 0) return null;
+
+    const newestMonth = allSortedDates[0];
+    const newestSubmitted = companiesByMonth.get(newestMonth)?.size || 0;
 
     for (let i = 0; i < allSortedDates.length; i++) {
         const candidateMonth = allSortedDates[i];
-
-        // Count how many distinct enterprises submitted for this candidate month
-        const monthData = filteredData.filter(d => d.report_month === candidateMonth);
-        const submittedCount = new Set(monthData.map(d => d.company_id)).size;
+        const submittedCount = companiesByMonth.get(candidateMonth)?.size || 0;
 
         // If we have no historical total expected, just return the candidate
         if (totalEnterprises === 0) return { month: candidateMonth, rate: 1, isFallback: false };
@@ -538,8 +1186,8 @@ function getValidatedLatestMonth(allData: any[], filteredData: any[], totalEnter
                 month: candidateMonth,
                 rate: rate,
                 isFallback: i > 0, // True if we skipped the absolute latest month
-                skippedMonth: i > 0 ? allSortedDates[0] : null,
-                latestMonthRate: i > 0 ? (new Set(filteredData.filter(d => d.report_month === allSortedDates[0]).map(d => d.company_id)).size / totalEnterprises) : rate
+                skippedMonth: i > 0 ? newestMonth : null,
+                latestMonthRate: i > 0 ? newestSubmitted / totalEnterprises : rate
             };
         }
     }
@@ -547,7 +1195,7 @@ function getValidatedLatestMonth(allData: any[], filteredData: any[], totalEnter
 }
 
 export async function getReportSummary(filters?: ReportFilters) {
-    return withDerivedCache(`reportSummary:${JSON.stringify(filters || {})}`, () => _getReportSummary(filters));
+    return withDerivedCache(`reportSummary:${stableFilterKey(filters)}`, () => _getReportSummary(filters));
 }
 
 async function _getReportSummary(filters?: ReportFilters) {
@@ -600,7 +1248,7 @@ async function _getReportSummary(filters?: ReportFilters) {
         : '0.00%';
 
     // Net Growth & Growth Rate
-    const yearSortedDates = [...new Set(yearData.map(d => d.report_month))].sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
+    const yearSortedDates = [...new Set(yearData.map(d => d.report_month))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     const startDate = yearSortedDates[0];
     const startData = yearData.filter(d => d.report_month === startDate);
     const start_total_employees = startData.reduce((acc, curr) => acc + (curr.employees_total || 0), 0);
@@ -758,7 +1406,7 @@ async function _getReportSummary(filters?: ReportFilters) {
 }
 
 export async function getIndustryDistribution(filters?: ReportFilters) {
-    return withDerivedCache(`industryDist:${JSON.stringify(filters || {})}`, () =>
+    return withDerivedCache(`industryDist:${stableFilterKey(filters)}`, () =>
         _getIndustryDistribution(filters)
     );
 }
@@ -822,7 +1470,7 @@ async function _getIndustryDistribution(filters?: ReportFilters) {
 }
 
 export async function getRegionalDistribution(filters?: ReportFilters) {
-    return withDerivedCache(`regionalDist:${JSON.stringify(filters || {})}`, () =>
+    return withDerivedCache(`regionalDist:${stableFilterKey(filters)}`, () =>
         _getRegionalDistribution(filters)
     );
 }
@@ -876,6 +1524,10 @@ async function _getRegionalDistribution(filters?: ReportFilters) {
 
 // Helper to get dropdown options (aligned to the current validated monitoring month)
 export async function getFilterOptions() {
+    return withDerivedCache('filterOptions', () => _getFilterOptions());
+}
+
+async function _getFilterOptions() {
     const allData = await fetchAllRawData();
     const cleanData = applyFilters(allData);
     const uniqueCompanyIds = new Set(cleanData.map(d => d.company_id));
@@ -958,7 +1610,7 @@ export async function getEnterpriseList(page = 1, pageSize = 20, filters?: { ind
     const companyMap = new Map();
 
     // Sort by date ascending first, so we process latest last
-    filteredData.sort((a, b) => new Date(a.report_month).getTime() - new Date(b.report_month).getTime());
+    filteredData.sort(compareMonthAsc);
 
     filteredData.forEach(row => {
         if (!row.companies?.name) return;
@@ -1250,6 +1902,14 @@ interface YearOverYearData {
 export async function getMultiYearTrendData(
     filters?: { industry?: string; town?: string }
 ): Promise<MultiYearTrendPoint[]> {
+    return withDerivedCache(`multiYearTrend:${stableFilterKey(filters)}`, () =>
+        _getMultiYearTrendData(filters)
+    );
+}
+
+async function _getMultiYearTrendData(
+    filters?: { industry?: string; town?: string }
+): Promise<MultiYearTrendPoint[]> {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -1304,7 +1964,7 @@ export interface TownStat {
 }
 
 export async function getTownStats(filters?: { industry?: string }): Promise<TownStat[]> {
-    return withDerivedCache(`townStats:${JSON.stringify(filters || {})}`, () => _getTownStats(filters));
+    return withDerivedCache(`townStats:${stableFilterKey(filters)}`, () => _getTownStats(filters));
 }
 
 async function _getTownStats(filters?: { industry?: string }): Promise<TownStat[]> {
@@ -1450,7 +2110,7 @@ export interface IndustryStat {
 }
 
 export async function getIndustryStats(filters?: { town?: string }): Promise<IndustryStat[]> {
-    return withDerivedCache(`industryStats:${JSON.stringify(filters || {})}`, () => _getIndustryStats(filters));
+    return withDerivedCache(`industryStats:${stableFilterKey(filters)}`, () => _getIndustryStats(filters));
 }
 
 async function _getIndustryStats(filters?: { town?: string }): Promise<IndustryStat[]> {
@@ -1634,13 +2294,29 @@ export interface IndustryDetailResponse {
 }
 
 export async function getIndustryDetail(industryName: string): Promise<IndustryDetailResponse> {
+    return withDerivedCache(`industryDetail:${industryName}`, () => _getIndustryDetail(industryName));
+}
+
+async function _getIndustryDetail(industryName: string): Promise<IndustryDetailResponse> {
     const allData = await fetchAllRawData();
 
-    // Filter to this industry only
-    const industryData = allData.filter((row: any) => {
-        const comp = Array.isArray(row.companies) ? row.companies[0] : row.companies;
-        return comp?.industry === industryName;
-    });
+    // Use in-memory inverted index byIndustry when available
+    let industryData: any[];
+    if (allData === _memoryCache.data && _memoryCache.indexes) {
+        const bucket = _memoryCache.indexes.byIndustry.get(industryName);
+        if (!bucket || bucket.length === 0) {
+            industryData = [];
+        } else if (industryName === '其他') {
+            industryData = bucket.filter((row: any) => unwrapCompany(row).industry === industryName);
+        } else {
+            industryData = bucket.slice();
+        }
+    } else {
+        industryData = allData.filter((row: any) => {
+            const comp = unwrapCompany(row);
+            return comp?.industry === industryName;
+        });
+    }
 
     if (industryData.length === 0) {
         return {
@@ -1659,7 +2335,7 @@ export async function getIndustryDetail(industryName: string): Promise<IndustryD
     // To calculate talent structure, we need the latest record for each company in this industry
     const companyLatestRecordsMap = new Map<string, any>();
     // Sort by date ascending to ensure the map stores the latest record
-    industryData.sort((a, b) => new Date(a.report_month).getTime() - new Date(b.report_month).getTime());
+    industryData.sort(compareMonthAsc);
 
     industryData.forEach((row: any) => {
         const month = row.report_month?.substring(0, 7) || '';
@@ -1805,6 +2481,10 @@ export interface TownDetailResponse {
 }
 
 export async function getTownDetail(townName: string): Promise<TownDetailResponse> {
+    return withDerivedCache(`townDetail:${townName}`, () => _getTownDetail(townName));
+}
+
+async function _getTownDetail(townName: string): Promise<TownDetailResponse> {
     const allData = await fetchAllRawData();
 
     let townData: any[];
@@ -1814,7 +2494,7 @@ export async function getTownDetail(townName: string): Promise<TownDetailRespons
         // First, find the top 10 towns by total employees
         const townTotals = new Map<string, number>();
         allData.forEach((row: any) => {
-            const comp = Array.isArray(row.companies) ? row.companies[0] : row.companies;
+            const comp = unwrapCompany(row);
             const town = comp?.town || '未知';
             townTotals.set(town, (townTotals.get(town) || 0) + (row.employees_total || 0));
         });
@@ -1826,14 +2506,24 @@ export async function getTownDetail(townName: string): Promise<TownDetailRespons
         );
         // Filter to all towns NOT in top 10
         townData = allData.filter((row: any) => {
-            const comp = Array.isArray(row.companies) ? row.companies[0] : row.companies;
+            const comp = unwrapCompany(row);
             const town = comp?.town || '未知';
             return !top10Towns.has(town);
         });
+    } else if (allData === _memoryCache.data && _memoryCache.indexes) {
+        // Use in-memory inverted index byTown
+        const bucket = _memoryCache.indexes.byTown.get(townName);
+        if (!bucket || bucket.length === 0) {
+            townData = [];
+        } else if (townName === '其他') {
+            townData = bucket.filter((row: any) => unwrapCompany(row).town === townName);
+        } else {
+            townData = bucket.slice();
+        }
     } else {
         // Normal case: filter to specific town
         townData = allData.filter((row: any) => {
-            const comp = Array.isArray(row.companies) ? row.companies[0] : row.companies;
+            const comp = unwrapCompany(row);
             return comp?.town === townName;
         });
     }
@@ -1853,7 +2543,7 @@ export async function getTownDetail(townName: string): Promise<TownDetailRespons
     const companyLatestRecordsMap = new Map<string, any>();
 
     // Sort by date ascending
-    townData.sort((a, b) => new Date(a.report_month).getTime() - new Date(b.report_month).getTime());
+    townData.sort(compareMonthAsc);
 
     townData.forEach((row: any) => {
         const month = row.report_month?.substring(0, 7) || '';
@@ -2009,9 +2699,9 @@ async function _fetchCompanyHistoryViaPostgres(companyName: string): Promise<Com
 
     const company = companyRes.rows[0];
 
-    // 2. Get History Records
+    // 2. Get History Records (lean columns matching CompanyHistoryRecord)
     const reportsRes = await pool.query(
-        'SELECT * FROM monthly_reports WHERE company_id = $1 ORDER BY report_month ASC',
+        'SELECT report_month, employees_total, recruited_new, resigned_total, shortage_total FROM monthly_reports WHERE company_id = $1 ORDER BY report_month ASC',
         [company.id]
     );
 
@@ -2155,6 +2845,14 @@ export async function getCompanyInfo(companyName: string) {
 export async function getYearOverYearComparison(
     filters?: { industry?: string; town?: string }
 ): Promise<YearOverYearData> {
+    return withDerivedCache(`yoy:${stableFilterKey(filters)}`, () =>
+        _getYearOverYearComparison(filters)
+    );
+}
+
+async function _getYearOverYearComparison(
+    filters?: { industry?: string; town?: string }
+): Promise<YearOverYearData> {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -2234,6 +2932,14 @@ interface QuarterlyData {
 export async function getQuarterlyBreakdown(
     filters?: { industry?: string; town?: string }
 ): Promise<QuarterlyData[]> {
+    return withDerivedCache(`quarterly:${stableFilterKey(filters)}`, () =>
+        _getQuarterlyBreakdown(filters)
+    );
+}
+
+async function _getQuarterlyBreakdown(
+    filters?: { industry?: string; town?: string }
+): Promise<QuarterlyData[]> {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
 
@@ -2288,37 +2994,16 @@ export async function getQuarterlyBreakdown(
 export async function getSeasonalStats(
     filters?: { industry?: string; town?: string }
 ): Promise<Array<{ month: number; avgRecruited: number; avgResigned: number; avgShortage: number; peakMonth?: boolean }>> {
+    return withDerivedCache(`seasonal:${stableFilterKey(filters)}`, () =>
+        _getSeasonalStats(filters)
+    );
+}
+
+async function _getSeasonalStats(
+    filters?: { industry?: string; town?: string }
+): Promise<Array<{ month: number; avgRecruited: number; avgResigned: number; avgShortage: number; peakMonth?: boolean }>> {
     const allData = await fetchAllRawData();
     const filteredData = applyFilters(allData, filters);
-
-    // Group by month (1-12) regardless of year
-    const monthlyStats = new Map<number, {
-        recruited: number[],
-        resigned: number[],
-        shortage: number[]
-    }>();
-
-    // Initialize 1-12
-    for (let i = 1; i <= 12; i++) {
-        monthlyStats.set(i, { recruited: [], resigned: [], shortage: [] });
-    }
-
-    filteredData.forEach((row: any) => {
-        const date = new Date(row.report_month);
-        const month = date.getMonth() + 1;
-
-        const mData = monthlyStats.get(month)!;
-        // We aggregate by summing per month-year first, or just taking raw samples?
-        // Since we want "Average Recruited per Month", we should probably take the SUM of all companies for that specific month-year, 
-        // and then average those sums across years? 
-        // OR simpler: Just average the per-company values? 
-        // "Seasonal Pattern" usually implies "Total Market Volume". 
-        // So we should sum totals for "2023-01", "2024-01" etc, then average those totals.
-
-        // Let's do it in two passes: 
-        // 1. Sum by YYYY-MM
-        // 2. Group YYYY-MM sums by MM and average
-    });
 
     // Pass 1: Aggregate by YYYY-MM
     const yearMonthSums = new Map<string, { recruited: number; resigned: number; shortage: number }>();
@@ -2370,6 +3055,10 @@ export async function getSeasonalStats(
 // ============================================================================
 
 export async function getDetailedIndustryAnalysis() {
+    return withDerivedCache('detailedIndustryAnalysis', () => _getDetailedIndustryAnalysis());
+}
+
+async function _getDetailedIndustryAnalysis() {
     const allData = await fetchAllRawData();
 
     // 1. Define Categories and Mappings
@@ -2515,13 +3204,17 @@ export async function getDetailedIndustryAnalysis() {
 }
 
 export async function getTownDetailedAnalysis() {
+    return withDerivedCache('townDetailedAnalysis', () => _getTownDetailedAnalysis());
+}
+
+async function _getTownDetailedAnalysis() {
     const allData = await fetchAllRawData();
 
     // Group by Town
     const townGroups = new Map<string, any[]>();
 
     // Get latest data only for snapshot
-    const sortedData = [...allData].sort((a, b) => new Date(a.report_month).getTime() - new Date(b.report_month).getTime());
+    const sortedData = [...allData].sort(compareMonthAsc);
     const companyLatestMap = new Map();
     sortedData.forEach((row: any) => companyLatestMap.set(row.company_id, row));
     const latestRows = Array.from(companyLatestMap.values());
@@ -2570,12 +3263,19 @@ export async function getTownDetailedAnalysis() {
     return finalResult;
 }
 export async function getTalentAnalysis() {
+    return withDerivedCache('talentAnalysis', () => _getTalentAnalysis());
+}
+
+async function _getTalentAnalysis() {
     const allData = await fetchAllRawData();
     if (allData.length === 0) return [];
 
-    // Latest month snapshot
-    allData.sort((a, b) => new Date(b.report_month).getTime() - new Date(a.report_month).getTime());
-    const latestMonth = allData[0].report_month;
+    // Latest month snapshot (never mutate cached allData in place)
+    let latestMonth = '';
+    for (let i = 0; i < allData.length; i++) {
+        const rm = allData[i].report_month || '';
+        if (rm > latestMonth) latestMonth = rm;
+    }
     const currentData = allData.filter(d => d.report_month === latestMonth);
 
     const typeCounts = new Map<string, number>();
