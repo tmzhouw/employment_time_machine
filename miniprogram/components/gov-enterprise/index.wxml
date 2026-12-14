@@ -416,7 +416,7 @@
         >
           <view class="ge-card-top">
             <text class="ge-company-name">{{item.name}}</text>
-            <text class="badge {{item.statusBadgeClass}} ge-status-badge">{{item.statusLabel}}</text>
+            <text wx:if="{{mode === 'dispatch'}}" class="badge {{item.statusBadgeClass}} ge-status-badge">{{item.statusLabel}}</text>
           </view>
 
           <view class="ge-card-tags">

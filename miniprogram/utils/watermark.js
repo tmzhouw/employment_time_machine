@@ -20,8 +20,8 @@ function buildWatermarkStyle(username) {
   const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const text = escapeXml(`${username} · ${dateStr}`);
   const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="190">' +
-    `<text x="24" y="110" fill="#0f172a" fill-opacity="0.038" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="600" transform="rotate(-22 140 95)">${text}</text>` +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240">' +
+    `<text x="28" y="130" fill="#0f172a" fill-opacity="0.018" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="400" transform="rotate(-22 160 120)">${text}</text>` +
     '</svg>';
   return `background-image: url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}"); background-repeat: repeat;`;
 }

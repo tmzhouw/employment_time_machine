@@ -103,22 +103,96 @@ function clearSession() {
   }
   clearScopedCaches();
   syncGlobalUser(null);
+  try {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (Array.isArray(pages)) {
+      for (let i = 0; i < pages.length - 1; i += 1) {
+        const p = pages[i];
+        if (p && typeof p._onSessionCleared === 'function') {
+          p._onSessionCleared();
+        }
+      }
+    }
+  } catch (e) {
+    // ignore background page cleanup error
+  }
+}
+
+function routeToLogin(queryString) {
+  const raw = typeof queryString === 'string' ? queryString.trim() : '';
+  const suffix = raw ? (raw.charAt(0) === '?' ? raw : `?${raw}`) : '';
+  const url = `/pages/login/index${suffix}`;
+  try {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (Array.isArray(pages) && pages.length >= 1 && pages.length <= 8) {
+      wx.redirectTo({
+        url,
+        fail() {
+          wx.reLaunch({ url });
+        },
+      });
+      return;
+    }
+  } catch (e) {
+    // fallback to reLaunch
+  }
+  wx.reLaunch({ url });
 }
 
 function routeByUserRole(user) {
   if (!user || !user.role) {
-    wx.reLaunch({ url: '/pages/login/index' });
+    routeToLogin('silentChecked=1&skipSilent=1&tab=password');
     return;
   }
+  let targetUrl = '/pages/gov/home/index';
   if (user.mustChangePassword) {
-    wx.reLaunch({ url: '/pages/password/index?forced=1' });
-    return;
+    targetUrl = '/pages/password/index?forced=1';
+  } else if (user.role === 'ENTERPRISE') {
+    targetUrl = '/pages/enterprise/main/index';
   }
-  if (user.role === 'ENTERPRISE') {
-    wx.reLaunch({ url: '/pages/enterprise/main/index' });
-  } else {
-    wx.reLaunch({ url: '/pages/gov/home/index' });
+
+  const targetRoute = targetUrl.split('?')[0].replace(/^\//, '');
+  try {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (Array.isArray(pages) && pages.length >= 1) {
+      if (pages.length === 1) {
+        wx.redirectTo({
+          url: targetUrl,
+          fail() {
+            wx.reLaunch({ url: targetUrl });
+          },
+        });
+        return;
+      }
+      if (!user.mustChangePassword) {
+        for (let i = 0; i < pages.length - 1; i += 1) {
+          const p = pages[i];
+          if (p && p.route === targetRoute && typeof p._restoreForNewSession === 'function') {
+            p._restoreForNewSession(user);
+            wx.navigateBack({
+              delta: pages.length - 1 - i,
+              fail() {
+                wx.reLaunch({ url: targetUrl });
+              },
+            });
+            return;
+          }
+        }
+      }
+      if (pages.length <= 8) {
+        wx.redirectTo({
+          url: targetUrl,
+          fail() {
+            wx.reLaunch({ url: targetUrl });
+          },
+        });
+        return;
+      }
+    }
+  } catch (e) {
+    // fallback to reLaunch
   }
+  wx.reLaunch({ url: targetUrl });
 }
 
 function getWxLoginCode() {
@@ -141,16 +215,11 @@ function handle401(payload) {
   clearSession();
   wx.showToast({ title: (payload && payload.error) || '登录已过期，请重新登录', icon: 'none' });
   setTimeout(() => {
-    wx.reLaunch({
-      url: '/pages/login/index',
-      complete() {
-        // 释放锁，避免后续重新登录后永久锁死
-        setTimeout(() => {
-          _redirecting401 = false;
-        }, 800);
-      },
-    });
-  }, 300);
+    routeToLogin('silentChecked=1&skipSilent=1&tab=password');
+    setTimeout(() => {
+      _redirecting401 = false;
+    }, 800);
+  }, 260);
 }
 
 function extractHeaderCaseInsensitive(headerObj, targetName) {
@@ -296,6 +365,7 @@ module.exports = {
   saveSession,
   updateStoredUser,
   clearSession,
+  routeToLogin,
   routeByUserRole,
   getWxLoginCode,
   request,

@@ -212,7 +212,7 @@
                 <view class="form-seq-badge">一</view>
                 <text class="form-seq-text">在岗与人员流动</text>
               </view>
-              <view class="gov-section-sub">自动核算月末实有在岗</view>
+              <view class="gov-section-sub form-head-sub">自动核算月末实有在岗</view>
             </view>
           </view>
 
@@ -229,19 +229,25 @@
               </view>
             </view>
 
-            <view wx:else class="gov-cell {{focusField === 'manualBase' ? 'gov-cell-focus' : ''}}">
+            <view
+              wx:else
+              class="gov-cell {{focusField === 'manualBase' ? 'gov-cell-focus' : ''}}"
+              data-field="manualBase"
+              bindtap="onCellTap"
+            >
               <view class="gov-cell-main">
                 <view class="gov-cell-label">上月在岗基数</view>
                 <view class="gov-cell-desc">首次直报请填写上月末实有在岗人数</view>
               </view>
               <view class="gov-cell-right">
                 <input
-                  class="gov-cell-input"
+                  class="gov-cell-input ent-cell-input"
                   type="number"
                   placeholder="0"
                   placeholder-class="gov-cell-input-placeholder"
                   value="{{manualBase}}"
                   focus="{{focusField === 'manualBase'}}"
+                  cursor-spacing="120"
                   confirm-type="next"
                   data-field="manualBase"
                   bindinput="onFieldInput"
@@ -254,19 +260,24 @@
             </view>
 
             <!-- 1. 本月新招 -->
-            <view class="gov-cell {{focusField === 'recruitedNew' ? 'gov-cell-focus' : ''}}">
+            <view
+              class="gov-cell {{focusField === 'recruitedNew' ? 'gov-cell-focus' : ''}}"
+              data-field="recruitedNew"
+              bindtap="onCellTap"
+            >
               <view class="gov-cell-main">
                 <view class="gov-cell-label">本月新招人数</view>
                 <view class="gov-cell-desc">当月新入职并上岗员工数</view>
               </view>
               <view class="gov-cell-right">
                 <input
-                  class="gov-cell-input"
+                  class="gov-cell-input ent-cell-input"
                   type="number"
                   placeholder="0"
                   placeholder-class="gov-cell-input-placeholder"
                   value="{{recruitedNew}}"
                   focus="{{focusField === 'recruitedNew'}}"
+                  cursor-spacing="120"
                   confirm-type="next"
                   data-field="recruitedNew"
                   bindinput="onFieldInput"
@@ -279,19 +290,24 @@
             </view>
 
             <!-- 2. 本月流失 -->
-            <view class="gov-cell {{focusField === 'resignedTotal' ? 'gov-cell-focus' : ''}}">
+            <view
+              class="gov-cell {{focusField === 'resignedTotal' ? 'gov-cell-focus' : ''}}"
+              data-field="resignedTotal"
+              bindtap="onCellTap"
+            >
               <view class="gov-cell-main">
                 <view class="gov-cell-label">本月流失人数</view>
                 <view class="gov-cell-desc">当月离职、辞退或退休人数</view>
               </view>
               <view class="gov-cell-right">
                 <input
-                  class="gov-cell-input"
+                  class="gov-cell-input ent-cell-input"
                   type="number"
                   placeholder="0"
                   placeholder-class="gov-cell-input-placeholder"
                   value="{{resignedTotal}}"
                   focus="{{focusField === 'resignedTotal'}}"
+                  cursor-spacing="120"
                   confirm-type="next"
                   data-field="resignedTotal"
                   bindinput="onFieldInput"
@@ -304,17 +320,13 @@
             </view>
 
             <!-- 月末核算结果行 -->
-            <view class="gov-cell computed-cell">
+            <view class="gov-cell computed-cell {{isNegativeError ? 'computed-cell-error' : ''}}">
               <view class="gov-cell-main">
                 <view class="gov-cell-label">自动核算月末在岗</view>
                 <view class="gov-cell-desc">上月基数 + 本月新招 − 本月流失</view>
               </view>
               <view class="gov-cell-right">
-                <text
-                  class="computed-total gov-num {{isNegativeError ? 'text-rose' : 'text-blue'}}"
-                >
-                  {{currentTotal}}
-                </text>
+                <text class="computed-total gov-num {{isNegativeError ? 'text-rose' : 'text-blue'}}">{{currentTotal}}</text>
                 <text class="gov-cell-unit">人</text>
               </view>
             </view>
@@ -330,9 +342,7 @@
             wx:elif="{{fluctuationWarning}}"
             class="fluctuation-tip form-inline-alert"
           >
-            <text>
-              在岗人数较上月波动 {{fluctuationPct}}%，请复核新招与流失人数是否准确。
-            </text>
+            <text>在岗人数较上月波动 {{fluctuationPct}}%，请复核新招与流失人数是否准确。</text>
           </view>
         </view>
 
@@ -344,25 +354,30 @@
                 <view class="form-seq-badge">二</view>
                 <text class="form-seq-text">急缺工种与招聘计划</text>
               </view>
-              <view class="gov-section-sub">无缺口可留空或填 0</view>
+              <view class="gov-section-sub form-head-sub">无缺口可留空或填 0</view>
             </view>
           </view>
 
           <view class="gov-cell-group">
             <!-- 3. 普工急缺 -->
-            <view class="gov-cell {{focusField === 'shortageGeneral' ? 'gov-cell-focus' : ''}}">
+            <view
+              class="gov-cell {{focusField === 'shortageGeneral' ? 'gov-cell-focus' : ''}}"
+              data-field="shortageGeneral"
+              bindtap="onCellTap"
+            >
               <view class="gov-cell-main">
                 <view class="gov-cell-label">普工急缺</view>
                 <view class="gov-cell-desc">一线操作工、包装工、装配工等</view>
               </view>
               <view class="gov-cell-right">
                 <input
-                  class="gov-cell-input"
+                  class="gov-cell-input ent-cell-input"
                   type="number"
                   placeholder="0"
                   placeholder-class="gov-cell-input-placeholder"
                   value="{{shortageGeneral}}"
                   focus="{{focusField === 'shortageGeneral'}}"
+                  cursor-spacing="120"
                   confirm-type="next"
                   data-field="shortageGeneral"
                   bindinput="onFieldInput"
@@ -375,19 +390,24 @@
             </view>
 
             <!-- 4. 技工急缺 -->
-            <view class="gov-cell {{focusField === 'shortageTech' ? 'gov-cell-focus' : ''}}">
+            <view
+              class="gov-cell {{focusField === 'shortageTech' ? 'gov-cell-focus' : ''}}"
+              data-field="shortageTech"
+              bindtap="onCellTap"
+            >
               <view class="gov-cell-main">
                 <view class="gov-cell-label">技工急缺</view>
                 <view class="gov-cell-desc">电工、焊工、数控、机修、质检等</view>
               </view>
               <view class="gov-cell-right">
                 <input
-                  class="gov-cell-input"
+                  class="gov-cell-input ent-cell-input"
                   type="number"
                   placeholder="0"
                   placeholder-class="gov-cell-input-placeholder"
                   value="{{shortageTech}}"
                   focus="{{focusField === 'shortageTech'}}"
+                  cursor-spacing="120"
                   confirm-type="next"
                   data-field="shortageTech"
                   bindinput="onFieldInput"
@@ -400,19 +420,24 @@
             </view>
 
             <!-- 5. 管理及销售急缺 -->
-            <view class="gov-cell {{focusField === 'shortageMgmt' ? 'gov-cell-focus' : ''}}">
+            <view
+              class="gov-cell {{focusField === 'shortageMgmt' ? 'gov-cell-focus' : ''}}"
+              data-field="shortageMgmt"
+              bindtap="onCellTap"
+            >
               <view class="gov-cell-main">
                 <view class="gov-cell-label">管理及销售急缺</view>
                 <view class="gov-cell-desc">生产管理、研发、行政及营销等</view>
               </view>
               <view class="gov-cell-right">
                 <input
-                  class="gov-cell-input"
+                  class="gov-cell-input ent-cell-input"
                   type="number"
                   placeholder="0"
                   placeholder-class="gov-cell-input-placeholder"
                   value="{{shortageMgmt}}"
                   focus="{{focusField === 'shortageMgmt'}}"
+                  cursor-spacing="120"
                   confirm-type="next"
                   data-field="shortageMgmt"
                   bindinput="onFieldInput"
@@ -425,19 +450,24 @@
             </view>
 
             <!-- 6. 计划招募 -->
-            <view class="gov-cell {{focusField === 'plannedRecruitment' ? 'gov-cell-focus' : ''}}">
+            <view
+              class="gov-cell {{focusField === 'plannedRecruitment' ? 'gov-cell-focus' : ''}}"
+              data-field="plannedRecruitment"
+              bindtap="onCellTap"
+            >
               <view class="gov-cell-main">
                 <view class="gov-cell-label">下月计划招募</view>
                 <view class="gov-cell-desc">预计未来一个月对外招聘总人数</view>
               </view>
               <view class="gov-cell-right">
                 <input
-                  class="gov-cell-input"
+                  class="gov-cell-input ent-cell-input"
                   type="number"
                   placeholder="0"
                   placeholder-class="gov-cell-input-placeholder"
                   value="{{plannedRecruitment}}"
                   focus="{{focusField === 'plannedRecruitment'}}"
+                  cursor-spacing="120"
                   confirm-type="next"
                   data-field="plannedRecruitment"
                   bindinput="onFieldInput"
@@ -449,14 +479,14 @@
               </view>
             </view>
 
-            <!-- 当期急缺自动汇总小计行 -->
-            <view class="gov-cell shortage-subtotal-cell">
+            <!-- 当期急缺自动汇总小计行（与区块一小计行统一冷灰底，仅 >0 时点亮琥珀色） -->
+            <view class="gov-cell computed-cell">
               <view class="gov-cell-main">
-                <view class="gov-cell-label shortage-subtotal-label">当期急缺自动汇总</view>
+                <view class="gov-cell-label">当期急缺自动汇总</view>
                 <view class="gov-cell-desc">普工 + 技工 + 管理及销售急缺合计</view>
               </view>
               <view class="gov-cell-right">
-                <text class="shortage-subtotal-num gov-num">{{shortageTotal}}</text>
+                <text class="shortage-subtotal-num gov-num {{shortageTotal > 0 ? 'shortage-subtotal-num-active' : ''}}">{{shortageTotal}}</text>
                 <text class="gov-cell-unit">人</text>
               </view>
             </view>
@@ -470,26 +500,38 @@
               <view class="form-seq-title">
                 <view class="form-seq-badge">三</view>
                 <text class="form-seq-text">岗位参考月薪</text>
+                <text class="form-opt-tag">选填</text>
               </view>
-              <view class="gov-section-sub">选填 · 用于全市薪酬指数监测</view>
+              <view
+                wx:if="{{hasPrevSalary}}"
+                class="prev-salary-btn"
+                hover-class="tap-active"
+                bindtap="fillPrevSalary"
+              >沿用上月</view>
+              <view wx:else class="gov-section-sub form-head-sub">用于全市薪酬指数监测</view>
             </view>
           </view>
 
           <view class="gov-cell-group">
             <!-- 7. 普工参考月薪 -->
-            <view class="gov-cell {{focusField === 'salaryGeneral' ? 'gov-cell-focus' : ''}}">
+            <view
+              class="gov-cell {{focusField === 'salaryGeneral' ? 'gov-cell-focus' : ''}}"
+              data-field="salaryGeneral"
+              bindtap="onCellTap"
+            >
               <view class="gov-cell-main">
                 <view class="gov-cell-label">普工参考月薪</view>
                 <view class="gov-cell-desc">一线普工平均实发月薪</view>
               </view>
               <view class="gov-cell-right">
                 <input
-                  class="gov-cell-input salary-cell-input"
+                  class="gov-cell-input ent-cell-input salary-cell-input"
                   type="number"
-                  placeholder="如 4500（选填）"
+                  placeholder="如 4500"
                   placeholder-class="gov-cell-input-placeholder"
                   value="{{salaryGeneral}}"
                   focus="{{focusField === 'salaryGeneral'}}"
+                  cursor-spacing="120"
                   confirm-type="next"
                   data-field="salaryGeneral"
                   bindinput="onFieldInput"
@@ -502,19 +544,24 @@
             </view>
 
             <!-- 8. 技工参考月薪 -->
-            <view class="gov-cell {{focusField === 'salaryTech' ? 'gov-cell-focus' : ''}}">
+            <view
+              class="gov-cell {{focusField === 'salaryTech' ? 'gov-cell-focus' : ''}}"
+              data-field="salaryTech"
+              bindtap="onCellTap"
+            >
               <view class="gov-cell-main">
                 <view class="gov-cell-label">技工参考月薪</view>
                 <view class="gov-cell-desc">技能岗位平均实发月薪</view>
               </view>
               <view class="gov-cell-right">
                 <input
-                  class="gov-cell-input salary-cell-input"
+                  class="gov-cell-input ent-cell-input salary-cell-input"
                   type="number"
-                  placeholder="如 6500（选填）"
+                  placeholder="如 6500"
                   placeholder-class="gov-cell-input-placeholder"
                   value="{{salaryTech}}"
                   focus="{{focusField === 'salaryTech'}}"
+                  cursor-spacing="120"
                   confirm-type="next"
                   data-field="salaryTech"
                   bindinput="onFieldInput"
@@ -527,19 +574,24 @@
             </view>
 
             <!-- 9. 管理参考月薪（最后一项 confirm-type="done"） -->
-            <view class="gov-cell {{focusField === 'salaryMgmt' ? 'gov-cell-focus' : ''}}">
+            <view
+              class="gov-cell {{focusField === 'salaryMgmt' ? 'gov-cell-focus' : ''}}"
+              data-field="salaryMgmt"
+              bindtap="onCellTap"
+            >
               <view class="gov-cell-main">
                 <view class="gov-cell-label">管理参考月薪</view>
                 <view class="gov-cell-desc">管理与营销岗位平均月薪</view>
               </view>
               <view class="gov-cell-right">
                 <input
-                  class="gov-cell-input salary-cell-input"
+                  class="gov-cell-input ent-cell-input salary-cell-input"
                   type="number"
-                  placeholder="如 5500（选填）"
+                  placeholder="如 5500"
                   placeholder-class="gov-cell-input-placeholder"
                   value="{{salaryMgmt}}"
                   focus="{{focusField === 'salaryMgmt'}}"
+                  cursor-spacing="120"
                   confirm-type="done"
                   data-field="salaryMgmt"
                   bindinput="onFieldInput"
@@ -617,26 +669,27 @@
         </button>
       </view>
 
-      <!-- 近 12 期可展开回执卡片 -->
+      <!-- 近 12 期可展开回执卡片（无整卡缩放跳动，多期独立展开不窜位） -->
       <block wx:else>
         <view
           wx:for="{{history}}"
           wx:key="reportMonth"
           class="gov-card history-card"
-          hover-class="tap-active"
           data-month="{{item.reportMonth}}"
           bindtap="toggleHistoryItem"
         >
           <view class="history-top">
             <view class="history-month-wrap">
               <text class="history-month gov-num">{{item.monthLabel}}</text>
-              <view class="badge {{item.statusBadgeClass}}">
-                {{item.statusText}}
-              </view>
+              <view class="badge {{item.statusBadgeClass}}">{{item.statusText}}</view>
             </view>
-            <view class="history-toggle">
-              <text>{{expandedMonth === item.reportMonth ? '收起' : '明细'}}</text>
-              <view class="history-chevron {{expandedMonth === item.reportMonth ? 'history-chevron-up' : ''}}"></view>
+            <view
+              class="history-toggle"
+              hover-class="history-toggle-hover"
+              hover-stay-time="{{80}}"
+            >
+              <text>{{expandedMonths[item.reportMonth] ? '收起' : '明细'}}</text>
+              <view class="history-chevron {{expandedMonths[item.reportMonth] ? 'history-chevron-up' : ''}}"></view>
             </view>
           </view>
 
@@ -654,14 +707,14 @@
               <view class="history-kpi-lab">本月流失</view>
             </view>
             <view class="history-kpi">
-              <view class="history-kpi-num gov-num text-amber">{{item.shortageTotal}}</view>
+              <view class="history-kpi-num gov-num {{item.shortageTotal > 0 ? 'text-amber' : 'history-kpi-zero'}}">{{item.shortageTotal}}</view>
               <view class="history-kpi-lab">当期急缺</view>
             </view>
           </view>
 
-          <!-- 展开详情：工种缺口 + 参考月薪 + 退回原因 -->
+          <!-- 展开详情：工种缺口 + 参考月薪 + 通栏更新时刻 + 退回原因 -->
           <view
-            wx:if="{{expandedMonth === item.reportMonth}}"
+            wx:if="{{expandedMonths[item.reportMonth]}}"
             class="history-detail"
           >
             <view class="history-detail-grid">
@@ -693,10 +746,11 @@
                 <text class="detail-label">管理月薪</text>
                 <text class="detail-val gov-num">{{item.salaryMgmtText}}</text>
               </view>
-              <view wx:if="{{item.updatedAtLabel}}" class="detail-item">
-                <text class="detail-label">更新时刻</text>
-                <text class="detail-val gov-num">{{item.updatedAtLabel}}</text>
-              </view>
+            </view>
+
+            <view wx:if="{{item.updatedAtLabel}}" class="history-updated-foot">
+              <text class="history-updated-label">更新时刻</text>
+              <text class="history-updated-val gov-num">{{item.updatedAtLabel}}</text>
             </view>
 
             <view wx:if="{{item.rejectReason}}" class="history-reject-box">
@@ -709,26 +763,27 @@
     </view>
   </view>
 
-  <!-- ==================== 底部吸附汇总操作栏（置于 tabbar 上方） ==================== -->
+  <!-- ==================== 底部吸附汇总操作栏（紧凑单行，置于 tabbar 上方） ==================== -->
   <view
     wx:if="{{activeTab === 'report' && !loading && !loadError && !alreadySubmitted && hasLoadedOnce}}"
-    class="gov-action-bar gov-action-bar-above-tabbar"
+    class="gov-action-bar gov-action-bar-above-tabbar ent-action-bar"
   >
-    <view class="gov-action-summary">
-      <block wx:if="{{isNegativeError}}">
-        <view class="action-err-title">人数核算异常</view>
-        <view class="action-err-sub">请核对本月离职人数</view>
-      </block>
-      <block wx:else>
-        <view class="gov-action-label">实时汇总预览</view>
-        <view class="action-summary-line">
-          <text class="action-summary-key">月末在岗 </text>
-          <text class="action-summary-num gov-num">{{currentTotal}}</text>
-          <text class="action-summary-key"> 人 · 急缺 </text>
-          <text class="action-summary-amber gov-num">{{shortageTotal}}</text>
-          <text class="action-summary-key"> 人</text>
-        </view>
-      </block>
+    <view
+      wx:if="{{isNegativeError}}"
+      class="gov-action-summary ent-action-err-tap"
+      hover-class="tap-active"
+      bindtap="scrollToFlowCard"
+    >
+      <view class="action-err-title">人数核算异常 · 点击核对 ›</view>
+    </view>
+    <view wx:else class="gov-action-summary">
+      <view class="action-summary-line">
+        <text class="action-summary-key">月末在岗</text>
+        <text class="action-summary-num gov-num">{{currentTotal}}</text>
+        <text class="action-summary-key">人 · 急缺</text>
+        <text class="action-summary-shortage gov-num {{shortageTotal > 0 ? 'action-summary-amber' : ''}}">{{shortageTotal}}</text>
+        <text class="action-summary-key">人</text>
+      </view>
     </view>
 
     <button

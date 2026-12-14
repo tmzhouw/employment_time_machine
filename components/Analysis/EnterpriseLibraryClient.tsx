@@ -111,8 +111,8 @@ export default function EnterpriseLibraryClient({
                 onFilterChange={handleFilterChange}
                 industryOptions={filterOptions.industries}
                 townOptions={filterOptions.towns}
-                industryCounts={filterOptions.industryCounts}
-                townCounts={filterOptions.townCounts}
+                industryCounts={pageData.facetedIndustryCounts ?? filterOptions.industryCounts}
+                townCounts={pageData.facetedTownCounts ?? filterOptions.townCounts}
             />
 
             {rateError && (

@@ -3,13 +3,7 @@ const cache = require('../../utils/cache');
 const tabIcons = require('../../utils/tab-icons');
 const { getNavMetrics } = require('../../utils/nav');
 
-const DEFAULT_NAV = {
-  statusBarHeight: 44,
-  navTop: 48,
-  navHeight: 32,
-  navBottom: 80,
-  rightSafePx: 104,
-};
+const DEFAULT_NAV = getNavMetrics();
 
 const request = requestLib.request;
 const USER_ICON =
@@ -273,7 +267,7 @@ Component({
       type: Boolean,
       value: false,
       observer(isActive) {
-        if (isActive && !this._hasLoaded && !this._loading) {
+        if (isActive && this._attached && !this._hasLoaded && !this._loading) {
           this.loadData({ reset: true });
         }
       },
@@ -351,10 +345,11 @@ Component({
 
   lifetimes: {
     attached() {
+      this._attached = true;
       this._hasLoaded = false;
       this._loading = false;
       this._searchTimer = null;
-      this._requestSeq = 0;
+      this._requestSeq = this._requestSeq || 0;
 
       const nav = typeof getNavMetrics === 'function' ? getNavMetrics() : DEFAULT_NAV;
       const isLib = this.data.mode === 'library';
@@ -372,6 +367,7 @@ Component({
     },
 
     detached() {
+      this._attached = false;
       if (this._searchTimer) {
         clearTimeout(this._searchTimer);
         this._searchTimer = null;
@@ -381,7 +377,55 @@ Component({
 
   methods: {
     refresh() {
+      this._legacyScopeItems = null;
+      this._legacyScopeTs = 0;
       return this.loadData({ reset: true, silentLoading: this.data.hasLoadedOnce });
+    },
+
+    async _ensureLegacyScopeItems() {
+      const now = Date.now();
+      if (this._legacyScopeItems && this._legacyScopeTs && now - this._legacyScopeTs < 60000) {
+        return this._legacyScopeItems;
+      }
+      if (this._legacyScopePromise) {
+        return this._legacyScopePromise;
+      }
+      this._legacyScopePromise = (async () => {
+        try {
+          const first = await request({
+            path: '/api/mp/gov/enterprises?tab=all&page=1&pageSize=50',
+            method: 'GET',
+          });
+          const firstItems = Array.isArray(first && first.items) ? first.items : [];
+          const total = Number(first && first.total) || firstItems.length;
+          const totalPages = Math.min(12, Math.ceil(total / 50));
+          let all = firstItems.slice();
+          if (totalPages > 1) {
+            const tasks = [];
+            for (let p = 2; p <= totalPages; p += 1) {
+              tasks.push(
+                request({
+                  path: `/api/mp/gov/enterprises?tab=all&page=${p}&pageSize=50`,
+                  method: 'GET',
+                })
+              );
+            }
+            const rest = await Promise.all(tasks);
+            for (let i = 0; i < rest.length; i += 1) {
+              const pageItems = Array.isArray(rest[i] && rest[i].items) ? rest[i].items : [];
+              all = all.concat(pageItems);
+            }
+          }
+          this._legacyScopeItems = all;
+          this._legacyScopeTs = Date.now();
+          return all;
+        } catch (_e) {
+          return null;
+        } finally {
+          this._legacyScopePromise = null;
+        }
+      })();
+      return this._legacyScopePromise;
     },
 
     async loadData(opts) {
@@ -435,28 +479,175 @@ Component({
         }
 
         const filterOptions = (res && res.filterOptions) || {};
-        const rawTowns = Array.isArray(filterOptions.towns) ? filterOptions.towns.filter(Boolean) : [];
-        const rawIndustries = Array.isArray(filterOptions.industries)
+        const isBackendFaceted = Boolean(filterOptions.faceted);
+        let rawTowns = Array.isArray(filterOptions.towns) ? filterOptions.towns.filter(Boolean) : [];
+        let rawIndustries = Array.isArray(filterOptions.industries)
           ? filterOptions.industries.filter(Boolean)
           : [];
-        const townCounts = (filterOptions && filterOptions.townCounts) || {};
-        const industryCounts = (filterOptions && filterOptions.industryCounts) || {};
+        let townCounts = (filterOptions && filterOptions.townCounts) || {};
+        let industryCounts = (filterOptions && filterOptions.industryCounts) || {};
+
+        const qVal = isReviewTab ? '' : (this.data.keyword || '').trim();
+        const townVal = isReviewTab ? '' : (this.data.selectedTown || '');
+        const indVal = isReviewTab ? '' : (this.data.selectedIndustry || '');
+        const scaleVal = isReviewTab ? 'all' : (this.data.selectedScale || 'all');
+        const shortageVal = isReviewTab ? 'all' : (this.data.selectedShortage || 'all');
+        const hasCrossForTown = Boolean(
+          indVal || qVal || scaleVal !== 'all' || shortageVal !== 'all' || activeTab !== 'all'
+        );
+        const hasCrossForIndustry = Boolean(
+          townVal || qVal || scaleVal !== 'all' || shortageVal !== 'all' || activeTab !== 'all'
+        );
+
+        let canShowTownCounts = isBackendFaceted || !hasCrossForTown;
+        let canShowIndustryCounts = isBackendFaceted || !hasCrossForIndustry;
+        let townTotal =
+          typeof filterOptions.townTotal === 'number'
+            ? filterOptions.townTotal
+            : Object.keys(townCounts).reduce((acc, k) => acc + (Number(townCounts[k]) || 0), 0);
+        let industryTotal =
+          typeof filterOptions.industryTotal === 'number'
+            ? filterOptions.industryTotal
+            : Object.keys(industryCounts).reduce((acc, k) => acc + (Number(industryCounts[k]) || 0), 0);
+
+        // 兼容未重建的旧版后端容器：当存在交叉筛选且后端尚未返回 faceted:true 时，基于辖区全量快照在客户端即时计算分面联动家数
+        if (!isBackendFaceted && (hasCrossForTown || hasCrossForIndustry)) {
+          const legacyAll = await this._ensureLegacyScopeItems();
+          if (seq !== this._requestSeq) {
+            return;
+          }
+          if (Array.isArray(legacyAll) && legacyAll.length > 0) {
+            const kwLower = qVal.toLowerCase();
+            const nextTownCounts = {};
+            const nextIndCounts = {};
+            const baseIndOrder = rawIndustries.slice();
+            const scopeTownSet = {};
+            const scopeIndSet = {};
+            let nextTownTotal = 0;
+            let nextIndTotal = 0;
+
+            for (let i = 0; i < legacyAll.length; i += 1) {
+              const it = legacyAll[i] || {};
+              const itemTown = !it.town || it.town === '未划分乡镇' ? '其他' : it.town;
+              const itemInd = !it.industry || it.industry === '未分类' ? '其他' : it.industry;
+              scopeTownSet[itemTown] = true;
+              scopeIndSet[itemInd] = true;
+
+              if (kwLower && String(it.name || '').toLowerCase().indexOf(kwLower) === -1) {
+                continue;
+              }
+              const st = it.currentReportStatus || 'PENDING';
+              if (activeTab === 'pending_review' && st !== 'SUBMITTED') continue;
+              if (activeTab === 'unsubmitted' && (st === 'APPROVED' || st === 'SUBMITTED')) continue;
+
+              const emp = Number(it.employeesTotal) || 0;
+              const sh = Number(it.shortageTotal) || 0;
+              if (scaleVal === 'small' && emp >= 100) continue;
+              if (scaleVal === 'medium' && (emp < 100 || emp >= 500)) continue;
+              if (scaleVal === 'large' && emp < 500) continue;
+              if (shortageVal !== 'all') {
+                const rate = emp > 0 ? (sh / emp) * 100 : 0;
+                if (shortageVal === 'low' && rate >= 5) continue;
+                if (shortageVal === 'medium' && (rate < 5 || rate >= 15)) continue;
+                if (shortageVal === 'high' && rate < 15) continue;
+              }
+
+              const passTown = !townVal || itemTown === townVal;
+              const passInd = !indVal || itemInd === indVal;
+
+              if (passInd) {
+                nextTownTotal += 1;
+                nextTownCounts[itemTown] = (nextTownCounts[itemTown] || 0) + 1;
+              }
+              if (passTown) {
+                nextIndTotal += 1;
+                nextIndCounts[itemInd] = (nextIndCounts[itemInd] || 0) + 1;
+              }
+            }
+
+            rawTowns = Object.keys(scopeTownSet)
+              .filter((t) => (nextTownCounts[t] || 0) > 0 || (townVal && t === townVal))
+              .sort((a, b) => {
+                if (a === '其他') return 1;
+                if (b === '其他') return -1;
+                const diff = (nextTownCounts[b] || 0) - (nextTownCounts[a] || 0);
+                return diff !== 0 ? diff : a.localeCompare(b, 'zh-CN');
+              });
+
+            rawIndustries = Object.keys(scopeIndSet)
+              .filter((ind) => (nextIndCounts[ind] || 0) > 0 || (indVal && ind === indVal))
+              .sort((a, b) => {
+                if (a === '其他') return 1;
+                if (b === '其他') return -1;
+                const idxA = baseIndOrder.indexOf(a);
+                const idxB = baseIndOrder.indexOf(b);
+                const ordA = idxA === -1 ? baseIndOrder.length : idxA;
+                const ordB = idxB === -1 ? baseIndOrder.length : idxB;
+                return ordA !== ordB ? ordA - ordB : a.localeCompare(b, 'zh-CN');
+              });
+
+            townCounts = {};
+            for (let i = 0; i < rawTowns.length; i += 1) {
+              const t = rawTowns[i];
+              townCounts[t] = nextTownCounts[t] || 0;
+            }
+            industryCounts = {};
+            for (let i = 0; i < rawIndustries.length; i += 1) {
+              const ind = rawIndustries[i];
+              industryCounts[ind] = nextIndCounts[ind] || 0;
+            }
+            townTotal = nextTownTotal;
+            industryTotal = nextIndTotal;
+            canShowTownCounts = true;
+            canShowIndustryCounts = true;
+          }
+        }
 
         const user = this.data.user || {};
         const townLocked = user.role === 'TOWN_ADMIN' && Boolean(user.town);
+        let selectedTown = this.data.selectedTown;
+        let selectedIndustry = this.data.selectedIndustry;
+
+        if (!townLocked && selectedTown && rawTowns.indexOf(selectedTown) === -1) {
+          rawTowns = [selectedTown].concat(rawTowns);
+          if (townCounts[selectedTown] === undefined) {
+            townCounts[selectedTown] = 0;
+          }
+        }
+        if (selectedIndustry && rawIndustries.indexOf(selectedIndustry) === -1) {
+          rawIndustries = [selectedIndustry].concat(rawIndustries);
+          if (industryCounts[selectedIndustry] === undefined) {
+            industryCounts[selectedIndustry] = 0;
+          }
+        }
+
+        const allTownOptionLabel =
+          canShowTownCounts && Number.isFinite(townTotal)
+            ? `全部乡镇（${townTotal}家）`
+            : '全部乡镇';
+        const allIndustryOptionLabel =
+          canShowIndustryCounts && Number.isFinite(industryTotal)
+            ? `全部行业（${industryTotal}家）`
+            : '全部行业';
+
         const townValues = townLocked ? [''] : [''].concat(rawTowns);
         const townOptions = townLocked
           ? [user.town]
-          : ['全部乡镇'].concat(
-              rawTowns.map((t) => (townCounts[t] ? `${t}（${townCounts[t]}家）` : t))
+          : [allTownOptionLabel].concat(
+              rawTowns.map((t) =>
+                canShowTownCounts && townCounts[t] !== undefined ? `${t}（${townCounts[t]}家）` : t
+              )
             );
         const industryValues = [''].concat(rawIndustries);
-        const industryOptions = ['全部行业'].concat(
-          rawIndustries.map((ind) => (industryCounts[ind] ? `${ind}（${industryCounts[ind]}家）` : ind))
+        const industryOptions = [allIndustryOptionLabel].concat(
+          rawIndustries.map((ind) =>
+            canShowIndustryCounts && industryCounts[ind] !== undefined
+              ? `${ind}（${industryCounts[ind]}家）`
+              : ind
+          )
         );
 
         let townIndex = 0;
-        let selectedTown = this.data.selectedTown;
         if (townLocked) {
           townIndex = 0;
           selectedTown = '';
@@ -471,7 +662,6 @@ Component({
         }
 
         let industryIndex = 0;
-        let selectedIndustry = this.data.selectedIndustry;
         if (selectedIndustry) {
           const idx = industryValues.indexOf(selectedIndustry);
           if (idx >= 0) {
@@ -880,6 +1070,8 @@ Component({
           data: body,
         });
 
+        this._legacyScopeItems = null;
+        this._legacyScopeTs = 0;
         try {
           if (cache && typeof cache.clearByPrefix === 'function') {
             cache.clearByPrefix('etm_mp_gov_');

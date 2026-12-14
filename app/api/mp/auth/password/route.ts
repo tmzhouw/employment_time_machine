@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyPasswordAsync, hashPasswordAsync } from '@/lib/bcrypt-worker';
 import { requireMpUser } from '@/lib/mp-guard';
+import { issueMpBearerSession } from '@/lib/miniprogram-auth';
 import { revokeAllUserSessions, invalidateUserSessionCache } from '@/lib/security-guard';
 import { getPgPool } from '@/lib/db';
 import { supabaseAdmin } from '@/lib/supabase-admin';
@@ -122,9 +123,17 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        // 改密后立即吊销全部旧会话并失效 15s 会话缓存，确保旧 Token 立即返回 401
+        // 改密后立即吊销全部旧会话并失效 15s 会话缓存，确保旧 Token (旧 sid) 立即返回 401
         await revokeAllUserSessions(user.id);
         invalidateUserSessionCache(user.id);
+
+        // 为当前改密设备签发全新 sid 的新会话，使当前用户改密后无需二次重登，而旧 Token 依然保持 401 失效
+        const refreshedUser = {
+            ...user,
+            mustChangePassword: false,
+            must_change_password: false,
+        };
+        const issued = await issueMpBearerSession(refreshedUser);
 
         await writeAuditLog({
             adminId: user.id,
@@ -138,7 +147,12 @@ export async function POST(request: NextRequest) {
             },
         });
 
-        return NextResponse.json({ success: true, reloginRequired: true });
+        return NextResponse.json({
+            success: true,
+            token: issued.token,
+            expires: issued.expires,
+            reloginRequired: false,
+        });
     } catch (err: any) {
         return NextResponse.json(
             { error: err?.message || '修改密码失败，请稍后重试' },

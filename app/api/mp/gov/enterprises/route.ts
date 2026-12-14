@@ -100,45 +100,6 @@ export async function GET(request: NextRequest) {
             companies.push(snap);
         }
 
-        // 构造筛选选项（TOWN_ADMIN 仅暴露本乡镇，绝不泄露其他乡镇）
-        const townCountMap = new Map<string, number>();
-        const industryCountMap = new Map<string, number>();
-        for (const c of companies) {
-            const t = c.town || '其他';
-            townCountMap.set(t, (townCountMap.get(t) || 0) + 1);
-            if (c.industry) {
-                industryCountMap.set(c.industry, (industryCountMap.get(c.industry) || 0) + 1);
-            }
-        }
-
-        const towns =
-            user.role === 'TOWN_ADMIN'
-                ? user.town
-                    ? [user.town]
-                    : Array.from(townCountMap.keys())
-                : Array.from(townCountMap.keys()).sort((a, b) => {
-                      if (a === '其他') return 1;
-                      if (b === '其他') return -1;
-                      return (townCountMap.get(b) || 0) - (townCountMap.get(a) || 0);
-                  });
-
-        const industries = Array.from(industryCountMap.keys()).sort((a, b) => {
-            const idxA = INDUSTRY_POLICY_ORDER.indexOf(a);
-            const idxB = INDUSTRY_POLICY_ORDER.indexOf(b);
-            const ordA = idxA === -1 ? INDUSTRY_POLICY_ORDER.length : idxA;
-            const ordB = idxB === -1 ? INDUSTRY_POLICY_ORDER.length : idxB;
-            return ordA - ordB;
-        });
-
-        const townCounts: Record<string, number> = {};
-        for (const t of towns) {
-            townCounts[t] = townCountMap.get(t) || 0;
-        }
-        const industryCounts: Record<string, number> = {};
-        for (const ind of industries) {
-            industryCounts[ind] = industryCountMap.get(ind) || 0;
-        }
-
         // 管理员当月进度汇总（在用户完整辖区范围内计算）
         let adminSummary: {
             reportMonth: string;
@@ -180,17 +141,48 @@ export async function GET(request: NextRequest) {
             };
         }
 
-        // 通用关键词/乡镇/行业过滤器
+        // 通用关键词/乡镇/行业/Tab/规模/缺工分面评估器
         const kw = q.toLowerCase();
-        const matchesBaseFilters = (c: CompanySnapshot) => {
-            if (effectiveTown !== '全部' && effectiveTown !== '__UNASSIGNED_TOWN__') {
-                if ((c.town || '其他') !== effectiveTown) return false;
+        const hasTownFilter =
+            effectiveTown !== '全部' && effectiveTown !== '__UNASSIGNED_TOWN__';
+        const hasIndustryFilter =
+            Boolean(requestedIndustry) && requestedIndustry !== '全部';
+
+        const matchesTown = (c: CompanySnapshot) =>
+            !hasTownFilter || (c.town || '其他') === effectiveTown;
+        const matchesIndustry = (c: CompanySnapshot) =>
+            !hasIndustryFilter || (c.industry || '其他') === requestedIndustry;
+        const matchesKeyword = (c: CompanySnapshot) =>
+            !kw || c.name.toLowerCase().includes(kw);
+        const matchesBaseFilters = (c: CompanySnapshot) =>
+            matchesTown(c) && matchesIndustry(c) && matchesKeyword(c);
+
+        const matchesTab = (curStatus: string) => {
+            if (tab === 'pending_review') return curStatus === 'SUBMITTED';
+            if (tab === 'unsubmitted') {
+                return curStatus !== 'APPROVED' && curStatus !== 'SUBMITTED';
             }
-            if (requestedIndustry && requestedIndustry !== '全部') {
-                if ((c.industry || '其他') !== requestedIndustry) return false;
-            }
-            if (kw && !c.name.toLowerCase().includes(kw)) {
+            return true;
+        };
+
+        const matchesMetricFilters = (employeesTotal: number, shortageTotal: number) => {
+            if (scale === 'small' && employeesTotal >= 100) return false;
+            if (scale === 'medium' && (employeesTotal < 100 || employeesTotal >= 500)) {
                 return false;
+            }
+            if (scale === 'large' && employeesTotal < 500) return false;
+
+            if (shortageFilter !== 'all') {
+                const shortageRatePct =
+                    employeesTotal > 0 ? (shortageTotal / employeesTotal) * 100 : 0;
+                if (shortageFilter === 'low' && shortageRatePct >= 5) return false;
+                if (
+                    shortageFilter === 'medium' &&
+                    (shortageRatePct < 5 || shortageRatePct >= 15)
+                ) {
+                    return false;
+                }
+                if (shortageFilter === 'high' && shortageRatePct < 15) return false;
             }
             return true;
         };
@@ -256,23 +248,71 @@ export async function GET(request: NextRequest) {
             });
         }
 
-        // 构造企业列表 items（结合 tab、用工规模、缺工程度筛选与多维排序）
-        const matchedItems = companies
-            .filter((c) => {
-                if (!matchesBaseFilters(c)) return false;
-                const curStatus = c.currentReport?.status || 'PENDING';
-                if (tab === 'pending_review') return curStatus === 'SUBMITTED';
-                if (tab === 'unsubmitted') {
-                    return curStatus !== 'APPROVED' && curStatus !== 'SUBMITTED';
+        // 单遍扫描同时构建：交叉分面筛选计数（乡镇受当前行业/搜索/规模/缺工联动，行业受当前乡镇/搜索/规模/缺工联动）与最终匹配列表
+        const scopeTownSet = new Set<string>();
+        const scopeIndustrySet = new Set<string>();
+        const townCountMap = new Map<string, number>();
+        const industryCountMap = new Map<string, number>();
+        let townTotal = 0;
+        let industryTotal = 0;
+
+        const matchedItems: Array<{
+            companyId: string;
+            name: string;
+            town: string;
+            industry: string;
+            policyTag: string | null;
+            employeesTotal: number;
+            shortageTotal: number;
+            recruitedNew: number;
+            resignedTotal: number;
+            turnoverRate: number;
+            latestMonth: string;
+            currentReportStatus: string;
+            currentReportMonth: string;
+        }> = [];
+
+        for (const c of companies) {
+            const townKey = c.town || '其他';
+            scopeTownSet.add(townKey);
+            if (c.industry) {
+                scopeIndustrySet.add(c.industry);
+            }
+
+            const cur = c.currentReport;
+            const latest = cur || c.latestReport || null;
+            const employeesTotal = latest ? latest.employees_total : 0;
+            const shortageTotal = latest ? latest.shortage_total : 0;
+            const curStatus = cur ? cur.status : 'PENDING';
+
+            if (
+                !matchesKeyword(c) ||
+                !matchesTab(curStatus) ||
+                !matchesMetricFilters(employeesTotal, shortageTotal)
+            ) {
+                continue;
+            }
+
+            const passTown = matchesTown(c);
+            const passInd = matchesIndustry(c);
+
+            if (passInd) {
+                townTotal++;
+                townCountMap.set(townKey, (townCountMap.get(townKey) || 0) + 1);
+            }
+
+            if (passTown) {
+                industryTotal++;
+                if (c.industry) {
+                    industryCountMap.set(c.industry, (industryCountMap.get(c.industry) || 0) + 1);
+                } else {
+                    scopeIndustrySet.add('其他');
+                    industryCountMap.set('其他', (industryCountMap.get('其他') || 0) + 1);
                 }
-                return true;
-            })
-            .map((c) => {
-                const cur = c.currentReport;
-                const latest = cur || c.latestReport || null;
+            }
+
+            if (passTown && passInd) {
                 const policyMeta = getIndustryPolicyMeta(c.industry);
-                const employeesTotal = latest ? latest.employees_total : 0;
-                const shortageTotal = latest ? latest.shortage_total : 0;
                 const recruitedNew = latest ? latest.recruited_new : 0;
                 const resignedTotal = latest ? latest.resigned_total : 0;
                 const turnoverRate =
@@ -280,7 +320,7 @@ export async function GET(request: NextRequest) {
                         ? parseFloat(((resignedTotal / employeesTotal) * 100).toFixed(1))
                         : 0;
 
-                return {
+                matchedItems.push({
                     companyId: c.id,
                     name: c.name,
                     town: c.town || '未划分乡镇',
@@ -292,54 +332,74 @@ export async function GET(request: NextRequest) {
                     resignedTotal,
                     turnoverRate,
                     latestMonth: latest ? formatMonthLabel(latest.report_month) : '暂无报送',
-                    currentReportStatus: cur ? cur.status : 'PENDING',
+                    currentReportStatus: curStatus,
                     currentReportMonth: reportMonth,
-                };
-            })
-            .filter((item) => {
-                if (scale === 'small' && item.employeesTotal >= 100) return false;
-                if (
-                    scale === 'medium' &&
-                    (item.employeesTotal < 100 || item.employeesTotal >= 500)
-                ) {
-                    return false;
-                }
-                if (scale === 'large' && item.employeesTotal < 500) return false;
+                });
+            }
+        }
 
-                if (shortageFilter !== 'all') {
-                    const shortageRatePct =
-                        item.employeesTotal > 0
-                            ? (item.shortageTotal / item.employeesTotal) * 100
-                            : 0;
-                    if (shortageFilter === 'low' && shortageRatePct >= 5) return false;
-                    if (
-                        shortageFilter === 'medium' &&
-                        (shortageRatePct < 5 || shortageRatePct >= 15)
-                    ) {
-                        return false;
-                    }
-                    if (shortageFilter === 'high' && shortageRatePct < 15) return false;
-                }
-                return true;
-            })
+        // 构造联动后的筛选选项（TOWN_ADMIN 仅暴露本乡镇，绝不泄露其他乡镇；过滤掉 0 家未选中项）
+        const towns =
+            user.role === 'TOWN_ADMIN'
+                ? user.town
+                    ? [user.town]
+                    : Array.from(scopeTownSet).filter(
+                          (t) => (townCountMap.get(t) || 0) > 0 || (hasTownFilter && t === effectiveTown)
+                      )
+                : Array.from(scopeTownSet)
+                      .filter(
+                          (t) => (townCountMap.get(t) || 0) > 0 || (hasTownFilter && t === effectiveTown)
+                      )
+                      .sort((a, b) => {
+                          if (a === '其他') return 1;
+                          if (b === '其他') return -1;
+                          const diff = (townCountMap.get(b) || 0) - (townCountMap.get(a) || 0);
+                          return diff !== 0 ? diff : zhCollator.compare(a, b);
+                      });
+
+        const industries = Array.from(scopeIndustrySet)
+            .filter(
+                (ind) =>
+                    (industryCountMap.get(ind) || 0) > 0 ||
+                    (hasIndustryFilter && ind === requestedIndustry)
+            )
             .sort((a, b) => {
-                const aVal =
-                    sortKey === 'shortage'
-                        ? a.shortageTotal
-                        : sortKey === 'turnover'
-                          ? a.turnoverRate
-                          : a.employeesTotal;
-                const bVal =
-                    sortKey === 'shortage'
-                        ? b.shortageTotal
-                        : sortKey === 'turnover'
-                          ? b.turnoverRate
-                          : b.employeesTotal;
-                if (aVal !== bVal) {
-                    return sortDir === 'asc' ? aVal - bVal : bVal - aVal;
-                }
-                return zhCollator.compare(a.name, b.name);
+                if (a === '其他') return 1;
+                if (b === '其他') return -1;
+                const idxA = INDUSTRY_POLICY_ORDER.indexOf(a);
+                const idxB = INDUSTRY_POLICY_ORDER.indexOf(b);
+                const ordA = idxA === -1 ? INDUSTRY_POLICY_ORDER.length : idxA;
+                const ordB = idxB === -1 ? INDUSTRY_POLICY_ORDER.length : idxB;
+                return ordA !== ordB ? ordA - ordB : zhCollator.compare(a, b);
             });
+
+        const townCounts: Record<string, number> = {};
+        for (const t of towns) {
+            townCounts[t] = townCountMap.get(t) || 0;
+        }
+        const industryCounts: Record<string, number> = {};
+        for (const ind of industries) {
+            industryCounts[ind] = industryCountMap.get(ind) || 0;
+        }
+
+        matchedItems.sort((a, b) => {
+            const aVal =
+                sortKey === 'shortage'
+                    ? a.shortageTotal
+                    : sortKey === 'turnover'
+                      ? a.turnoverRate
+                      : a.employeesTotal;
+            const bVal =
+                sortKey === 'shortage'
+                    ? b.shortageTotal
+                    : sortKey === 'turnover'
+                      ? b.turnoverRate
+                      : b.employeesTotal;
+            if (aVal !== bVal) {
+                return sortDir === 'asc' ? aVal - bVal : bVal - aVal;
+            }
+            return zhCollator.compare(a.name, b.name);
+        });
 
         const total = matchedItems.length;
         const summaryEmployees = matchedItems.reduce((s, x) => s + x.employeesTotal, 0);
@@ -379,7 +439,15 @@ export async function GET(request: NextRequest) {
 
         return jsonWithEtag(
             {
-                filterOptions: { towns, industries, townCounts, industryCounts },
+                filterOptions: {
+                    towns,
+                    industries,
+                    townCounts,
+                    industryCounts,
+                    townTotal,
+                    industryTotal,
+                    faceted: true,
+                },
                 filterSummary,
                 canReview,
                 adminSummary,

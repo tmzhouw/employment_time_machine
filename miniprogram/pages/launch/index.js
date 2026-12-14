@@ -8,6 +8,15 @@ const {
   request,
 } = require('../../utils/request');
 
+function redirectFromLaunch(url) {
+  wx.redirectTo({
+    url,
+    fail() {
+      wx.reLaunch({ url });
+    },
+  });
+}
+
 Page({
   data: {
     appName: config.APP_NAME,
@@ -36,17 +45,13 @@ Page({
 
       const wechatConfigured = Boolean(meta && meta.wechatConfigured);
       if (!wechatConfigured) {
-        wx.reLaunch({
-          url: '/pages/login/index?silentChecked=1&wechat=0',
-        });
+        redirectFromLaunch('/pages/login/index?silentChecked=1&wechat=0');
         return;
       }
 
       const wxCode = await getWxLoginCode();
       if (!wxCode) {
-        wx.reLaunch({
-          url: '/pages/login/index?silentChecked=1&wechat=1',
-        });
+        redirectFromLaunch('/pages/login/index?silentChecked=1&wechat=1');
         return;
       }
 
@@ -68,13 +73,9 @@ Page({
         return;
       }
 
-      wx.reLaunch({
-        url: '/pages/login/index?silentChecked=1&wechat=1',
-      });
+      redirectFromLaunch('/pages/login/index?silentChecked=1&wechat=1');
     } catch (e) {
-      wx.reLaunch({
-        url: '/pages/login/index?silentChecked=1',
-      });
+      redirectFromLaunch('/pages/login/index?silentChecked=1');
     }
   },
 });

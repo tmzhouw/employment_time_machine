@@ -5,7 +5,7 @@
       class="gov-hero-cap-row"
       style="height: {{navHeight}}px; padding-right: {{rightSafePx}}px;"
     >
-      <view class="gov-hero-cap-title">{{scopeLabel}}用工监测</view>
+      <view class="gov-hero-cap-title brief-cap-title">{{scopeLabel}}重点企业用工监测</view>
     </view>
     <view class="gov-hero-sub-row">
       <view class="gov-hero-subline brief-subline-inline flex-1 text-ellipsis">
@@ -25,11 +25,11 @@
   </view>
 
   <view class="gov-body gov-hero-overlap">
-    <!-- 单行叠压双下拉筛选白条（左乡镇含企业数 | 右年份） -->
-    <view wx:if="{{yearOptions.length > 0 || townOptions.length > 1 || townLocked}}" class="brief-dual-wrap">
+    <!-- 单行叠压双下拉筛选白条（常驻占高 88rpx，杜绝新账号首屏加载完后插入顶跳） -->
+    <view class="brief-dual-wrap">
       <view class="gov-card dual-filter-bar">
-        <view wx:if="{{townLocked}}" class="dual-filter-half">
-          <text class="brief-dual-text text-ellipsis">{{activeTown || scopeLabel}}</text>
+        <view wx:if="{{townLocked || townOptions.length <= 1}}" class="dual-filter-half">
+          <text class="brief-dual-text text-ellipsis">{{activeTownLabel || activeTown || scopeLabel}}</text>
         </view>
         <picker
           wx:else
@@ -76,30 +76,16 @@
       </view>
     </view>
 
-    <!-- 首次加载骨架屏 -->
+    <!-- 首次加载骨架屏（匹配 2 核心卡 + 走势图骨架） -->
     <block wx:if="{{loading && !kpis && !errorMsg}}">
       <view class="skeleton-card">
         <view class="skeleton-line sk-w45"></view>
-        <view class="skeleton-line sk-w90"></view>
-        <view class="skeleton-line sk-w70"></view>
+        <view class="skeleton-line sk-h48 sk-w75"></view>
+        <view class="skeleton-line sk-w100"></view>
       </view>
-      <view class="brief-kpi-grid">
-        <view class="skeleton-card sk-kpi">
-          <view class="skeleton-line sk-w55"></view>
-          <view class="skeleton-line sk-h48 sk-w75"></view>
-        </view>
-        <view class="skeleton-card sk-kpi">
-          <view class="skeleton-line sk-w55"></view>
-          <view class="skeleton-line sk-h48 sk-w75"></view>
-        </view>
-        <view class="skeleton-card sk-kpi">
-          <view class="skeleton-line sk-w55"></view>
-          <view class="skeleton-line sk-h48 sk-w75"></view>
-        </view>
-        <view class="skeleton-card sk-kpi">
-          <view class="skeleton-line sk-w55"></view>
-          <view class="skeleton-line sk-h48 sk-w75"></view>
-        </view>
+      <view class="skeleton-card">
+        <view class="skeleton-line sk-w50"></view>
+        <view class="skeleton-line sk-h48 sk-w100"></view>
       </view>
       <view class="skeleton-card">
         <view class="skeleton-line sk-w50"></view>
@@ -136,95 +122,65 @@
         <view class="state-desc">当前筛选条件下暂无已审核入库的月度用工数据。</view>
       </view>
 
-      <!-- 核心 8 项指标直出首屏（2×2 主指标白卡 + 2×2 流动指标白卡） -->
+      <!-- 核心盘面 + 期间流动（2 张精简主卡，首屏直出供需走势图） -->
       <block wx:if="{{kpis}}">
-
-        <view class="brief-kpi-grid">
-          <view class="gov-card brief-kpi-card">
-            <view class="brief-kpi-label">监测样本企业</view>
-            <view class="brief-kpi-row">
-              <text class="gov-num brief-kpi-num">{{kpis.totalEnterprisesFmt}}</text>
-              <text class="brief-kpi-unit">家</text>
-            </view>
-            <view class="brief-kpi-sub">规上重点监测口径</view>
+        <!-- 主卡 1：核心盘面（在岗总数 + 较年初增长 + 缺工指标条） -->
+        <view class="gov-card brief-hero-card">
+          <view class="brief-hero-top">
+            <text class="brief-hero-label">在岗员工总数</text>
+            <text class="brief-hero-period">截至{{latestMonthStr || '本期'}}实有</text>
           </view>
 
-          <view class="gov-card brief-kpi-card">
-            <view class="brief-kpi-label">在岗员工总数</view>
-            <view class="brief-kpi-row">
-              <text class="gov-num brief-kpi-num">{{kpis.avgEmploymentFormatted}}</text>
-              <text class="brief-kpi-unit">人</text>
+          <view class="brief-hero-main">
+            <view class="brief-hero-val-wrap">
+              <text class="gov-num brief-hero-num">{{kpis.avgEmploymentFormatted}}</text>
+              <text class="brief-hero-unit">人</text>
             </view>
-            <view class="brief-kpi-sub">截至{{latestMonthStr || '本期'}}实有在岗</view>
-          </view>
-
-          <view class="gov-card brief-kpi-card">
-            <view class="brief-kpi-label">企业综合缺工率</view>
-            <view class="brief-kpi-row">
-              <text class="gov-num brief-kpi-num tone-amber">{{kpis.shortageRate}}</text>
-            </view>
-            <view class="brief-kpi-sub">
-              <text wx:if="{{kpis.shortageCountFormatted}}">当前急缺 {{kpis.shortageCountFormatted}} 人</text>
-              <text wx:else>当前岗位紧缺程度</text>
+            <view
+              wx:if="{{kpis.hasGrowthRate}}"
+              class="brief-growth-pill {{kpis.growthPositive ? 'brief-growth-pos' : 'brief-growth-neg'}}"
+            >
+              <text class="gov-num">较年初 {{kpis.growthRate}}</text>
             </view>
           </view>
 
-          <view class="gov-card brief-kpi-card">
-            <view class="brief-kpi-label">员工规模增长率</view>
-            <view class="brief-kpi-row">
-              <text class="gov-num brief-kpi-num {{kpis.growthPositive ? 'tone-emerald' : 'tone-rose'}}">{{kpis.growthRate}}</text>
+          <view class="brief-shortage-strip">
+            <view class="brief-shortage-half">
+              <text class="brief-strip-label">综合缺工率</text>
+              <text class="gov-num brief-strip-rate {{kpis.hasShortage ? 'tone-amber' : ''}}">{{kpis.shortageRate}}</text>
             </view>
-            <view class="brief-kpi-sub">{{kpis.growthPositive ? '较年初增长' : '较年初回落'}}</view>
+            <view class="brief-shortage-sep"></view>
+            <view class="brief-shortage-half">
+              <text class="brief-strip-label">当前急缺</text>
+              <text class="gov-num brief-strip-cnt">{{kpis.shortageCountFormatted}}</text>
+              <text class="brief-strip-unit">人</text>
+            </view>
           </view>
         </view>
 
-        <!-- 人员流动 2×2 辅指标白卡（含语义圆点与口径副标，负净增切红） -->
-        <view class="brief-kpi-grid">
-          <view class="gov-card brief-sub-card">
-            <view class="brief-sub-head">
-              <view class="brief-dot dot-emerald"></view>
-              <text class="brief-sub-label">累计新招</text>
+        <!-- 主卡 2：期间人员流动（一行三栏 + 右上角流动率） -->
+        <view class="gov-card brief-flow-card">
+          <view class="brief-flow-head">
+            <text class="brief-flow-title">期间人员流动</text>
+            <view class="brief-flow-rate-wrap">
+              <text class="brief-flow-rate-label">流动率</text>
+              <text class="gov-num brief-flow-rate-val">{{kpis.turnoverRate}}</text>
             </view>
-            <view class="brief-sub-val-row">
-              <text class="gov-num brief-sub-val tone-emerald">{{kpis.recruitedFormatted}}</text>
-              <text class="brief-kpi-unit">人</text>
-            </view>
-            <view class="brief-sub-desc">期内新吸纳就业人数</view>
           </view>
 
-          <view class="gov-card brief-sub-card">
-            <view class="brief-sub-head">
-              <view class="brief-dot dot-amber"></view>
-              <text class="brief-sub-label">累计流失</text>
+          <view class="brief-flow-grid">
+            <view class="brief-flow-col brief-flow-col-sep">
+              <view class="gov-num brief-flow-num">{{kpis.recruitedFormatted}}</view>
+              <view class="brief-flow-sub">累计新招</view>
             </view>
-            <view class="brief-sub-val-row">
-              <text class="gov-num brief-sub-val tone-amber">{{kpis.resignedFormatted}}</text>
-              <text class="brief-kpi-unit">人</text>
+            <view class="brief-flow-col brief-flow-col-sep">
+              <view class="gov-num brief-flow-num">{{kpis.resignedFormatted}}</view>
+              <view class="brief-flow-sub">累计流失</view>
             </view>
-            <view class="brief-sub-desc">期内离职流出人数</view>
-          </view>
-
-          <view class="gov-card brief-sub-card">
-            <view class="brief-sub-head">
-              <view class="brief-dot {{kpis.netGrowthPositive ? 'dot-blue' : 'dot-rose'}}"></view>
-              <text class="brief-sub-label">期内净增长</text>
+            <view class="brief-flow-col">
+              <view class="gov-num brief-flow-num {{kpis.netGrowthPositive ? 'tone-emerald' : 'tone-rose'}}">{{kpis.netGrowthFormatted}}</view>
+              <view class="brief-flow-sub">期内净增</view>
             </view>
-            <view class="brief-sub-val-row">
-              <text class="gov-num brief-sub-val {{kpis.netGrowthPositive ? 'tone-blue' : 'tone-rose'}}">{{kpis.netGrowthFormatted}}</text>
-              <text class="brief-kpi-unit">人</text>
-            </view>
-            <view class="brief-sub-desc">新招与流失相抵净值</view>
-          </view>
-
-          <view class="gov-card brief-sub-card">
-            <view class="brief-sub-head">
-              <view class="brief-dot dot-slate"></view>
-              <text class="brief-sub-label">人员流动率</text>
-            </view>
-            <view class="brief-sub-val-row">
-              <text class="gov-num brief-sub-val">{{kpis.turnoverRate}}</text>
-            </view>
-            <view class="brief-sub-desc">流失占平均在岗比例</view>
           </view>
         </view>
       </block>
@@ -288,50 +244,54 @@
         </scroll-view>
       </view>
 
-      <!-- 卡 2：合二为一「重点产业 | 重点乡镇」TOP 5（去胶囊化 + 8rpx 极细进度条） -->
+      <!-- 卡 2：重点产业 / 重点乡镇 TOP 5（统一顶栏 + 按在岗人数降序 + 极简柔和蓝条） -->
       <view wx:if="{{topIndustryBars.length > 0 || topTownBars.length > 0}}" class="gov-card brief-section-card">
         <view class="brief-card-top">
-          <view class="brief-mini-seg brief-dist-seg">
+          <view class="brief-card-title">{{distTab === 'town' ? '重点乡镇' : '重点产业'}}</view>
+          <view class="brief-card-controls">
+            <view class="brief-mini-seg">
+              <view
+                wx:for="{{distTabs}}"
+                wx:key="key"
+                class="brief-mini-seg-item {{distTab === item.key ? 'brief-mini-seg-active' : ''}}"
+                hover-class="tap-active"
+                data-key="{{item.key}}"
+                bindtap="onSelectDistTab"
+              >{{item.label}}</view>
+            </view>
             <view
-              wx:for="{{distTabs}}"
-              wx:key="key"
-              class="brief-mini-seg-item brief-dist-seg-item {{distTab === item.key ? 'brief-mini-seg-active' : ''}}"
+              class="brief-link-plain"
               hover-class="tap-active"
-              data-key="{{item.key}}"
-              bindtap="onSelectDistTab"
-            >{{item.label}}</view>
+              bindtap="onJumpDistDetail"
+            >详情 ›</view>
           </view>
-          <view
-            class="brief-link-plain"
-            hover-class="tap-active"
-            bindtap="onJumpDistDetail"
-          >详情 ›</view>
         </view>
 
         <view class="brief-dist-list">
           <view wx:for="{{activeDistList}}" wx:key="name" class="brief-dist-item">
-            <view class="brief-dist-row">
-              <view class="brief-dist-left">
-                <text class="gov-num brief-dist-rank {{item.isTop3 ? 'brief-dist-rank-top' : ''}}">{{item.rank}}</text>
-                <text class="brief-dist-name">{{item.name}}</text>
-                <text wx:if="{{item.subTag}}" class="brief-dist-microtag">{{item.subTag}}</text>
-              </view>
-              <view class="brief-dist-right">
-                <text class="gov-num brief-dist-emp">{{item.employeesFmt}}人</text>
-                <text wx:if="{{item.shortage > 0}}" class="gov-num brief-dist-sh tone-amber">缺{{item.shortageFmt}}</text>
-                <text wx:else class="brief-dist-sh tone-emerald">无缺口</text>
-              </view>
+            <view class="brief-dist-rank-col">
+              <text class="gov-num brief-dist-rank {{item.isTop3 ? 'brief-dist-rank-top' : ''}}">{{item.rank}}</text>
             </view>
-            <view class="brief-thin-track">
-              <view class="brief-thin-fill" style="width: {{item.barPct}}%;"></view>
+            <view class="brief-dist-body">
+              <view class="brief-dist-row">
+                <text class="brief-dist-name">{{item.name}}</text>
+                <view class="brief-dist-right">
+                  <text class="gov-num brief-dist-emp">{{item.employeesFmt}}人</text>
+                  <text wx:if="{{item.shortage > 0}}" class="gov-num brief-dist-sh {{item.shortageHigh ? 'tone-amber' : 'tone-muted'}}">缺{{item.shortageFmt}}</text>
+                  <text wx:else class="brief-dist-sh tone-muted">缺0</text>
+                </view>
+              </view>
+              <view class="brief-thin-track">
+                <view class="brief-thin-fill" style="width: {{item.barPct}}%;"></view>
+              </view>
             </view>
           </view>
         </view>
       </view>
 
-      <!-- 卡 3：重点关注企业（无左侧粗色边 + 无边框三段槽 + 极简行排版） -->
+      <!-- 卡 3：重点关注企业（融合版：舒展顶栏 + 纤薄次行三段条 + 纯数字序号 + 去噪读数） -->
       <view class="gov-card brief-section-card">
-        <view class="brief-card-top">
+        <view class="brief-card-top brief-rank-top">
           <view class="brief-card-title">重点关注企业</view>
           <view
             class="brief-link-plain"
@@ -341,11 +301,11 @@
           >全部 ›</view>
         </view>
 
-        <view class="gov-seg brief-rank-seg">
+        <view class="brief-slim-seg">
           <view
             wx:for="{{rankTabs}}"
             wx:key="key"
-            class="gov-seg-item {{activeRankTab === item.key ? 'gov-seg-active' : ''}}"
+            class="brief-slim-seg-item {{activeRankTab === item.key ? 'brief-slim-seg-active' : ''}}"
             hover-class="tap-active"
             data-key="{{item.key}}"
             bindtap="onSelectRankTab"
@@ -357,21 +317,19 @@
             wx:for="{{activeRankList}}"
             wx:key="name"
             class="brief-rank-row"
-            hover-class="tap-active"
+            hover-class="brief-rank-row-hover"
+            hover-stay-time="{{80}}"
             data-id="{{item.companyId}}"
             data-name="{{item.name}}"
             bindtap="onOpenArchive"
           >
-            <view class="gov-num brief-rank-no {{item.isTop3 ? 'rank-no-' + activeRankTone : 'rank-no-slate'}}">{{item.rank}}</view>
+            <view class="gov-num brief-rank-plain {{item.isTop3 ? 'brief-rank-plain-top' : ''}}">{{item.rank}}</view>
             <view class="brief-rank-main">
               <view class="brief-rank-name">{{item.name}}</view>
               <view class="brief-rank-sub">{{item.subLabel}}</view>
             </view>
             <view class="brief-rank-right">
-              <view class="brief-rank-val-line">
-                <text class="gov-num brief-rank-metric tone-{{activeRankTone}}">{{item.primaryMetric}}</text>
-                <text class="brief-rank-chev">›</text>
-              </view>
+              <view class="gov-num brief-rank-metric tone-{{activeRankTone}}">{{item.primaryMetric}}</view>
               <view wx:if="{{item.secondaryMetric}}" class="gov-num brief-rank-submetric tone-{{item.secondaryTone}}">{{item.secondaryMetric}}</view>
             </view>
           </view>

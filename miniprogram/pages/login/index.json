@@ -1,7 +1,9 @@
 {
+  "navigationStyle": "custom",
   "navigationBarTitleText": "天门用工监测",
   "navigationBarBackgroundColor": "#1E3A8A",
   "navigationBarTextStyle": "white",
+  "backgroundColor": "#F8FAFC",
   "backgroundColorTop": "#1E3A8A",
   "backgroundColorBottom": "#F8FAFC"
 }

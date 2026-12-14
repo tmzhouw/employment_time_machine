@@ -1,8 +1,10 @@
 const {
   getToken,
   getStoredUser,
+  saveSession,
   updateStoredUser,
   clearSession,
+  routeToLogin,
   routeByUserRole,
   request,
   haptic,
@@ -28,7 +30,7 @@ Page({
     const token = getToken();
     const user = getStoredUser();
     if (!token || !user || !user.role) {
-      wx.reLaunch({ url: '/pages/login/index' });
+      routeToLogin('silentChecked=1&skipSilent=1&tab=password');
       return;
     }
 
@@ -114,31 +116,45 @@ Page({
         payload.currentPassword = this.data.currentPassword;
       }
 
-      await request({
+      const res = await request({
         path: '/api/mp/auth/password',
         method: 'POST',
         data: payload,
       });
 
-      const updatedUser = updateStoredUser({ mustChangePassword: false });
       haptic('light');
-      wx.showToast({
-        title: '密码修改成功',
-        icon: 'success',
-      });
 
-      setTimeout(() => {
-        if (this.data.forced) {
-          routeByUserRole(updatedUser || getStoredUser());
-        } else {
-          wx.navigateBack({
-            delta: 1,
-            fail: () => {
-              routeByUserRole(updatedUser || getStoredUser());
-            },
-          });
-        }
-      }, 450);
+      // 若后端已返回全新会话 Token，无缝续期当前设备；若连接的是旧版后端（仅吊销未签发新 Token），平滑引导重新登录避免 401 报错
+      if (res && res.token) {
+        const updatedUser = updateStoredUser({ mustChangePassword: false });
+        saveSession(res.token, updatedUser);
+        wx.showToast({
+          title: '密码修改成功',
+          icon: 'success',
+        });
+
+        setTimeout(() => {
+          if (this.data.forced) {
+            routeByUserRole(updatedUser || getStoredUser());
+          } else {
+            wx.navigateBack({
+              delta: 1,
+              fail: () => {
+                routeByUserRole(updatedUser || getStoredUser());
+              },
+            });
+          }
+        }, 380);
+      } else {
+        clearSession();
+        wx.showToast({
+          title: '密码已更新，请重新登录',
+          icon: 'none',
+        });
+        setTimeout(() => {
+          routeToLogin('silentChecked=1&skipSilent=1&tab=password');
+        }, 380);
+      }
     } catch (e) {
       this.setData({
         errorMsg: (e && e.message) || '修改密码失败，请核对后重试',
@@ -158,7 +174,7 @@ Page({
       success: (res) => {
         if (!res.confirm) return;
         clearSession();
-        wx.reLaunch({ url: '/pages/login/index?silentChecked=1&skipSilent=1' });
+        routeToLogin('silentChecked=1&skipSilent=1&tab=password');
       },
     });
   },

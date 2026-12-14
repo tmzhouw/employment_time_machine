@@ -1,6 +1,8 @@
 const {
   getToken,
   getStoredUser,
+  routeToLogin,
+  routeByUserRole,
   request,
   haptic,
   hideHomeButton,
@@ -94,14 +96,16 @@ function getDraftKey(companyId, reportMonth) {
   return `etm_mp_draft_${companyId}_${reportMonth}`;
 }
 
+const INITIAL_NAV = getNavMetrics();
+
 Page({
   data: {
     activeTab: 'report',
     tabs: TABS,
     userIconWhite: USER_ICON_WHITE,
-    navTop: 48,
-    navHeight: 32,
-    rightSafePx: 104,
+    navTop: INITIAL_NAV.navTop,
+    navHeight: INITIAL_NAV.navHeight,
+    rightSafePx: INITIAL_NAV.rightSafePx,
     user: {},
     company: null,
     companyMetaLine: '',
@@ -149,6 +153,7 @@ Page({
     fluctuationWarning: false,
     fluctuationPct: 0,
     salaryUnitWarning: false,
+    hasPrevSalary: false,
 
     // 已提交态电子回执只读数据
     receipt: {
@@ -169,7 +174,7 @@ Page({
 
     // 近 12 期回执列表
     history: [],
-    expandedMonth: '',
+    expandedMonths: {},
   },
 
   onLoad() {
@@ -184,13 +189,14 @@ Page({
     const token = getToken();
     const user = getStoredUser();
     if (!token || !user || !user.role) {
-      wx.reLaunch({ url: '/pages/login/index' });
+      routeToLogin('silentChecked=1&skipSilent=1&tab=password');
       return;
     }
 
     this._userEdited = false;
     this._draftRestoredOnce = false;
     this._draftTimer = null;
+    this._prevSalary = null;
 
     this.setData({ user });
 
@@ -208,10 +214,79 @@ Page({
 
   onShow() {
     hideHomeButton();
+    const token = getToken();
     const latestUser = getStoredUser();
-    if (latestUser) {
-      this.setData({ user: latestUser });
+    if (!token || !latestUser || !latestUser.role) {
+      routeToLogin('silentChecked=1&skipSilent=1&tab=password');
+      return;
     }
+    if (latestUser.role !== 'ENTERPRISE') {
+      routeByUserRole(latestUser);
+      return;
+    }
+    if (this._sessionCleared) {
+      this._restoreForNewSession(latestUser);
+      return;
+    }
+    this.setData({ user: latestUser });
+  },
+
+  _onSessionCleared() {
+    this._sessionCleared = true;
+    this._userEdited = false;
+    this._draftRestoredOnce = false;
+    this._prevSalary = null;
+    if (this._draftTimer) {
+      clearTimeout(this._draftTimer);
+      this._draftTimer = null;
+    }
+    this.setData({
+      loading: true,
+      hasLoadedOnce: false,
+      loadError: '',
+      user: {},
+      company: null,
+      history: [],
+      expandedMonths: {},
+    });
+  },
+
+  _restoreForNewSession(nextUser) {
+    const user = nextUser || getStoredUser() || {};
+    this._sessionCleared = false;
+    this._userEdited = false;
+    this._draftRestoredOnce = false;
+    this._prevSalary = null;
+    this.setData({
+      activeTab: 'report',
+      loading: true,
+      hasLoadedOnce: false,
+      loadError: '',
+      alreadySubmitted: false,
+      justSubmitted: false,
+      user,
+      company: null,
+      history: [],
+      expandedMonths: {},
+      recruitedNew: '',
+      resignedTotal: '',
+      shortageGeneral: '',
+      shortageTech: '',
+      shortageMgmt: '',
+      plannedRecruitment: '',
+      salaryGeneral: '',
+      salaryTech: '',
+      salaryMgmt: '',
+      focusField: '',
+    });
+    const cached = getCache(REPORT_CACHE_KEY);
+    if (cached && cached.data) {
+      this.applyServerData(cached.data, {
+        fromCache: true,
+        timeLabel: cached.timeLabel || '',
+      });
+    }
+    this.loadReportContext({ silent: Boolean(cached && cached.data) });
   },
 
   onUnload() {
@@ -370,6 +445,23 @@ Page({
       updatedAtLabel: (latestHistory && latestHistory.updatedAtLabel) || '',
     };
 
+    const prevSalSource =
+      history.find(
+        (h) =>
+          h.reportMonth !== reportMonth &&
+          (h.salaryGeneral > 0 || h.salaryTech > 0 || h.salaryMgmt > 0)
+      ) || null;
+    this._prevSalary = prevSalSource
+      ? {
+          salaryGeneral:
+            prevSalSource.salaryGeneral > 0 ? String(prevSalSource.salaryGeneral) : '',
+          salaryTech:
+            prevSalSource.salaryTech > 0 ? String(prevSalSource.salaryTech) : '',
+          salaryMgmt:
+            prevSalSource.salaryMgmt > 0 ? String(prevSalSource.salaryMgmt) : '',
+        }
+      : null;
+
     const nextState = {
       loading: false,
       hasLoadedOnce: true,
@@ -388,6 +480,7 @@ Page({
       rejectReason,
       receipt,
       history,
+      hasPrevSalary: Boolean(this._prevSalary),
     };
 
     const draftKey = getDraftKey(company.id, reportMonth);
@@ -436,12 +529,13 @@ Page({
       } else if (fv) {
         Object.assign(nextState, {
           manualBase: hasHistoricalBase ? String(baseEmployees) : '',
-          recruitedNew: String(fv.recruitedNew ?? ''),
-          resignedTotal: String(fv.resignedTotal ?? ''),
-          shortageGeneral: String(fv.shortageGeneral ?? ''),
-          shortageTech: String(fv.shortageTech ?? ''),
-          shortageMgmt: String(fv.shortageMgmt ?? ''),
-          plannedRecruitment: String(fv.plannedRecruitment ?? ''),
+          recruitedNew: fv.recruitedNew != null ? String(fv.recruitedNew) : '',
+          resignedTotal: fv.resignedTotal != null ? String(fv.resignedTotal) : '',
+          shortageGeneral: fv.shortageGeneral != null ? String(fv.shortageGeneral) : '',
+          shortageTech: fv.shortageTech != null ? String(fv.shortageTech) : '',
+          shortageMgmt: fv.shortageMgmt != null ? String(fv.shortageMgmt) : '',
+          plannedRecruitment:
+            fv.plannedRecruitment != null ? String(fv.plannedRecruitment) : '',
           salaryGeneral: fv.salaryGeneral ? String(fv.salaryGeneral) : '',
           salaryTech: fv.salaryTech ? String(fv.salaryTech) : '',
           salaryMgmt: fv.salaryMgmt ? String(fv.salaryMgmt) : '',
@@ -474,6 +568,44 @@ Page({
   retryLoad() {
     haptic('light');
     this.loadReportContext({ silent: false });
+  },
+
+  onCellTap(e) {
+    if (this.data.loading || this.data.alreadySubmitted) return;
+    const field =
+      e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.field;
+    if (!field || this.data.focusField === field) return;
+    this.setData({ focusField: field });
+  },
+
+  fillPrevSalary() {
+    if (!this._prevSalary || this.data.loading || this.data.alreadySubmitted) return;
+    haptic('light');
+    this._userEdited = true;
+    this.setData(
+      {
+        salaryGeneral: this._prevSalary.salaryGeneral,
+        salaryTech: this._prevSalary.salaryTech,
+        salaryMgmt: this._prevSalary.salaryMgmt,
+      },
+      () => {
+        this.recalculateTotals();
+        this.scheduleDraftSave();
+        wx.showToast({
+          title: '已填入上期参考月薪',
+          icon: 'none',
+          duration: 1500,
+        });
+      }
+    );
+  },
+
+  scrollToFlowCard() {
+    haptic('light');
+    wx.pageScrollTo({ scrollTop: 0, duration: 220 });
+    if (this.data.focusField !== 'resignedTotal') {
+      this.setData({ focusField: 'resignedTotal' });
+    }
   },
 
   onFieldInput(e) {
@@ -729,8 +861,12 @@ Page({
     const month = e.currentTarget.dataset.month;
     if (!month) return;
     haptic('light');
-    this.setData({
-      expandedMonth: this.data.expandedMonth === month ? '' : month,
-    });
+    const nextMap = Object.assign({}, this.data.expandedMonths || {});
+    if (nextMap[month]) {
+      delete nextMap[month];
+    } else {
+      nextMap[month] = true;
+    }
+    this.setData({ expandedMonths: nextMap });
   },
 });

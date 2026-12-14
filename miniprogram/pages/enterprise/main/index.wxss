@@ -106,6 +106,55 @@
   color: #0F172A;
 }
 
+.form-head-sub {
+  font-size: 24rpx;
+  color: #94A3B8;
+}
+
+.form-opt-tag {
+  padding: 2rpx 14rpx;
+  border-radius: 999rpx;
+  background-color: #F1F5F9;
+  color: #64748B;
+  font-size: 24rpx;
+  font-weight: 500;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+
+.prev-salary-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  height: 48rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  background-color: #EFF6FF;
+  border: 2rpx solid #BFDBFE;
+  color: #1D4ED8;
+  font-size: 24rpx;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+
+.ent-cell-input {
+  width: 196rpx;
+  height: 64rpx;
+  min-height: 64rpx;
+  padding: 0 18rpx;
+  border-radius: 14rpx;
+  background-color: #F1F5F9;
+  border: 2rpx solid transparent;
+  box-sizing: border-box;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.gov-cell-focus .ent-cell-input {
+  background-color: #EFF6FF;
+  border-color: #93C5FD;
+  color: #1E3A8A;
+}
+
 .base-readonly-num {
   font-size: 32rpx;
   font-weight: 700;
@@ -116,27 +165,27 @@
   background-color: #F8FAFC;
 }
 
+.computed-cell-error {
+  background-color: #FFF1F2;
+}
+
 .computed-total {
   font-size: 36rpx;
   font-weight: 700;
 }
 
-.shortage-subtotal-cell {
-  background-color: #FFFBEB;
-}
-
-.shortage-subtotal-label {
-  color: #92400E;
-}
-
 .shortage-subtotal-num {
   font-size: 36rpx;
   font-weight: 700;
+  color: #475569;
+}
+
+.shortage-subtotal-num-active {
   color: #D97706;
 }
 
 .salary-cell-input {
-  width: 260rpx;
+  width: 244rpx;
 }
 
 .form-inline-alert {
@@ -296,6 +345,11 @@
   font-weight: 600;
   color: #1D4ED8;
   flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.history-toggle-hover {
+  background-color: #DBEAFE;
 }
 
 .history-chevron {
@@ -332,6 +386,10 @@
   line-height: 1.25;
 }
 
+.history-kpi-zero {
+  color: #475569;
+}
+
 .history-kpi-lab {
   margin-top: 6rpx;
   font-size: 24rpx;
@@ -359,14 +417,39 @@
 }
 
 .detail-label {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 25rpx;
   color: #64748B;
 }
 
 .detail-val {
+  white-space: nowrap;
   font-size: 26rpx;
   font-weight: 600;
   color: #0F172A;
+}
+
+.history-updated-foot {
+  margin-top: 14rpx;
+  padding-top: 14rpx;
+  border-top: 2rpx dashed #F1F5F9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.history-updated-label {
+  font-size: 24rpx;
+  color: #94A3B8;
+  white-space: nowrap;
+}
+
+.history-updated-val {
+  font-size: 24rpx;
+  color: #64748B;
+  white-space: nowrap;
 }
 
 .history-reject-box {
@@ -390,9 +473,19 @@
   color: #BE123C;
 }
 
-/* ---------- 底部吸附汇总操作栏补充 ---------- */
+/* ---------- 底部吸附汇总操作栏补充（紧凑单行） ---------- */
+.ent-action-bar {
+  min-height: 104rpx;
+  padding-top: 12rpx;
+  padding-bottom: 12rpx;
+  box-sizing: border-box;
+}
+
+.ent-action-err-tap {
+  padding: 6rpx 0;
+}
+
 .action-summary-line {
-  margin-top: 4rpx;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -400,36 +493,36 @@
 
 .action-summary-key {
   font-size: 25rpx;
-  color: #334155;
+  color: #475569;
 }
 
 .action-summary-num {
+  margin: 0 8rpx;
   font-size: 36rpx;
   font-weight: 700;
   color: #1E3A8A;
 }
 
-.action-summary-amber {
+.action-summary-shortage {
+  margin: 0 8rpx;
   font-size: 34rpx;
   font-weight: 700;
+  color: #475569;
+}
+
+.action-summary-amber {
   color: #D97706;
 }
 
 .action-err-title {
-  font-size: 28rpx;
+  font-size: 26rpx;
   font-weight: 700;
   color: #BE123C;
 }
 
-.action-err-sub {
-  margin-top: 4rpx;
-  font-size: 24rpx;
-  color: #E11D48;
-}
-
 .action-submit-btn {
-  min-width: 220rpx;
-  height: 84rpx;
+  min-width: 212rpx;
+  height: 76rpx;
   font-size: 28rpx;
 }
 

@@ -1,4 +1,13 @@
-const { request, getStoredUser, updateStoredUser, haptic, hideHomeButton } = require('../../../utils/request');
+const {
+  request,
+  getToken,
+  getStoredUser,
+  updateStoredUser,
+  routeToLogin,
+  routeByUserRole,
+  haptic,
+  hideHomeButton,
+} = require('../../../utils/request');
 const { getCache, setCache, touchCache, getUserScope } = require('../../../utils/cache');
 const { buildWatermarkStyle } = require('../../../utils/watermark');
 const { buildGovTabs } = require('../../../utils/tab-icons');
@@ -51,9 +60,15 @@ function getTabsForUser(canAdmin) {
 Page({
   data: {
     activeTab: 'brief',
+    mountedTabs: {
+      brief: true,
+      panorama: false,
+      report: false,
+      dispatch: false,
+    },
     panoramaSubTab: '',
     canAdmin: false,
-    tabs: [],
+    tabs: buildGovTabs(false),
     user: {},
     watermarkStyle: '',
     pendingReviewCount: 0,
@@ -82,8 +97,16 @@ Page({
       }
     }
 
+    const mountedTabs = {
+      brief: initialTab === 'brief',
+      panorama: initialTab === 'panorama',
+      report: initialTab === 'report',
+      dispatch: initialTab === 'dispatch',
+    };
+
     this.setData({
       activeTab: initialTab,
+      mountedTabs,
       canAdmin,
       tabs,
       user: cachedUser,
@@ -97,8 +120,23 @@ Page({
 
   onShow() {
     hideHomeButton();
-    this._pageVisible = true;
+    const token = getToken();
     const stored = getStoredUser();
+    if (!token || !stored || !stored.role) {
+      this._pageVisible = false;
+      routeToLogin('silentChecked=1&skipSilent=1&tab=password');
+      return;
+    }
+    if (stored.role === 'ENTERPRISE') {
+      this._pageVisible = false;
+      routeByUserRole(stored);
+      return;
+    }
+    this._pageVisible = true;
+    if (this._sessionCleared) {
+      this._restoreForNewSession(stored);
+      return;
+    }
     const nextScope = getUserScope();
     let userChanged = false;
 
@@ -136,6 +174,7 @@ Page({
     }
 
     if (!userChanged && this.data.activeTab === 'brief' && this._briefReady) {
+      this._scheduleWarmMountTabs();
       this._scheduleIdlePrefetch();
     }
   },
@@ -147,14 +186,94 @@ Page({
 
   onUnload() {
     this._pageVisible = false;
+    if (this._warmMountTimer) {
+      clearTimeout(this._warmMountTimer);
+      this._warmMountTimer = null;
+    }
     this._cancelIdlePrefetch({ invalidate: true });
+  },
+
+  _onSessionCleared() {
+    this._sessionCleared = true;
+    this._briefReady = false;
+    this._pageVisible = false;
+    if (this._warmMountTimer) {
+      clearTimeout(this._warmMountTimer);
+      this._warmMountTimer = null;
+    }
+    this._cancelIdlePrefetch({ invalidate: true });
+    this.setData({
+      mountedTabs: {
+        brief: false,
+        panorama: false,
+        report: false,
+        dispatch: false,
+      },
+      user: {},
+      watermarkStyle: '',
+      pendingReviewCount: 0,
+      pendingReviewBadge: '',
+      adminPendingCount: 0,
+    });
+  },
+
+  _restoreForNewSession(nextUser) {
+    const user = nextUser || getStoredUser() || {};
+    const canAdmin = isAdminUser(user);
+    this._sessionCleared = false;
+    this._briefReady = false;
+    this._userScope = getUserScope();
+    if (this._warmMountTimer) {
+      clearTimeout(this._warmMountTimer);
+      this._warmMountTimer = null;
+    }
+    this._cancelIdlePrefetch({ invalidate: true });
+    this._syncPageBg('brief');
+    this.setData({
+      activeTab: 'brief',
+      panoramaSubTab: '',
+      mountedTabs: {
+        brief: true,
+        panorama: false,
+        report: false,
+        dispatch: false,
+      },
+      canAdmin,
+      tabs: getTabsForUser(canAdmin),
+      user,
+      watermarkStyle: buildWatermarkStyle(user.username || ''),
+      pendingReviewCount: 0,
+      pendingReviewBadge: '',
+      adminPendingCount: 0,
+    });
   },
 
   onBriefReady() {
     this._briefReady = true;
     if (this._pageVisible && this.data.activeTab === 'brief') {
+      this._scheduleWarmMountTabs();
       this._scheduleIdlePrefetch();
     }
+  },
+
+  _scheduleWarmMountTabs() {
+    if (this._warmMountTimer) return;
+    const mt = this.data.mountedTabs || {};
+    const needDispatch = Boolean(this.data.canAdmin) && !mt.dispatch;
+    if (mt.panorama && mt.report && !needDispatch) return;
+
+    this._warmMountTimer = setTimeout(() => {
+      this._warmMountTimer = null;
+      if (!this._pageVisible) return;
+      const cur = this.data.mountedTabs || {};
+      const next = {
+        brief: true,
+        panorama: true,
+        report: true,
+        dispatch: Boolean(cur.dispatch || this.data.canAdmin),
+      };
+      this.setData({ mountedTabs: next });
+    }, 180);
   },
 
   _cancelIdlePrefetch(opts) {
@@ -316,13 +435,9 @@ Page({
         : rawTab;
     const subTab = detail.subTab || '';
     if (mapped === 'panorama' && subTab) {
-      if (this.data.panoramaSubTab === subTab) {
-        this.setData({ panoramaSubTab: '' }, () => {
-          this.setData({ panoramaSubTab: subTab });
-        });
-      } else {
-        this.setData({ panoramaSubTab: subTab });
-      }
+      this._subTabSeq = (this._subTabSeq || 0) + 1;
+      this.switchTab(mapped, `${subTab}::${this._subTabSeq}`);
+      return;
     }
     this.switchTab(mapped);
   },
@@ -339,16 +454,26 @@ Page({
     }
   },
 
-  switchTab(tab) {
+  switchTab(tab, nextPanoramaSubTab) {
     if (!tab || !TAB_TITLES[tab]) return;
     if (tab === 'dispatch' && !this.data.canAdmin) {
       tab = 'panorama';
     }
-    if (tab === this.data.activeTab) return;
+    if (tab === this.data.activeTab && !nextPanoramaSubTab) return;
 
     this._cancelIdlePrefetch();
     haptic('light');
-    this.setData({ activeTab: tab });
+    const patch = { activeTab: tab };
+    if (nextPanoramaSubTab) {
+      patch.panoramaSubTab = nextPanoramaSubTab;
+    }
+    const curMounted = this.data.mountedTabs || {};
+    if (!curMounted[tab]) {
+      const nextMounted = Object.assign({}, curMounted);
+      nextMounted[tab] = true;
+      patch.mountedTabs = nextMounted;
+    }
+    this.setData(patch);
     this._syncPageBg(tab);
     wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },

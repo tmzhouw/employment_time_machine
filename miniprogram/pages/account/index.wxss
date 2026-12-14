@@ -1,5 +1,5 @@
 .account-page {
   min-height: 100vh;
-  background-color: #F8FAFC;
+  background-color: #F5F7FA;
   box-sizing: border-box;
 }

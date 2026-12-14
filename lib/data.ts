@@ -1759,6 +1759,8 @@ export interface PaginatedEnterpriseResult {
         totalShortage: number;
         avgTurnover: number;
     };
+    facetedTownCounts?: Record<string, number>;
+    facetedIndustryCounts?: Record<string, number>;
 }
 
 /**
@@ -1771,45 +1773,64 @@ export async function queryPaginatedEnterprises(
     const safePageSize = Math.min(20, Math.max(10, Number(params.pageSize) || 20));
     const requestedPage = Math.max(1, Number(params.page) || 1);
 
-    let result = [...allCompanies];
+    const majorTownSet =
+        Array.isArray(params.majorTowns) && params.majorTowns.length > 0
+            ? new Set(params.majorTowns)
+            : null;
+    const kw = params.search && params.search.trim() ? params.search.trim().toLowerCase() : '';
+    const hasIndustry = Boolean(params.industry && params.industry !== '全部');
+    const hasTown = Boolean(params.town && params.town !== '全部');
+    const hasScale = Boolean(params.scale && params.scale !== '全部');
+    const hasShortage = Boolean(params.shortage && params.shortage !== '全部');
+    const [scaleMin, scaleMax] =
+        params.scale === '< 100人'
+            ? [0, 100]
+            : params.scale === '100-500人'
+              ? [100, 500]
+              : [500, Infinity];
 
-    if (params.industry && params.industry !== '全部') {
-        result = result.filter((c) => c.industry === params.industry);
-    }
+    const facetedTownCounts: Record<string, number> = {};
+    const facetedIndustryCounts: Record<string, number> = {};
+    const result: typeof allCompanies = [];
 
-    if (params.town && params.town !== '全部') {
-        if (params.town === '其他' && Array.isArray(params.majorTowns) && params.majorTowns.length > 0) {
-            result = result.filter(
-                (c) => c.town === '其他' || !params.majorTowns!.includes(c.town)
-            );
-        } else {
-            result = result.filter((c) => c.town === params.town);
+    for (const c of allCompanies) {
+        if (hasScale && (c.employees < scaleMin || c.employees >= scaleMax)) {
+            continue;
         }
-    }
-
-    if (params.scale && params.scale !== '全部') {
-        const [min, max] =
-            params.scale === '< 100人'
-                ? [0, 100]
-                : params.scale === '100-500人'
-                  ? [100, 500]
-                  : [500, Infinity];
-        result = result.filter((c) => c.employees >= min && c.employees < max);
-    }
-
-    if (params.shortage && params.shortage !== '全部') {
-        result = result.filter((c) => {
+        if (hasShortage) {
             const shortageRate = c.employees > 0 ? (c.shortage / c.employees) * 100 : 0;
-            if (params.shortage === '轻度 (<5%)') return shortageRate < 5;
-            if (params.shortage === '中度 (5-15%)') return shortageRate >= 5 && shortageRate < 15;
-            if (params.shortage === '严重 (>15%)') return shortageRate >= 15;
-            return true;
-        });
-    }
+            if (params.shortage === '轻度 (<5%)' && shortageRate >= 5) continue;
+            if (params.shortage === '中度 (5-15%)' && (shortageRate < 5 || shortageRate >= 15)) {
+                continue;
+            }
+            if (params.shortage === '严重 (>15%)' && shortageRate < 15) continue;
+        }
+        if (kw && !(c.name || '').toLowerCase().includes(kw)) {
+            continue;
+        }
 
-    if (params.search && params.search.trim()) {
-        const kw = params.search.trim().toLowerCase();
-        result = result.filter((c) => (c.name || '').toLowerCase().includes(kw));
+        const townBucket = majorTownSet
+            ? !c.town || c.town === '其他' || !majorTownSet.has(c.town)
+                ? '其他'
+                : c.town
+            : c.town || '其他';
+
+        const passInd = !hasIndustry || c.industry === params.industry;
+        const passTown =
+            !hasTown ||
+            (params.town === '其他' && majorTownSet
+                ? townBucket === '其他'
+                : (c.town || '其他') === params.town);
+
+        if (passInd) {
+            facetedTownCounts[townBucket] = (facetedTownCounts[townBucket] || 0) + 1;
+        }
+        if (passTown && c.industry) {
+            facetedIndustryCounts[c.industry] = (facetedIndustryCounts[c.industry] || 0) + 1;
+        }
+        if (passInd && passTown) {
+            result.push(c);
+        }
     }
 
     const totalCompanies = result.length;
@@ -1868,6 +1889,8 @@ export async function queryPaginatedEnterprises(
             totalShortage,
             avgTurnover,
         },
+        facetedTownCounts,
+        facetedIndustryCounts,
     };
 }
 // ============================================================================

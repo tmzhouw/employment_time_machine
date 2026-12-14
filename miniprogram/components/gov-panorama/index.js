@@ -7,13 +7,7 @@ const { getNavMetrics } = require('../../utils/nav');
 const MAX_TRENDS_LINE_CACHE = 96;
 const _trendsLineSvgCache = new Map();
 
-const DEFAULT_NAV = {
-  statusBarHeight: 44,
-  navTop: 48,
-  navHeight: 32,
-  navBottom: 80,
-  rightSafePx: 104,
-};
+const DEFAULT_NAV = getNavMetrics();
 
 const USER_ICON =
   tabIcons.USER_ICON_WHITE ||
@@ -48,6 +42,14 @@ function fmtNum(val) {
   const num = Number(val);
   if (!Number.isFinite(num)) return '0';
   return Math.round(num).toLocaleString ? Math.round(num).toLocaleString('en-US') : String(Math.round(num));
+}
+
+function pickDef() {
+  for (let i = 0; i < arguments.length; i += 1) {
+    const v = arguments[i];
+    if (v !== undefined && v !== null) return v;
+  }
+  return 0;
 }
 
 function fmtPct(val, digits) {
@@ -107,10 +109,10 @@ function normalizeMultiPoints(rawMulti) {
     const match = month.match(/^(\d{4})-(\d{1,2})/);
     const shortM = match ? `${match[1].slice(2)}/${String(Number(match[2])).padStart(2, '0')}` : String((pt && pt.monthLabel) || month);
     const fullM = (pt && pt.monthLabel) || (match ? `${match[1]}年${Number(match[2])}月` : month);
-    const emp = Number(pt && (pt.employees ?? pt.totalEmployees ?? pt.total)) || 0;
-    const sh = Number(pt && (pt.shortage ?? pt.shortageCount)) || 0;
-    const rec = Number(pt && (pt.recruited ?? pt.recruitedNew)) || 0;
-    const res = Number(pt && (pt.resigned ?? pt.resignedTotal)) || 0;
+    const emp = Number(pt && pickDef(pt.employees, pt.totalEmployees, pt.total)) || 0;
+    const sh = Number(pt && pickDef(pt.shortage, pt.shortageCount)) || 0;
+    const rec = Number(pt && pickDef(pt.recruited, pt.recruitedNew)) || 0;
+    const res = Number(pt && pickDef(pt.resigned, pt.resignedTotal)) || 0;
     return {
       month,
       shortLabel: shortM,
@@ -214,10 +216,10 @@ function buildTrendsView(payload, metricKey, highlightIndex) {
   }
 
   const yearRows = yearList.map((row) => {
-    const avgEmp = Number(row.avgEmployees ?? row.employees ?? 0) || 0;
-    const avgSh = Number(row.avgShortage ?? row.shortage ?? 0) || 0;
-    const rec = Number(row.totalRecruited ?? row.recruited ?? 0) || 0;
-    const res = Number(row.totalResigned ?? row.resigned ?? 0) || 0;
+    const avgEmp = Number(pickDef(row.avgEmployees, row.employees, 0)) || 0;
+    const avgSh = Number(pickDef(row.avgShortage, row.shortage, 0)) || 0;
+    const rec = Number(pickDef(row.totalRecruited, row.recruited, 0)) || 0;
+    const res = Number(pickDef(row.totalResigned, row.resigned, 0)) || 0;
     const net = row.netGrowth !== undefined && row.netGrowth !== null ? Number(row.netGrowth) : rec - res;
     const hasGrowth = row.growthRate !== null && row.growthRate !== undefined && Number.isFinite(Number(row.growthRate));
     const growthNum = hasGrowth ? Number(row.growthRate) : null;
@@ -248,13 +250,13 @@ function buildTrendsView(payload, metricKey, highlightIndex) {
               name: '新招人数',
               color: '#10B981',
               type: 'bar',
-              data: recentQuarters.map((q) => Number(q.recruited ?? q.newHires ?? 0) || 0),
+              data: recentQuarters.map((q) => Number(pickDef(q.recruited, q.newHires, 0)) || 0),
             },
             {
               name: '流失人数',
               color: '#EF4444',
               type: 'bar',
-              data: recentQuarters.map((q) => Number(q.resigned ?? q.attrition ?? 0) || 0),
+              data: recentQuarters.map((q) => Number(pickDef(q.resigned, q.attrition, 0)) || 0),
             },
           ],
           rightSeries: [
@@ -262,7 +264,7 @@ function buildTrendsView(payload, metricKey, highlightIndex) {
               name: '平均缺工',
               color: '#F59E0B',
               type: 'line',
-              data: recentQuarters.map((q) => Number(q.avgShortage ?? q.shortage ?? 0) || 0),
+              data: recentQuarters.map((q) => Number(pickDef(q.avgShortage, q.shortage, 0)) || 0),
             },
           ],
           height: 245,
@@ -294,12 +296,12 @@ function buildTrendsView(payload, metricKey, highlightIndex) {
             {
               name: '月均新招',
               color: '#10B981',
-              data: rawSeasonal.map((s) => Math.round(Number(s.avgRecruited ?? s.recruited ?? 0) || 0)),
+              data: rawSeasonal.map((s) => Math.round(Number(pickDef(s.avgRecruited, s.recruited, 0)) || 0)),
             },
             {
               name: '月均流失',
               color: '#F43F5E',
-              data: rawSeasonal.map((s) => Math.round(Number(s.avgResigned ?? s.resigned ?? 0) || 0)),
+              data: rawSeasonal.map((s) => Math.round(Number(pickDef(s.avgResigned, s.resigned, 0)) || 0)),
             },
           ],
           height: 230,
@@ -506,9 +508,9 @@ function buildGeoView(payload, sortBy, rankMetric, showAllTiles) {
   const rawSum = data.summary || {};
 
   const rows = rawTowns.map((t) => {
-    const emp = Number(t.totalEmployees ?? t.employees ?? 0) || 0;
-    const sh = Number(t.shortageCount ?? t.shortage ?? 0) || 0;
-    const comp = Number(t.companyCount ?? t.companies ?? 0) || 0;
+    const emp = Number(pickDef(t.totalEmployees, t.employees, 0)) || 0;
+    const sh = Number(pickDef(t.shortageCount, t.shortage, 0)) || 0;
+    const comp = Number(pickDef(t.companyCount, t.companies, 0)) || 0;
     const shRate =
       t.shortageRate !== undefined && t.shortageRate !== null
         ? Number(t.shortageRate)
@@ -572,11 +574,11 @@ function buildGeoView(payload, sortBy, rankMetric, showAllTiles) {
         totalShortageFormatted: fmtNum(totalShortage),
         maxShortageName: (maxShortageTown && maxShortageTown.name) || '—',
         maxShortageSub: maxShortageTown
-          ? `${fmtNum(maxShortageTown.shortageCount ?? maxShortageTown.shortage ?? 0)} 人缺口`
+          ? `${fmtNum(pickDef(maxShortageTown.shortageCount, maxShortageTown.shortage, 0))} 人缺口`
           : '—',
         maxCompanyName: (maxCompanyTown && maxCompanyTown.name) || '—',
         maxCompanySub: maxCompanyTown
-          ? `${fmtNum(maxCompanyTown.companyCount ?? maxCompanyTown.companies ?? 0)} 家企业`
+          ? `${fmtNum(pickDef(maxCompanyTown.companyCount, maxCompanyTown.companies, 0))} 家企业`
           : '—',
       },
       rankChartUri: buildGeoRankChartUri(rows, rankMetric || 'employees'),
@@ -678,14 +680,14 @@ function buildIndustryView(payload, rankMetric, pickedRadarNames, showAllTiles) 
   const rawSum = data.summary || {};
 
   const rows = rawList.map((ind) => {
-    const emp = Number(ind.totalEmployees ?? ind.employees ?? 0) || 0;
-    const sh = Number(ind.shortageCount ?? ind.shortage ?? 0) || 0;
-    const comp = Number(ind.companyCount ?? ind.companies ?? 0) || 0;
-    const rec = Number(ind.totalRecruited ?? ind.recruited ?? ind.plannedRecruitment ?? 0) || 0;
+    const emp = Number(pickDef(ind.totalEmployees, ind.employees, 0)) || 0;
+    const sh = Number(pickDef(ind.shortageCount, ind.shortage, 0)) || 0;
+    const comp = Number(pickDef(ind.companyCount, ind.companies, 0)) || 0;
+    const rec = Number(pickDef(ind.totalRecruited, ind.recruited, ind.plannedRecruitment, 0)) || 0;
     const shRate = Number(ind.shortageRate) || (emp > 0 ? (sh / emp) * 100 : 0);
     const turnRate = Number(ind.turnoverRate) || 0;
     const avgCompanySize =
-      Number(ind.avgCompanySize ?? ind.avgEmployeesPerCompany) || (comp > 0 ? Math.round(emp / comp) : 0);
+      Number(pickDef(ind.avgCompanySize, ind.avgEmployeesPerCompany)) || (comp > 0 ? Math.round(emp / comp) : 0);
 
     // 行业流失率三档预警：>10% danger / >=5% warn / <5% calm
     let riskLevel = 'calm';
@@ -846,21 +848,21 @@ function buildTalentView(payload) {
               name: '普工月薪',
               color: '#3B82F6',
               data: salarySlice.map((it) =>
-                Math.round(Number(it.generalAvg ?? it.general ?? it.salaryGeneral ?? 0) || 0)
+                Math.round(Number(pickDef(it.generalAvg, it.general, it.salaryGeneral, 0)) || 0)
               ),
             },
             {
               name: '技工月薪',
               color: '#0EA5E9',
               data: salarySlice.map((it) =>
-                Math.round(Number(it.techAvg ?? it.tech ?? it.salaryTech ?? 0) || 0)
+                Math.round(Number(pickDef(it.techAvg, it.tech, it.salaryTech, 0)) || 0)
               ),
             },
             {
               name: '管理月薪',
               color: '#F59E0B',
               data: salarySlice.map((it) =>
-                Math.round(Number(it.mgmtAvg ?? it.mgmt ?? it.salaryMgmt ?? 0) || 0)
+                Math.round(Number(pickDef(it.mgmtAvg, it.mgmt, it.salaryMgmt, 0)) || 0)
               ),
             },
           ],
@@ -875,7 +877,7 @@ function buildTalentView(payload) {
     rawPlanned.length > 0
       ? callChart('buildHorizontalBarChart', {
           items: rawPlanned.map((it) => {
-            const val = Number(it.plannedRecruitment ?? it.planned ?? it.value ?? 0) || 0;
+            const val = Number(pickDef(it.plannedRecruitment, it.planned, it.value, 0)) || 0;
             return {
               label: shortLabel(it.name, 8),
               value: val,
@@ -990,14 +992,14 @@ function buildComparisonView(payload, searchKeyword, poolExpanded) {
   const visiblePills = needFold && !poolExpanded ? fullPills.slice(0, 10) : fullPills;
 
   const tableRows = rawResults.map((r, idx) => {
-    const emp = Number(r.totalEmployees ?? r.employees ?? 0) || 0;
-    const comp = Number(r.companyCount ?? r.companies ?? 0) || 0;
-    const sh = Number(r.shortageCount ?? r.shortage ?? 0) || 0;
+    const emp = Number(pickDef(r.totalEmployees, r.employees, 0)) || 0;
+    const comp = Number(pickDef(r.companyCount, r.companies, 0)) || 0;
+    const sh = Number(pickDef(r.shortageCount, r.shortage, 0)) || 0;
     const shRate = Number(r.shortageRate) || (emp > 0 ? (sh / emp) * 100 : 0);
     const turnRate = Number(r.turnoverRate) || 0;
-    const growth = Number(r.annualGrowthRate ?? r.yearGrowthRate ?? 0) || 0;
-    const rec = Number(r.totalRecruited ?? 0) || 0;
-    const res = Number(r.totalResigned ?? 0) || 0;
+    const growth = Number(pickDef(r.annualGrowthRate, r.yearGrowthRate, 0)) || 0;
+    const rec = Number(pickDef(r.totalRecruited, 0)) || 0;
+    const res = Number(pickDef(r.totalResigned, 0)) || 0;
     const net = r.netGrowth !== undefined && r.netGrowth !== null ? Number(r.netGrowth) : rec - res;
 
     return {
@@ -1057,7 +1059,7 @@ function buildComparisonView(payload, searchKeyword, poolExpanded) {
     ms.forEach((pt) => {
       const key = String(pt.month || pt.monthLabel || '');
       if (key) {
-        map[key] = Number(pt.employees ?? pt.total ?? pt.totalEmployees ?? 0) || 0;
+        map[key] = Number(pickDef(pt.employees, pt.total, pt.totalEmployees, 0)) || 0;
       }
     });
     return {
@@ -1134,23 +1136,25 @@ function buildDetailSheetView(type, name, rawDetail) {
 
   const emp =
     Number(
-      d.avgMonthlyEmployees ??
-        d.totalEmployees ??
-        d.avgEmployees ??
-        d.employees ??
-        (latestTrend && latestTrend.employees) ??
+      pickDef(
+        d.avgMonthlyEmployees,
+        d.totalEmployees,
+        d.avgEmployees,
+        d.employees,
+        latestTrend && latestTrend.employees,
         0
+      )
     ) || 0;
-  const compCount = Number(d.companyCount ?? d.companies ?? 0) || 0;
-  const growth = Number(d.annualGrowthRate ?? d.yearGrowthRate ?? 0) || 0;
-  const rec = Number(d.totalRecruited ?? d.recruited ?? 0) || 0;
-  const res = Number(d.totalResigned ?? d.resigned ?? 0) || 0;
+  const compCount = Number(pickDef(d.companyCount, d.companies, 0)) || 0;
+  const growth = Number(pickDef(d.annualGrowthRate, d.yearGrowthRate, 0)) || 0;
+  const rec = Number(pickDef(d.totalRecruited, d.recruited, 0)) || 0;
+  const res = Number(pickDef(d.totalResigned, d.resigned, 0)) || 0;
 
   const trendSlice = rawTrend.length > 12 ? rawTrend.slice(rawTrend.length - 12) : rawTrend;
   let lastValidTrendIdx = trendSlice.length - 1;
   for (let i = trendSlice.length - 1; i >= 0; i -= 1) {
     const pt = trendSlice[i];
-    if (pt && Number(pt.employees ?? pt.total ?? 0) > 0) {
+    if (pt && Number(pickDef(pt.employees, pt.total, 0)) > 0) {
       lastValidTrendIdx = i;
       break;
     }
@@ -1168,7 +1172,7 @@ function buildDetailSheetView(type, name, rawDetail) {
               name: '在岗人数',
               color: type === 'town' ? '#059669' : '#2563EB',
               type: 'bar',
-              data: trendSlice.map((pt) => Number(pt.employees ?? pt.total ?? 0) || 0),
+              data: trendSlice.map((pt) => Number(pickDef(pt.employees, pt.total, 0)) || 0),
             },
           ],
           rightSeries: [
@@ -1176,13 +1180,13 @@ function buildDetailSheetView(type, name, rawDetail) {
               name: '当月新招',
               color: type === 'town' ? '#2563EB' : '#10B981',
               type: 'line',
-              data: trendSlice.map((pt) => Number(pt.recruited ?? 0) || 0),
+              data: trendSlice.map((pt) => Number(pickDef(pt.recruited, 0)) || 0),
             },
             {
               name: '当月流失',
               color: '#EF4444',
               type: 'line',
-              data: trendSlice.map((pt) => Number(pt.resigned ?? 0) || 0),
+              data: trendSlice.map((pt) => Number(pickDef(pt.resigned, 0)) || 0),
             },
           ],
           height: 230,
@@ -1209,7 +1213,7 @@ function buildDetailSheetView(type, name, rawDetail) {
             : []);
 
   const readBreakVal = (it) =>
-    Number((it && (it.avgEmployees ?? it.employees ?? it.value ?? it.count)) ?? 0) || 0;
+    Number(it ? pickDef(it.avgEmployees, it.employees, it.value, it.count, 0) : 0) || 0;
   const totalBreakVal = rawBreakdown.reduce((s, it) => s + readBreakVal(it), 0) || 1;
   const maxBreakVal = Math.max(...rawBreakdown.map(readBreakVal), 1);
 
@@ -1238,11 +1242,11 @@ function buildDetailSheetView(type, name, rawDetail) {
   const topCompanies = rawCompanies.slice(0, 8).map((c) => ({
     companyId: String(c.companyId || c.id || ''),
     name: String(c.name || c.companyName || '未命名企业'),
-    employeesFormatted: fmtNum(c.avgEmployees ?? c.employees ?? c.employeesTotal ?? 0),
-    recruitedFormatted: fmtNum(c.totalRecruited ?? c.recruited ?? 0),
-    resignedFormatted: fmtNum(c.totalResigned ?? c.resigned ?? 0),
-    shortage: Number(c.currentShortage ?? c.shortage ?? c.shortageTotal ?? 0) || 0,
-    shortageFormatted: fmtNum(c.currentShortage ?? c.shortage ?? c.shortageTotal ?? 0),
+    employeesFormatted: fmtNum(pickDef(c.avgEmployees, c.employees, c.employeesTotal, 0)),
+    recruitedFormatted: fmtNum(pickDef(c.totalRecruited, c.recruited, 0)),
+    resignedFormatted: fmtNum(pickDef(c.totalResigned, c.resigned, 0)),
+    shortage: Number(pickDef(c.currentShortage, c.shortage, c.shortageTotal, 0)) || 0,
+    shortageFormatted: fmtNum(pickDef(c.currentShortage, c.shortage, c.shortageTotal, 0)),
   }));
 
   return {
@@ -1272,7 +1276,7 @@ Component({
       type: Boolean,
       value: false,
       observer(isActive) {
-        if (isActive && this.data.subTab !== 'enterprise') {
+        if (isActive && this._attached && this.data.subTab !== 'enterprise') {
           this.ensureDimensionLoaded(this.data.subTab);
         }
       },
@@ -1299,7 +1303,8 @@ Component({
     targetSubTab: {
       type: String,
       value: '',
-      observer(nextTab) {
+      observer(rawNextTab) {
+        const nextTab = String(rawNextTab || '').split('::')[0];
         if (!nextTab) return;
         const valid = SUB_TABS.some((t) => t.key === nextTab);
         if (!valid) return;
@@ -1309,7 +1314,7 @@ Component({
           heroSubtitle: meta.subtitle,
           dimError: '',
         });
-        if (nextTab !== 'enterprise') {
+        if (this._attached && nextTab !== 'enterprise') {
           this.ensureDimensionLoaded(nextTab);
         }
       },
@@ -1365,10 +1370,11 @@ Component({
 
   lifetimes: {
     attached() {
-      this._memCache = {};
-      this._lastComparePayload = null;
-      this._reqSeq = 0;
-      this._sheetSeq = 0;
+      this._attached = true;
+      this._memCache = this._memCache || {};
+      this._lastComparePayload = this._lastComparePayload || null;
+      this._reqSeq = this._reqSeq || 0;
+      this._sheetSeq = this._sheetSeq || 0;
 
       const nav = typeof getNavMetrics === 'function' ? getNavMetrics() : DEFAULT_NAV;
       const initPatch = {
@@ -1376,12 +1382,21 @@ Component({
         navHeight: nav.navHeight,
         rightSafePx: nav.rightSafePx,
       };
-      if (this.data.targetSubTab && SUB_TABS.some((t) => t.key === this.data.targetSubTab)) {
-        const meta = SUB_TABS.find((t) => t.key === this.data.targetSubTab);
-        initPatch.subTab = this.data.targetSubTab;
+      const cleanTarget = String(this.data.targetSubTab || '').split('::')[0];
+      if (cleanTarget && SUB_TABS.some((t) => t.key === cleanTarget)) {
+        const meta = SUB_TABS.find((t) => t.key === cleanTarget);
+        initPatch.subTab = cleanTarget;
         initPatch.heroSubtitle = meta.subtitle;
       }
       this.setData(initPatch);
+
+      const nextSub = initPatch.subTab || this.data.subTab;
+      if (this.data.active && nextSub !== 'enterprise') {
+        this.ensureDimensionLoaded(nextSub);
+      }
+    },
+    detached() {
+      this._attached = false;
     },
   },
 

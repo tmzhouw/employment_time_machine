@@ -9,9 +9,9 @@ const MAX_TREND_SVG_CACHE = 96;
 const _trendSvgCache = new Map();
 
 const RANK_TABS = [
-  { key: 'shortage', label: '缺工红榜', tone: 'rose' },
-  { key: 'turnover', label: '流失预警', tone: 'amber' },
-  { key: 'growth', label: '增长榜', tone: 'emerald' },
+  { key: 'shortage', label: '缺工', tone: 'dark' },
+  { key: 'turnover', label: '流失', tone: 'dark' },
+  { key: 'growth', label: '增长', tone: 'emerald' },
 ];
 
 const TREND_MODES = [
@@ -20,8 +20,8 @@ const TREND_MODES = [
 ];
 
 const DIST_TABS = [
-  { key: 'industry', label: '重点产业' },
-  { key: 'town', label: '重点乡镇' },
+  { key: 'industry', label: '产业' },
+  { key: 'town', label: '乡镇' },
 ];
 
 function fmtNum(val) {
@@ -107,6 +107,10 @@ function splitMetricPair(label) {
   return { primary: str, secondary: '' };
 }
 
+function compactPeopleUnit(str) {
+  return String(str || '').replace(/\s+人$/, '人');
+}
+
 function normalizeRankingList(list, type) {
   if (!Array.isArray(list)) return [];
   return list.slice(0, 5).map((item, idx) => {
@@ -122,26 +126,38 @@ function normalizeRankingList(list, type) {
       const hasRaw =
         item.resigned !== undefined && item.resigned !== null;
       if (hasRaw) {
-        primaryMetric = `流失 ${fmtNum(item.resigned)} 人`;
+        primaryMetric = `流失 ${fmtNum(item.resigned)}人`;
       } else {
         const pair = splitMetricPair(item.metricLabel);
-        primaryMetric = pair.primary || '流失 0 人';
+        primaryMetric = compactPeopleUnit(pair.primary || '流失 0人');
       }
       if (item.recruited !== undefined && item.recruited !== null) {
-        secondaryMetric = `新招 +${fmtNum(item.recruited)} 人`;
-        secondaryTone = 'emerald';
+        secondaryMetric = `新招 +${fmtNum(item.recruited)}人`;
       } else {
         const pair = splitMetricPair(item.metricLabel);
         secondaryMetric = pair.secondary ? `占比 ${pair.secondary}` : '';
+        const pctVal = parseFloat(String(pair.secondary || ''));
+        if (isFinite(pctVal) && pctVal >= 15) {
+          secondaryTone = 'amber';
+        }
       }
     } else if (type === 'shortage') {
       const pair = splitMetricPair(item.metricLabel);
-      primaryMetric =
-        pair.primary || `急缺 ${fmtNum(item.shortage || 0)} 人`;
+      primaryMetric = compactPeopleUnit(
+        pair.primary || `急缺 ${fmtNum(item.shortage || 0)}人`
+      );
       secondaryMetric = pair.secondary ? `缺工率 ${pair.secondary}` : '';
+      const pctVal = parseFloat(String(pair.secondary || ''));
+      if (isFinite(pctVal) && pctVal >= 10) {
+        secondaryTone = 'amber';
+      }
     } else {
       const pair = splitMetricPair(item.metricLabel);
-      primaryMetric = pair.primary || fmtSigned(item.netGrowth || 0) + ' 人';
+      const rawPri = compactPeopleUnit(
+        pair.primary || fmtSigned(item.netGrowth || 0) + '人'
+      );
+      primaryMetric =
+        rawPri.indexOf('净增') === 0 ? rawPri : `净增 ${rawPri}`;
       secondaryMetric = pair.secondary || '';
     }
 
@@ -281,6 +297,8 @@ function buildFilterCacheKey(year, town) {
   return `${DEFAULT_CACHE_KEY}_${year || 'default'}_${town || 'all'}`;
 }
 
+const INITIAL_NAV = getNavMetrics();
+
 Component({
   options: {
     styleIsolation: 'apply-shared',
@@ -294,9 +312,9 @@ Component({
   },
 
   data: {
-    navTop: 48,
-    navHeight: 32,
-    rightSafePx: 104,
+    navTop: INITIAL_NAV.navTop,
+    navHeight: INITIAL_NAV.navHeight,
+    rightSafePx: INITIAL_NAV.rightSafePx,
     userIcon: USER_ICON_WHITE || '',
     loading: true,
     refreshing: false,
@@ -312,10 +330,10 @@ Component({
     defaultYear: '',
     activeYear: '',
     townOptions: ['全部'],
-    townLabels: ['全市乡镇'],
+    townLabels: ['全市'],
     townIndex: 0,
     activeTown: '全部',
-    activeTownLabel: '全市乡镇',
+    activeTownLabel: '全市',
     townLocked: false,
     canResetFilter: false,
 
@@ -339,7 +357,7 @@ Component({
 
     rankTabs: RANK_TABS,
     activeRankTab: 'shortage',
-    activeRankTone: 'rose',
+    activeRankTone: 'dark',
     rankings: {
       shortage: [],
       turnover: [],
@@ -362,12 +380,26 @@ Component({
       this._briefReadyEmitted = false;
       const nav = getNavMetrics();
       const cachedUser = getStoredUser() || {};
-      this.setData({
-        navTop: nav.navTop,
-        navHeight: nav.navHeight,
-        rightSafePx: nav.rightSafePx,
+      const isTownAdmin = cachedUser.role === 'TOWN_ADMIN' && Boolean(cachedUser.town);
+      const initPatch = {
         user: cachedUser,
-      });
+      };
+      if (
+        nav.navTop !== this.data.navTop ||
+        nav.navHeight !== this.data.navHeight ||
+        nav.rightSafePx !== this.data.rightSafePx
+      ) {
+        initPatch.navTop = nav.navTop;
+        initPatch.navHeight = nav.navHeight;
+        initPatch.rightSafePx = nav.rightSafePx;
+      }
+      if (isTownAdmin) {
+        initPatch.scopeLabel = cachedUser.town;
+        initPatch.activeTown = cachedUser.town;
+        initPatch.activeTownLabel = cachedUser.town;
+        initPatch.townLocked = true;
+      }
+      this.setData(initPatch);
 
       const cached = getCache(DEFAULT_CACHE_KEY);
       if (cached && cached.data) {
@@ -450,7 +482,7 @@ Component({
       this.setData({
         townIndex: idx,
         activeTown: nextTown,
-        activeTownLabel: labels[idx] || (nextTown === '全部' ? '全市乡镇' : nextTown),
+        activeTownLabel: labels[idx] || (nextTown === '全部' ? '全市' : nextTown),
         canResetFilter,
       });
 
@@ -478,7 +510,7 @@ Component({
         activeTown: targetTown,
         activeTownLabel: this.data.townLocked
           ? this.data.activeTownLabel
-          : (this.data.townLabels && this.data.townLabels[0]) || '全市乡镇',
+          : (this.data.townLabels && this.data.townLabels[0]) || '全市',
         canResetFilter: false,
       });
 
@@ -625,21 +657,28 @@ Component({
         townOptions = ['全部'].concat(townOptions);
       }
 
-      const townLabels = townOptions.map((t) => {
-        if (t === '全部') {
-          const totalC = townCounts['全部'] || (data.kpis && data.kpis.totalEnterprises);
-          return totalC ? `全市乡镇（${totalC}家）` : '全市乡镇';
-        }
-        const cnt = townCounts[t];
-        return cnt !== undefined && cnt !== null ? `${t}（${cnt}家）` : t;
-      });
-
+      const summedTownTotal = Object.keys(townCounts).reduce((acc, key) => {
+        if (key === '全部') return acc;
+        return acc + (Number(townCounts[key]) || 0);
+      }, 0);
       const activeTown = fm.activeTown
         ? String(fm.activeTown)
         : this.data.activeTown || townOptions[0] || '全部';
+
+      const townLabels = townOptions.map((t) => {
+        if (t === '全部') {
+          const totalC =
+            townCounts['全部'] ||
+            summedTownTotal ||
+            (activeTown === '全部' && data.kpis ? data.kpis.totalEnterprises : 0);
+          return totalC ? `全市 · ${totalC}家` : '全市';
+        }
+        const cnt = townCounts[t];
+        return cnt !== undefined && cnt !== null ? `${t} · ${cnt}家` : t;
+      });
       const townIndex = Math.max(0, townOptions.indexOf(activeTown));
       const activeTownLabel =
-        townLabels[townIndex] || (activeTown === '全部' ? '全市乡镇' : activeTown);
+        townLabels[townIndex] || (activeTown === '全部' ? '全市' : activeTown);
       const canResetFilter =
         (Boolean(defaultYear) && activeYear !== defaultYear) ||
         (!townLocked && activeTown !== '全部');
@@ -651,13 +690,15 @@ Component({
             totalEnterprisesFmt: fmtNum(rawKpis.totalEnterprises),
             avgEmploymentFormatted:
               rawKpis.avgEmploymentFormatted || fmtNum(rawKpis.avgEmployment),
+            hasShortage: (Number(rawKpis.shortageCount) || 0) > 0,
             shortageCountFormatted:
               rawKpis.shortageCountFormatted ||
               (rawKpis.shortageCount !== undefined && rawKpis.shortageCount !== null
                 ? fmtNum(rawKpis.shortageCount)
-                : ''),
+                : '0'),
             shortageRate: rawKpis.shortageRate || '0.0%',
             growthRate: rawKpis.growthRate || '—',
+            hasGrowthRate: Boolean(rawKpis.growthRate && rawKpis.growthRate !== '—'),
             growthPositive: rawKpis.growthPositive !== false,
             recruitedFormatted:
               rawKpis.recruitedFormatted || fmtNum(rawKpis.cumulativeRecruited),
@@ -733,40 +774,48 @@ Component({
       };
       const curTab = this.data.activeRankTab || 'shortage';
 
-      // Compact TOP 5 Industry Bars (aligned with Web BarChartSection)
+      // Compact TOP 5 Industry Bars（严格按在岗人数从高到低排序）
       const rawInds = Array.isArray(data.industryStats) ? data.industryStats : [];
-      const top5Inds = rawInds.slice(0, 5);
+      const top5Inds = rawInds
+        .slice()
+        .sort((a, b) => (Number(b.employees) || 0) - (Number(a.employees) || 0))
+        .slice(0, 5);
       const maxIndEmp = top5Inds.reduce((m, item) => Math.max(m, Number(item.employees) || 0), 0);
       const topIndustryBars = top5Inds.map((item, idx) => {
         const emp = Number(item.employees) || 0;
         const sh = Number(item.shortage) || 0;
+        const shRate = emp + sh > 0 ? sh / (emp + sh) : 0;
         return {
           rank: idx + 1,
           isTop3: idx < 3,
           name: item.name || '未分类',
-          subTag: item.policyTag || `${Number(item.enterprises) || 0}家`,
           employeesFmt: fmtNum(emp),
           shortage: sh,
           shortageFmt: fmtNum(sh),
+          shortageHigh: sh > 0 && shRate >= 0.02,
           barPct: maxIndEmp > 0 && emp > 0 ? Math.max(8, Math.round((emp / maxIndEmp) * 100)) : 0,
         };
       });
 
-      // Compact TOP 5 Town Bars
+      // Compact TOP 5 Town Bars（严格按在岗人数从高到低排序）
       const rawTowns = Array.isArray(data.townStats) ? data.townStats : [];
-      const top5Towns = rawTowns.slice(0, 5);
+      const top5Towns = rawTowns
+        .slice()
+        .sort((a, b) => (Number(b.employees) || 0) - (Number(a.employees) || 0))
+        .slice(0, 5);
       const maxTownEmp = top5Towns.reduce((m, item) => Math.max(m, Number(item.employees) || 0), 0);
       const topTownBars = top5Towns.map((item, idx) => {
         const emp = Number(item.employees) || 0;
         const sh = Number(item.shortage) || 0;
+        const shRate = emp + sh > 0 ? sh / (emp + sh) : 0;
         return {
           rank: idx + 1,
           isTop3: idx < 3,
           name: item.name || '未分类',
-          subTag: `${Number(item.enterprises) || 0}家`,
           employeesFmt: fmtNum(emp),
           shortage: sh,
           shortageFmt: fmtNum(sh),
+          shortageHigh: sh > 0 && shRate >= 0.02,
           barPct: maxTownEmp > 0 && emp > 0 ? Math.max(8, Math.round((emp / maxTownEmp) * 100)) : 0,
         };
       });

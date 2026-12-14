@@ -1,117 +1,262 @@
-.account-panel {
+.acct-page {
   min-height: 100vh;
-  background-color: #F8FAFC;
+  background-color: #F5F7FA;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24rpx 28rpx;
+  padding-bottom: calc(36rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(36rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
 }
 
-.account-hero {
-  padding-bottom: 76rpx;
+.acct-main {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
 }
 
-.account-profile-row {
+.acct-card {
+  background-color: #FFFFFF;
+  border: 2rpx solid #E8EDF4;
+  border-radius: 28rpx;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* ---------- 1. 融合名片卡 ---------- */
+.acct-profile-card {
+  padding: 32rpx 30rpx 26rpx;
+}
+
+.acct-profile-top {
   display: flex;
   align-items: center;
   gap: 24rpx;
 }
 
-.account-avatar {
-  width: 104rpx;
-  height: 104rpx;
-  border-radius: 30rpx;
-  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
-  border: 4rpx solid rgba(255, 255, 255, 0.25);
+.acct-avatar {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 26rpx;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
   color: #FFFFFF;
-  font-size: 42rpx;
+  font-size: 40rpx;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 8rpx 20rpx rgba(15, 23, 42, 0.2);
+  box-shadow: 0 8rpx 20rpx rgba(30, 58, 138, 0.18);
 }
 
-.account-profile-info {
+.acct-profile-info {
   flex: 1;
   min-width: 0;
 }
 
-.account-name-row {
+.acct-org-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acct-meta-row {
+  margin-top: 10rpx;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 14rpx;
+  gap: 12rpx;
+  min-width: 0;
 }
 
-.account-username {
-  font-size: 36rpx;
-  line-height: 1.25;
+.acct-role-pill {
+  flex-shrink: 0;
+  padding: 4rpx 14rpx;
+  border-radius: 10rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  box-sizing: border-box;
 }
 
-.account-role-badge {
+.acct-role-ent {
+  background-color: #ECFDF5;
+  color: #059669;
+}
+
+.acct-role-super {
+  background-color: #FEF3C7;
+  color: #B45309;
+}
+
+.acct-role-gov {
+  background-color: #EFF6FF;
+  color: #1D4ED8;
+}
+
+.acct-org-meta {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  color: #64748B;
+}
+
+.acct-kv-strip {
+  margin-top: 26rpx;
+  padding-top: 22rpx;
+  border-top: 2rpx solid #F1F5F9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.acct-kv-single {
+  margin-top: 26rpx;
+  padding-top: 22rpx;
+  border-top: 2rpx solid #F1F5F9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.acct-kv-pair {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
+.acct-kv-right {
+  justify-content: flex-end;
+}
+
+.acct-kv-sep {
+  width: 2rpx;
+  height: 24rpx;
+  background-color: #E2E8F0;
   flex-shrink: 0;
 }
 
-.account-org-title {
-  margin-top: 10rpx;
-  font-size: 27rpx;
-  font-weight: 500;
-  color: #FFFFFF;
+.acct-kv-key {
+  font-size: 25rpx;
+  color: #64748B;
+  white-space: nowrap;
 }
 
-.account-org-meta {
-  margin-top: 6rpx;
-  font-size: 24rpx;
-  color: #BFDBFE;
-  line-height: 1.45;
-}
-
-.account-body {
-  padding-bottom: 40rpx;
-}
-
-.account-card-head {
-  padding: 28rpx 28rpx 8rpx;
-}
-
-.account-head-inner {
-  margin-bottom: 8rpx;
-}
-
-.account-cell-val {
-  font-size: 27rpx;
-  font-weight: 600;
-  color: #1E293B;
-  text-align: right;
-  max-width: 380rpx;
-  word-break: break-all;
-}
-
-.account-danger-label {
-  color: #BE123C !important;
-}
-
-.account-danger-desc {
-  color: #E11D48 !important;
-  opacity: 0.85;
-}
-
-.account-danger-arrow {
-  border-color: #E11D48;
-}
-
-.account-footer {
-  margin-top: 28rpx;
-  text-align: center;
-  padding: 16rpx 12rpx 24rpx;
-}
-
-.account-footer-org {
+.acct-kv-val {
   font-size: 26rpx;
   font-weight: 600;
-  color: #475569;
+  color: #0F172A;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.account-footer-meta {
-  margin-top: 8rpx;
+/* ---------- 2. 极简设置项卡 ---------- */
+.acct-menu-card {
+  padding: 0;
+}
+
+.acct-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  min-height: 104rpx;
+  padding: 24rpx 30rpx;
+  background-color: #FFFFFF;
+  box-sizing: border-box;
+}
+
+.acct-row-border {
+  border-bottom: 2rpx solid #F1F5F9;
+}
+
+.acct-row-hover {
+  background-color: #F8FAFC;
+}
+
+.acct-row-left {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  min-width: 0;
+}
+
+.acct-row-icon {
+  width: 36rpx;
+  height: 36rpx;
+  flex-shrink: 0;
+}
+
+.acct-row-label {
+  font-size: 29rpx;
+  font-weight: 500;
+  color: #0F172A;
+}
+
+.acct-row-right {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
+.acct-wx-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 999rpx;
+  background-color: #10B981;
+}
+
+.acct-wx-bound {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #059669;
+}
+
+.acct-bind-pill {
+  padding: 8rpx 22rpx;
+  border-radius: 999rpx;
+  background-color: #EFF6FF;
+  border: 2rpx solid #BFDBFE;
+  color: #1D4ED8;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.2;
+  box-sizing: border-box;
+}
+
+.acct-row-arrow {
+  margin-left: 4rpx;
+}
+
+/* ---------- 3. 独立退出按钮 ---------- */
+.acct-logout-btn {
+  padding: 28rpx 30rpx;
+  text-align: center;
+  font-size: 29rpx;
+  font-weight: 600;
+  color: #E11D48;
+  background-color: #FFFFFF;
+}
+
+.acct-logout-hover {
+  background-color: #FFF1F2;
+}
+
+/* ---------- 4. 沉底落款 ---------- */
+.acct-footer {
+  padding-top: 48rpx;
+  text-align: center;
+}
+
+.acct-footer-text {
   font-size: 24rpx;
   color: #94A3B8;
 }

@@ -9,6 +9,10 @@ const {
   haptic,
   hideHomeButton,
 } = require('../../utils/request');
+const { getNavMetrics } = require('../../utils/nav');
+
+const INITIAL_NAV = getNavMetrics();
+const INITIAL_HERO_PAD_TOP = INITIAL_NAV.navTop + INITIAL_NAV.navHeight + 10;
 
 function getMiniProgramEnvVersion() {
   try {
@@ -37,25 +41,62 @@ const INPUT_ICONS = {
   ),
 };
 
+const ENV_VERSION = getMiniProgramEnvVersion();
+const INITIAL_IS_DEV_OR_TRIAL =
+  ENV_VERSION === 'develop' || ENV_VERSION === 'trial';
+const PRIVACY_STORAGE_KEY = 'etm_mp_privacy_ok';
+
+function sanitizePrivacyTitle(raw) {
+  const s = String(raw || '').trim();
+  if (!s || /wxid_|测试号/i.test(s) || s.length > 18) {
+    return '《用户隐私保护指引》';
+  }
+  return s;
+}
+
+function getStoredPrivacyAgreed() {
+  try {
+    return wx.getStorageSync(PRIVACY_STORAGE_KEY) === '1';
+  } catch (e) {
+    return false;
+  }
+}
+
+function saveStoredPrivacyAgreed(agreed) {
+  try {
+    if (agreed) {
+      wx.setStorageSync(PRIVACY_STORAGE_KEY, '1');
+    } else {
+      wx.removeStorageSync(PRIVACY_STORAGE_KEY);
+    }
+  } catch (e) {
+    // ignore storage write failure
+  }
+}
+
 Page({
   data: {
     appName: config.APP_NAME,
     orgName: config.ORG_NAME,
+    heroPadTop: INITIAL_HERO_PAD_TOP,
     userIcon: INPUT_ICONS.user,
     lockIcon: INPUT_ICONS.lock,
     checkingSilent: false,
     wechatConfigured: false,
-    isDevOrTrial: false,
+    wechatBoundHint: false,
+    isDevOrTrial: INITIAL_IS_DEV_OR_TRIAL,
     loginTab: 'password',
     username: '',
     password: '',
     showPassword: false,
     focusPassword: false,
     bindWeChat: true,
+    agreedPrivacy: getStoredPrivacyAgreed(),
     submitting: false,
     errorMsg: '',
     needPrivacyAuth: false,
-    privacyContractName: '《天门用工监测隐私保护指引》',
+    privacyContractName: '《用户隐私保护指引》',
+    displayPrivacyName: '《用户隐私保护指引》',
     showPrivacyModal: false,
   },
 
@@ -69,26 +110,26 @@ Page({
       return;
     }
 
-    const envVersion = getMiniProgramEnvVersion();
-    const isDevOrTrial = envVersion === 'develop' || envVersion === 'trial';
-    this.setData({ isDevOrTrial });
-
     this.initPrivacyCompliance();
 
     const silentChecked = opts.silentChecked === '1' || opts.silentChecked === 'true';
     const skipSilent = opts.skipSilent === '1';
 
     if (silentChecked || skipSilent) {
+      const preferPwd = opts.tab === 'password';
+      const boundHint = opts.bound === '1';
       if (opts.wechat === '1') {
         this.setData({
           checkingSilent: false,
           wechatConfigured: true,
-          loginTab: 'quick',
+          wechatBoundHint: boundHint,
+          loginTab: preferPwd && !boundHint ? 'password' : 'quick',
         });
       } else if (opts.wechat === '0') {
         this.setData({
           checkingSilent: false,
           wechatConfigured: false,
+          wechatBoundHint: false,
           loginTab: 'password',
         });
       } else {
@@ -107,6 +148,8 @@ Page({
 
   onUnload() {
     this._privacyResolve = null;
+    this._pendingPasswordLogin = false;
+    this._pendingBoundLogin = false;
   },
 
   initPrivacyCompliance() {
@@ -115,11 +158,17 @@ Page({
         wx.getPrivacySetting({
           success: (res) => {
             if (res) {
-              this.setData({
-                needPrivacyAuth: Boolean(res.needAuthorization),
-                privacyContractName:
-                  res.privacyContractName || '《天门用工监测隐私保护指引》',
-              });
+              const rawName = res.privacyContractName || '《用户隐私保护指引》';
+              const needAuth = Boolean(res.needAuthorization);
+              const patch = {
+                needPrivacyAuth: needAuth,
+                privacyContractName: rawName,
+                displayPrivacyName: sanitizePrivacyTitle(rawName),
+              };
+              if (needAuth) {
+                patch.agreedPrivacy = false;
+              }
+              this.setData(patch);
             }
           },
         });
@@ -138,22 +187,44 @@ Page({
     }
   },
 
+  toggleAgreePrivacy() {
+    haptic('light');
+    const next = !this.data.agreedPrivacy;
+    saveStoredPrivacyAgreed(next);
+    this.setData({
+      agreedPrivacy: next,
+      errorMsg: '',
+    });
+  },
+
+  promptPrivacyForQuick() {
+    haptic('light');
+    this._pendingPasswordLogin = false;
+    this.setData({
+      showPrivacyModal: true,
+      errorMsg: '',
+    });
+  },
+
   openPrivacyContract() {
     haptic('light');
     if (typeof wx.openPrivacyContract === 'function') {
       wx.openPrivacyContract({
         fail: () => {
-          wx.showToast({
-            title: '请先在微信端完成隐私指引配置',
-            icon: 'none',
+          wx.showModal({
+            title: '用户隐私保护说明',
+            content:
+              '本小程序仅在您授权或登录后处理必要的身份凭证、手机号与企业月度用工报送数据，严格保障信息安全。',
+            showCancel: false,
+            confirmColor: '#1E3A8A',
           });
         },
       });
     } else {
       wx.showModal({
-        title: '隐私保护说明',
+        title: '用户隐私保护说明',
         content:
-          '本小程序由天门市劳动就业管理局运营，仅在您授权后收集必要手机号与身份凭证用于企业用工直报与政务监测身份核验。',
+          '本小程序仅在您授权或登录后处理必要的身份凭证、手机号与企业月度用工报送数据，严格保障信息安全。',
         showCancel: false,
         confirmColor: '#1E3A8A',
       });
@@ -162,21 +233,34 @@ Page({
 
   handleAgreePrivacy() {
     haptic('light');
+    saveStoredPrivacyAgreed(true);
+    const shouldResumePwd = Boolean(this._pendingPasswordLogin);
+    const shouldResumeBound = Boolean(this._pendingBoundLogin);
+    this._pendingPasswordLogin = false;
+    this._pendingBoundLogin = false;
     this.setData({
+      agreedPrivacy: true,
       needPrivacyAuth: false,
       showPrivacyModal: false,
+      errorMsg: '',
     });
     if (typeof this._privacyResolve === 'function') {
       const resolve = this._privacyResolve;
       this._privacyResolve = null;
       resolve({ buttonId: 'agree-privacy-btn', event: 'agree' });
     }
+    if (shouldResumeBound) {
+      this.handleWeChatBoundLogin();
+    } else if (shouldResumePwd) {
+      this.handlePasswordLogin();
+    }
   },
 
   handleDeclinePrivacy() {
+    this._pendingPasswordLogin = false;
+    this._pendingBoundLogin = false;
     this.setData({
       showPrivacyModal: false,
-      errorMsg: '未同意隐私保护指引无法使用手机号快捷授权，可改用账号密码登录',
     });
     if (typeof this._privacyResolve === 'function') {
       const resolve = this._privacyResolve;
@@ -305,6 +389,52 @@ Page({
     this.setData({ bindWeChat: !this.data.bindWeChat });
   },
 
+  async handleWeChatBoundLogin() {
+    if (this.data.submitting) return;
+    if (!this.data.agreedPrivacy) {
+      this._pendingBoundLogin = true;
+      this.setData({ showPrivacyModal: true, errorMsg: '' });
+      return;
+    }
+
+    this.setData({ submitting: true, errorMsg: '' });
+    let navigated = false;
+    try {
+      const wxCode = await getWxLoginCode();
+      if (!wxCode) {
+        this.setData({ errorMsg: '获取微信凭证失败，请重试或改用账号密码登录' });
+        return;
+      }
+      const res = await request({
+        path: '/api/mp/auth/login',
+        method: 'POST',
+        data: { mode: 'wechat_silent', wxCode },
+        skipAuthRedirect: true,
+      });
+      if (res && res.authenticated && res.token && res.user) {
+        const userToSave = Object.assign({}, res.user, { wechatBound: true });
+        saveSession(res.token, userToSave);
+        navigated = true;
+        haptic('light');
+        routeByUserRole(userToSave);
+        return;
+      }
+      this.setData({
+        wechatBoundHint: false,
+        loginTab: 'password',
+        errorMsg: '当前微信号尚未绑定账号，请先使用账号密码登录完成绑定',
+      });
+    } catch (err) {
+      this.setData({
+        errorMsg: (err && err.message) || '微信免密登录失败，请改用账号密码登录',
+      });
+    } finally {
+      if (!navigated) {
+        this.setData({ submitting: false });
+      }
+    }
+  },
+
   async handleWeChatPhoneLogin(e) {
     const detail = (e && e.detail) || {};
     if (!detail.code) {
@@ -317,6 +447,7 @@ Page({
     }
 
     this.setData({ submitting: true, errorMsg: '' });
+    let navigated = false;
     try {
       const wxCode = await getWxLoginCode();
       const res = await request({
@@ -333,18 +464,26 @@ Page({
       if (res && res.authenticated && res.token && res.user) {
         const userToSave = Object.assign({}, res.user, { wechatBound: true });
         saveSession(res.token, userToSave);
+        navigated = true;
         haptic('light');
-        wx.showToast({ title: '登录成功', icon: 'success' });
-        setTimeout(() => {
-          routeByUserRole(userToSave);
-        }, 250);
+        if (typeof wx.hideKeyboard === 'function') {
+          try {
+            wx.hideKeyboard();
+          } catch (e) {
+            // ignore
+          }
+        }
+        routeByUserRole(userToSave);
+        return;
       }
     } catch (err) {
       this.setData({
         errorMsg: (err && err.message) || '手机号免密登录失败，请改用账号密码登录',
       });
     } finally {
-      this.setData({ submitting: false });
+      if (!navigated) {
+        this.setData({ submitting: false });
+      }
     }
   },
 
@@ -353,11 +492,26 @@ Page({
     const username = (this.data.username || '').trim();
     const password = this.data.password || '';
     if (!username || !password) {
-      this.setData({ errorMsg: '请输入完整的登录账号和密码' });
+      this.setData({ errorMsg: '请输入账号和登录密码' });
+      return;
+    }
+
+    if (typeof wx.hideKeyboard === 'function') {
+      try {
+        wx.hideKeyboard();
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    if (!this.data.agreedPrivacy) {
+      this._pendingPasswordLogin = true;
+      this.setData({ showPrivacyModal: true, errorMsg: '' });
       return;
     }
 
     this.setData({ submitting: true, errorMsg: '' });
+    let navigated = false;
     try {
       const wxCode =
         this.data.wechatConfigured && this.data.bindWeChat
@@ -382,18 +536,19 @@ Page({
             typeof res.wechatBound === 'boolean' ? res.wechatBound : undefined,
         });
         saveSession(res.token, userToSave);
+        navigated = true;
         haptic('light');
-        wx.showToast({ title: '登录成功', icon: 'success' });
-        setTimeout(() => {
-          routeByUserRole(userToSave);
-        }, 250);
+        routeByUserRole(userToSave);
+        return;
       }
     } catch (err) {
       this.setData({
         errorMsg: (err && err.message) || '登录失败，请核对账号密码后重试',
       });
     } finally {
-      this.setData({ submitting: false });
+      if (!navigated) {
+        this.setData({ submitting: false });
+      }
     }
   },
 });

@@ -459,7 +459,11 @@ function normalizeLatest(raw) {
 
   const shortageGeneral = Math.max(0, Number(raw.shortageGeneral) || 0);
   const shortageTech = Math.max(0, Number(raw.shortageTech) || 0);
-  const shortageMgmt = Math.max(0, Number(raw.shortageMgmt ?? raw.shortageManagement) || 0);
+  const rawShMgmt =
+    raw.shortageMgmt !== undefined && raw.shortageMgmt !== null
+      ? raw.shortageMgmt
+      : raw.shortageManagement;
+  const shortageMgmt = Math.max(0, Number(rawShMgmt) || 0);
   const computedShortage = shortageGeneral + shortageTech + shortageMgmt;
   const shortageTotal =
     raw.shortageTotal !== undefined && raw.shortageTotal !== null
@@ -503,8 +507,17 @@ function normalizeLatest(raw) {
       shortage: shortageMgmt,
       hasShortage: shortageMgmt > 0,
       shortageFormatted: fmtNum(shortageMgmt),
-      salaryLabel: fmtSalary(raw.salaryMgmt ?? raw.salaryManagement),
-      hasSalary: (Number(raw.salaryMgmt ?? raw.salaryManagement) || 0) > 0,
+      salaryLabel: fmtSalary(
+        raw.salaryMgmt !== undefined && raw.salaryMgmt !== null
+          ? raw.salaryMgmt
+          : raw.salaryManagement
+      ),
+      hasSalary:
+        (Number(
+          raw.salaryMgmt !== undefined && raw.salaryMgmt !== null
+            ? raw.salaryMgmt
+            : raw.salaryManagement
+        ) || 0) > 0,
       barPct: calcPct(shortageMgmt),
       barClass: 'gov-bar-fill ar-bar-slate',
     },

@@ -141,7 +141,7 @@ Component({
       type: Boolean,
       value: false,
       observer(val) {
-        if (val && !this._hasLoadedOnce) {
+        if (val && this._attached && !this._hasLoadedOnce) {
           this._hasLoadedOnce = true;
           this.initLoad();
         }
@@ -150,9 +150,9 @@ Component({
   },
 
   data: {
-    navTop: 48,
-    navHeight: 32,
-    rightSafePx: 104,
+    navTop: getNavMetrics().navTop,
+    navHeight: getNavMetrics().navHeight,
+    rightSafePx: getNavMetrics().rightSafePx,
     userIcon: USER_ICON_WHITE || '',
     loading: true,
     switching: false,
@@ -222,17 +222,27 @@ Component({
 
   lifetimes: {
     attached() {
-      this._reqSeq = 0;
+      this._attached = true;
+      this._reqSeq = this._reqSeq || 0;
       const nav = getNavMetrics();
-      this.setData({
-        navTop: nav.navTop,
-        navHeight: nav.navHeight,
-        rightSafePx: nav.rightSafePx,
-      });
+      if (
+        nav.navTop !== this.data.navTop ||
+        nav.navHeight !== this.data.navHeight ||
+        nav.rightSafePx !== this.data.rightSafePx
+      ) {
+        this.setData({
+          navTop: nav.navTop,
+          navHeight: nav.navHeight,
+          rightSafePx: nav.rightSafePx,
+        });
+      }
       if (this.data.active && !this._hasLoadedOnce) {
         this._hasLoadedOnce = true;
         this.initLoad();
       }
+    },
+    detached() {
+      this._attached = false;
     },
   },
 

@@ -50,34 +50,54 @@ export default function AdvancedFilter({
         const total = industryCounts
             ? Object.values(industryCounts).reduce((s, n) => s + n, 0)
             : undefined;
+        const baseIndustries = industryCounts
+            ? Array.from(new Set([...industryOptions, ...Object.keys(industryCounts)]))
+            : industryOptions;
+        const visibleIndustries = industryCounts
+            ? baseIndustries.filter(
+                  (ind) => (industryCounts[ind] ?? 0) > 0 || ind === filters.industry
+              )
+            : baseIndustries;
         return [
             { value: '全部', label: '全部行业', count: total },
-            ...industryOptions.map((ind) => {
+            ...visibleIndustries.map((ind) => {
                 const policy = getIndustryPolicyMeta(ind);
                 return {
                     value: ind,
                     label: ind,
-                    count: industryCounts?.[ind],
+                    count: industryCounts ? (industryCounts[ind] ?? 0) : undefined,
                     badge: policy?.tag,
                     badgeClass: policy?.badgeClass,
                 };
             }),
         ];
-    }, [industryOptions, industryCounts]);
+    }, [industryOptions, industryCounts, filters.industry]);
 
     const townSelectOptions = useMemo<GovSelectOption[]>(() => {
         const total = townCounts
             ? Object.values(townCounts).reduce((s, n) => s + n, 0)
             : undefined;
+        const baseTowns = townCounts
+            ? Array.from(new Set([...townOptions, ...Object.keys(townCounts)]))
+            : townOptions;
+        const visibleTowns = townCounts
+            ? baseTowns
+                  .filter((town) => (townCounts[town] ?? 0) > 0 || town === filters.town)
+                  .sort((a, b) => {
+                      if (a === '其他') return 1;
+                      if (b === '其他') return -1;
+                      return (townCounts[b] ?? 0) - (townCounts[a] ?? 0);
+                  })
+            : baseTowns;
         return [
             { value: '全部', label: '全部乡镇', count: total },
-            ...townOptions.map((town) => ({
+            ...visibleTowns.map((town) => ({
                 value: town,
                 label: town,
-                count: townCounts?.[town],
+                count: townCounts ? (townCounts[town] ?? 0) : undefined,
             })),
         ];
-    }, [townOptions, townCounts]);
+    }, [townOptions, townCounts, filters.town]);
 
     const scaleSelectOptions = useMemo<GovSelectOption[]>(
         () => scales.map((s) => ({ value: s, label: s === '全部' ? '全部规模' : s })),

@@ -7,7 +7,7 @@
   ></view>
 
   <!-- 面板 1：总体概况驾驶舱 -->
-  <view hidden="{{activeTab !== 'brief'}}">
+  <view wx:if="{{mountedTabs.brief}}" hidden="{{activeTab !== 'brief'}}">
     <gov-brief
       id="govBrief"
       active="{{activeTab === 'brief'}}"
@@ -19,7 +19,7 @@
   </view>
 
   <!-- 面板 2：六维全景分析 -->
-  <view hidden="{{activeTab !== 'panorama'}}">
+  <view wx:if="{{mountedTabs.panorama}}" hidden="{{activeTab !== 'panorama'}}">
     <gov-panorama
       id="govPanorama"
       active="{{activeTab === 'panorama'}}"
@@ -29,7 +29,7 @@
   </view>
 
   <!-- 面板 3：A4 公文分析报告（只读） -->
-  <view hidden="{{activeTab !== 'report'}}">
+  <view wx:if="{{mountedTabs.report}}" hidden="{{activeTab !== 'report'}}">
     <gov-report
       id="govReport"
       active="{{activeTab === 'report'}}"
@@ -37,7 +37,7 @@
   </view>
 
   <!-- 面板 4（管理员专属）：直报催报与快捷审核调度 -->
-  <view wx:if="{{canAdmin}}" hidden="{{activeTab !== 'dispatch'}}">
+  <view wx:if="{{canAdmin && mountedTabs.dispatch}}" hidden="{{activeTab !== 'dispatch'}}">
     <gov-enterprise
       id="govDispatch"
       active="{{activeTab === 'dispatch'}}"

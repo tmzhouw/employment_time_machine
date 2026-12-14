@@ -1,8 +1,3 @@
 <view class="account-page safe-bottom">
-  <view
-    wx:if="{{watermarkStyle}}"
-    class="watermark-layer"
-    style="{{watermarkStyle}}"
-  ></view>
   <account-panel user="{{user}}" company="{{company}}" />
 </view>
