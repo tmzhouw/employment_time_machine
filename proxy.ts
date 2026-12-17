@@ -8,7 +8,7 @@ import {
 } from '@/lib/session-utils';
 import { isUserSessionValid } from '@/lib/security-guard';
 
-const PUBLIC_PATHS = ['/login', '/robots.txt', '/api/health', '/api/auth/session', '/api/logout', '/api/mp'];
+const PUBLIC_PATHS = ['/login', '/survey', '/api/survey', '/robots.txt', '/api/health', '/api/auth/session', '/api/logout', '/api/mp'];
 
 function isWeChatDomainVerifyFile(pathname: string): boolean {
     return /^\/MP_verify_[A-Za-z0-9_-]+\.txt$/i.test(pathname);

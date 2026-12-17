@@ -173,7 +173,13 @@ Page({
       }
     }
 
-    if (!userChanged && this.data.activeTab === 'brief' && this._briefReady) {
+    if (userChanged) {
+      this._briefReady = false;
+      const briefComp = this.selectComponent('#govBrief');
+      if (briefComp && typeof briefComp.reloadForUser === 'function') {
+        briefComp.reloadForUser(stored);
+      }
+    } else if (this.data.activeTab === 'brief' && this._briefReady) {
       this._scheduleWarmMountTabs();
       this._scheduleIdlePrefetch();
     }

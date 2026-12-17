@@ -80,6 +80,6 @@
 
   <!-- 4. 自然沉底落款（100vh 底部留白协调） -->
   <view class="acct-footer">
-    <text class="acct-footer-text">{{orgName}} · {{versionLabel}}</text>
+    <text class="acct-footer-text">{{platformName}} · {{versionLabel}}</text>
   </view>
 </view>

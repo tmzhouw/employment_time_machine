@@ -151,43 +151,16 @@ function routeByUserRole(user) {
     targetUrl = '/pages/enterprise/main/index';
   }
 
-  const targetRoute = targetUrl.split('?')[0].replace(/^\//, '');
   try {
     const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
-    if (Array.isArray(pages) && pages.length >= 1) {
-      if (pages.length === 1) {
-        wx.redirectTo({
-          url: targetUrl,
-          fail() {
-            wx.reLaunch({ url: targetUrl });
-          },
-        });
-        return;
-      }
-      if (!user.mustChangePassword) {
-        for (let i = 0; i < pages.length - 1; i += 1) {
-          const p = pages[i];
-          if (p && p.route === targetRoute && typeof p._restoreForNewSession === 'function') {
-            p._restoreForNewSession(user);
-            wx.navigateBack({
-              delta: pages.length - 1 - i,
-              fail() {
-                wx.reLaunch({ url: targetUrl });
-              },
-            });
-            return;
-          }
-        }
-      }
-      if (pages.length <= 8) {
-        wx.redirectTo({
-          url: targetUrl,
-          fail() {
-            wx.reLaunch({ url: targetUrl });
-          },
-        });
-        return;
-      }
+    if (Array.isArray(pages) && pages.length === 1) {
+      wx.redirectTo({
+        url: targetUrl,
+        fail() {
+          wx.reLaunch({ url: targetUrl });
+        },
+      });
+      return;
     }
   } catch (e) {
     // fallback to reLaunch

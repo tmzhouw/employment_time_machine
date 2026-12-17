@@ -8,7 +8,7 @@ const ONE_MINUTE_MS = 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const COOLDOWN_DURATION_MS = 30 * 60 * 1000;
-const MAX_CONCURRENT_SESSIONS = 2;
+const MAX_CONCURRENT_SESSIONS = process.env.NODE_ENV === 'production' ? 2 : 8;
 const SESSION_CACHE_TTL_MS = 15_000;
 const SESSION_CACHE_MAX_ENTRIES = 2000;
 

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ClipboardList, Users, Building2, ShieldCheck } from 'lucide-react';
+import { ClipboardList, Users, Building2, ShieldCheck, FileBarChart2 } from 'lucide-react';
 
 const navItems = [
     {
@@ -20,6 +20,14 @@ const navItems = [
         icon: Building2,
         exact: false,
         superOnly: false,
+    },
+    {
+        href: '/admin/survey',
+        label: '问卷管理',
+        description: '返乡调研统计与导出',
+        icon: FileBarChart2,
+        exact: false,
+        superOnly: true,
     },
     {
         href: '/admin/accounts',

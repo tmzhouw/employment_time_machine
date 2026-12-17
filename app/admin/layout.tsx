@@ -19,11 +19,13 @@ export default async function AdminLayout({
     return (
         <div className="min-h-screen bg-[#F8FAFC] flex flex-col relative">
             <SecurityWatermark mode="fixed" />
-            <NavBar />
+            <div className="no-print">
+                <NavBar />
+            </div>
 
             <div className="flex flex-1">
                 {/* Desktop Sidebar — 明快皇家蓝 w-56 双行菜单，完全对齐 /analysis */}
-                <aside className="hidden md:block w-56 flex-shrink-0 relative z-10">
+                <aside className="no-print hidden md:block w-56 flex-shrink-0 relative z-10">
                     <div className="sticky top-[72px] h-[calc(100vh-72px)]">
                         <AdminNav
                             role={session.user.role}
@@ -33,8 +35,10 @@ export default async function AdminLayout({
                 </aside>
 
                 <main className="flex-1 min-w-0">
-                    <MobileSidebar role={session.user.role} />
-                    <div className="max-w-7xl mx-auto p-4 md:p-7">
+                    <div className="no-print">
+                        <MobileSidebar role={session.user.role} />
+                    </div>
+                    <div className="max-w-7xl mx-auto p-4 md:p-7 print:max-w-none print:p-0">
                         {children}
                     </div>
                 </main>

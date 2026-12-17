@@ -557,12 +557,6 @@ export function ReportConclusion(props: ReportConclusionProps) {
                         </span>
                     )}
 
-                    {isManuallyEdited && !saveToast && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1e3a5f] bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full">
-                            已人工审定
-                        </span>
-                    )}
-
                     {isSuperAdmin && !isGenerating && hasStructuredContent && (
                         <button
                             type="button"

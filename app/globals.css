@@ -104,6 +104,10 @@ body {
   letter-spacing: -0.015em;
 }
 
+.font-editorial {
+  font-family: var(--font-noto-serif);
+}
+
 /* 投影仪友好的政务卡片规范 */
 .gov-card {
   background-color: #ffffff;
@@ -570,5 +574,64 @@ body {
     font-size: 10pt !important;
     padding: 2pt 6pt !important;
     border-radius: 0 !important;
+  }
+
+  /* --- 14. 返乡调研正式统计报告打印适配 (.print-report-surface) --- */
+  .print-report-surface {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .print-report-surface h1 {
+    font-size: 20pt !important;
+    white-space: normal !important;
+    color: #132033 !important;
+    margin-bottom: 10pt !important;
+  }
+
+  .print-report-surface h2 {
+    font-size: 14pt !important;
+    border-bottom: none !important;
+    color: #1b5aa6 !important;
+    margin-top: 14pt !important;
+    margin-bottom: 8pt !important;
+  }
+
+  .print-report-surface h3 {
+    font-size: 12.5pt !important;
+    color: #1b2c40 !important;
+  }
+
+  .print-report-surface p {
+    font-size: 11pt !important;
+    line-height: 1.8 !important;
+    color: #223246 !important;
+  }
+
+  .print-report-surface header p,
+  .print-report-surface .print-no-indent {
+    text-indent: 0 !important;
+  }
+
+  .print-report-surface table {
+    font-size: 9.5pt !important;
+    line-height: 1.5 !important;
+    margin-bottom: 8pt !important;
+  }
+
+  .print-report-surface thead th {
+    background-color: #edf4fc !important;
+    color: #1b5aa6 !important;
+    font-size: 9.5pt !important;
+  }
+
+  .print-break-inside-avoid {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }

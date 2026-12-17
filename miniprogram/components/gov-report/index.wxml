@@ -601,17 +601,9 @@
 
       <!-- 七、结论与建议（GB/T 9704 白纸首行缩进 2 字符公文直排，严格只读） -->
       <view class="rpt-chapter">
-        <view class="doc-h2-row">
-          <view class="doc-h2">七、结论与建议</view>
-          <text wx:if="{{conclusion && conclusion.hasStored}}" class="badge {{conclusion.statusBadgeClass}} rpt-conc-badge">{{conclusion.statusBadgeText}}</text>
-        </view>
+        <view class="doc-h2">七、结论与建议</view>
 
         <block wx:if="{{conclusion && conclusion.hasStored}}">
-          <view wx:if="{{conclusion.updatedByName || conclusion.updatedAtLabel}}" class="rpt-conc-audit">
-            <text wx:if="{{conclusion.updatedByName}}">审定：{{conclusion.updatedByName}}</text>
-            <text wx:if="{{conclusion.updatedAtLabel}}">{{conclusion.updatedAtLabel}}</text>
-          </view>
-
           <view wx:if="{{conclusion.conclusions.length > 0}}" class="rpt-conc-block">
             <view class="doc-conclusion-sub">（一）主要结论</view>
             <view

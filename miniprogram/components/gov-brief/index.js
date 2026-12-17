@@ -297,6 +297,25 @@ function buildFilterCacheKey(year, town) {
   return `${DEFAULT_CACHE_KEY}_${year || 'default'}_${town || 'all'}`;
 }
 
+const ROLE_LABEL_MAP = {
+  SUPER_ADMIN: '市级总管',
+  TOWN_ADMIN: '乡镇专干',
+  GOV_VIEWER: '决策查阅',
+  ENTERPRISE: '企业联络员',
+};
+
+function normalizeBriefUser(rawUser) {
+  if (!rawUser || typeof rawUser !== 'object') return {};
+  const role = rawUser.role || '';
+  const roleLabel = rawUser.roleLabel || ROLE_LABEL_MAP[role] || '';
+  return roleLabel ? Object.assign({}, rawUser, { roleLabel }) : Object.assign({}, rawUser);
+}
+
+function getBriefUserSignature(u) {
+  if (!u || typeof u !== 'object') return '';
+  return `${u.id || ''}|${u.username || ''}|${u.role || ''}|${u.town || ''}`;
+}
+
 const INITIAL_NAV = getNavMetrics();
 
 Component({
@@ -308,6 +327,23 @@ Component({
     active: {
       type: Boolean,
       value: true,
+    },
+    sessionUser: {
+      type: Object,
+      value: {},
+      observer(nextUser) {
+        if (!nextUser || typeof nextUser !== 'object' || (!nextUser.role && !nextUser.username)) {
+          return;
+        }
+        const normalized = normalizeBriefUser(nextUser);
+        const nextSig = getBriefUserSignature(normalized);
+        if (!this._userSig) {
+          this._userSig = nextSig;
+        }
+        if (!this.data.user || !this.data.user.roleLabel || this.data.user.username !== normalized.username) {
+          this.setData({ user: normalized });
+        }
+      },
     },
   },
 
@@ -374,12 +410,25 @@ Component({
 
   lifetimes: {
     attached() {
+      this._attached = true;
       this._reqSeq = 0;
       this._trendsRaw = [];
       this._trendSig = '';
       this._briefReadyEmitted = false;
-      const nav = getNavMetrics();
-      const cachedUser = getStoredUser() || {};
+      let nav = INITIAL_NAV;
+      try {
+        nav = getNavMetrics() || INITIAL_NAV;
+      } catch (e) {
+        nav = INITIAL_NAV;
+      }
+      const propUser = this.properties && this.properties.sessionUser;
+      const rawUser =
+        (getStoredUser() && getStoredUser().role ? getStoredUser() : null) ||
+        (propUser && propUser.role ? propUser : null) ||
+        getStoredUser() ||
+        {};
+      const cachedUser = normalizeBriefUser(rawUser);
+      this._userSig = getBriefUserSignature(cachedUser);
       const isTownAdmin = cachedUser.role === 'TOWN_ADMIN' && Boolean(cachedUser.town);
       const initPatch = {
         user: cachedUser,
@@ -414,6 +463,9 @@ Component({
         this.fetchBrief({ silent: false, year: '', town: '' });
       }
     },
+    detached() {
+      this._attached = false;
+    },
   },
 
   methods: {
@@ -421,6 +473,26 @@ Component({
       if (this._briefReadyEmitted) return;
       this._briefReadyEmitted = true;
       this.triggerEvent('briefready');
+    },
+    reloadForUser(nextUser) {
+      const normalized = normalizeBriefUser(nextUser || getStoredUser() || {});
+      this._userSig = getBriefUserSignature(normalized);
+      this._briefReadyEmitted = false;
+      const isTownAdmin = normalized.role === 'TOWN_ADMIN' && Boolean(normalized.town);
+      this.setData({
+        user: normalized,
+        scopeLabel: isTownAdmin ? normalized.town : '全市',
+        activeTown: isTownAdmin ? normalized.town : '全部',
+        activeTownLabel: isTownAdmin ? normalized.town : '全市',
+        townLocked: isTownAdmin,
+        activeYear: '',
+        canResetFilter: false,
+        kpis: null,
+        hasCache: false,
+        loading: true,
+        errorMsg: '',
+      });
+      return this.fetchBrief({ silent: false, year: '', town: '' });
     },
     refresh() {
       return this.fetchBrief({

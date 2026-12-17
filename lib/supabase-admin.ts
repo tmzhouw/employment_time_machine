@@ -7,12 +7,18 @@ const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 let supabaseAdmin: SupabaseClient;
 
+const noStoreFetch: typeof fetch = (input, init) =>
+    fetch(input, { ...init, cache: 'no-store' });
+
 if (supabaseUrl && supabaseKey) {
     supabaseAdmin = createClient(supabaseUrl, supabaseKey, {
         auth: {
             persistSession: false,
             autoRefreshToken: false,
-        }
+        },
+        global: {
+            fetch: noStoreFetch,
+        },
     });
 } else {
     // Create a dummy client that will fail gracefully
@@ -21,7 +27,10 @@ if (supabaseUrl && supabaseKey) {
     supabaseAdmin = createClient(
         'https://placeholder.supabase.co',
         'placeholder-key',
-        { auth: { persistSession: false, autoRefreshToken: false } }
+        {
+            auth: { persistSession: false, autoRefreshToken: false },
+            global: { fetch: noStoreFetch },
+        }
     );
 }
 

@@ -312,7 +312,15 @@ async function importViaSupabase(companies: ParsedCompany[], reports: ParsedRepo
 
     if (accountsToCreate.length > 0) {
         const { error: accErr } = await supabase.from('auth_users').insert(accountsToCreate);
-        if (accErr) throw new Error(`Failed to create enterprise accounts: ${accErr.message}`);
+        if (accErr) {
+            if (/must_change_password/i.test(accErr.message || '')) {
+                const fallbackAccounts = accountsToCreate.map(({ must_change_password: _omit, ...rest }) => rest);
+                const { error: retryErr } = await supabase.from('auth_users').insert(fallbackAccounts);
+                if (retryErr) throw new Error(`Failed to create enterprise accounts: ${retryErr.message}`);
+            } else {
+                throw new Error(`Failed to create enterprise accounts: ${accErr.message}`);
+            }
+        }
     }
 
     // 4. Upsert monthly_reports for 2026-11-01

@@ -19,17 +19,17 @@
 }
 
 .launch-emblem {
-  width: 144rpx;
-  height: 144rpx;
-  border-radius: 38rpx;
-  background: rgba(255, 255, 255, 0.96);
-  border: 4rpx solid rgba(245, 158, 11, 0.65);
+  width: 136rpx;
+  height: 136rpx;
+  border-radius: 34rpx;
+  background: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16rpx;
+  padding: 18rpx;
   margin-bottom: 36rpx;
-  box-shadow: 0 14rpx 40rpx rgba(15, 23, 42, 0.28);
+  box-shadow: 0 14rpx 40rpx rgba(15, 23, 42, 0.24);
+  box-sizing: border-box;
 }
 
 .launch-logo {
@@ -38,10 +38,11 @@
 }
 
 .launch-title {
-  font-size: 46rpx;
+  font-size: 38rpx;
   font-weight: 700;
-  letter-spacing: 2rpx;
+  letter-spacing: 1rpx;
   color: #FFFFFF;
+  line-height: 1.35;
 }
 
 .launch-org {

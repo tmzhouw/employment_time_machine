@@ -11,5 +11,5 @@ module.exports = {
   APP_NAME: '天门用工监测',
   ORG_NAME: '天门市劳动就业管理局',
   PLATFORM_FULL_NAME: '天门市企业用工时序监测平台',
-  API_BASE_URL: 'http://localhost:18080',
+  API_BASE_URL: 'http://localhost:3000',
 };

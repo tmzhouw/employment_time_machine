@@ -11,6 +11,7 @@
     <gov-brief
       id="govBrief"
       active="{{activeTab === 'brief'}}"
+      session-user="{{user}}"
       bind:switchtab="onChildSwitchTab"
       bind:userloaded="onUserLoaded"
       bind:dispatchbadge="onDispatchBadge"

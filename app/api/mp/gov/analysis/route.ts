@@ -20,6 +20,7 @@ import {
     getIndustryStats,
     getIndustryDetail,
     getRawMonitoringRows,
+    filterToValidatedMonths,
     getDataVersion,
     getCompanySnapshotMap,
 } from '@/lib/data';
@@ -77,7 +78,7 @@ async function buildCompanyIdLookup(): Promise<Map<string, string>> {
  * 乡镇专干查看行业详情时，仅汇总本乡镇范围内的该行业监测数据，防止泄露外镇企业信息
  */
 async function getScopedIndustryDetail(industryName: string, townName: string) {
-    const allRows = await getRawMonitoringRows();
+    const allRows = filterToValidatedMonths(await getRawMonitoringRows());
     const rows = allRows.filter((r: any) => {
         const comp = unwrapCompany(r);
         return comp.industry === industryName && (comp.town || '其他') === townName;
@@ -494,10 +495,11 @@ export async function GET(request: NextRequest) {
             if (recruitedByIndustry) {
                 rawStats = await getIndustryStats(filters);
             } else {
-                const [statsResult, rawRows] = await Promise.all([
+                const [statsResult, unvalidatedRows] = await Promise.all([
                     getIndustryStats(filters),
                     getRawMonitoringRows(),
                 ]);
+                const rawRows = filterToValidatedMonths(unvalidatedRows);
                 rawStats = statsResult;
                 recruitedByIndustry = new Map<string, number>();
                 for (const r of rawRows) {

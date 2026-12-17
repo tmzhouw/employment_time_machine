@@ -279,10 +279,85 @@ async function _fetchViaPostgres(): Promise<any[]> {
     return normalized;
 }
 
+const SUPABASE_SELECT_COLUMNS = `
+    company_id,
+    report_month,
+    employees_total,
+    recruited_new,
+    resigned_total,
+    shortage_total,
+    shortage_detail,
+    salary_general,
+    salary_tech,
+    salary_mgmt,
+    planned_recruitment,
+    status,
+    updated_at,
+    companies (name, industry, town)
+`;
+
 async function _fetchViaSupabase(): Promise<any[]> {
     const PAGE_SIZE = 1000;
-    let allData: any[] = [];
-    let page = 0;
+    const CONCURRENCY = 6;
+
+    const { data: firstPage, error: firstErr, count } = await supabase
+        .from('monthly_reports')
+        .select(SUPABASE_SELECT_COLUMNS, { count: 'exact' })
+        .neq('status', 'PENDING')
+        .order('id', { ascending: true })
+        .range(0, PAGE_SIZE - 1);
+
+    if (firstErr) {
+        console.error('Fetch error', firstErr);
+        return [];
+    }
+
+    const firstRows = firstPage || [];
+    if (firstRows.length < PAGE_SIZE) {
+        console.log(`[Supabase] Fetched ${firstRows.length} records`);
+        return firstRows;
+    }
+
+    if (typeof count === 'number' && count > PAGE_SIZE) {
+        const totalPages = Math.ceil(count / PAGE_SIZE);
+        const pageChunks: any[][] = [firstRows];
+
+        for (let batchStart = 1; batchStart < totalPages; batchStart += CONCURRENCY) {
+            const batchEnd = Math.min(totalPages, batchStart + CONCURRENCY);
+            const tasks: Promise<any[]>[] = [];
+            for (let p = batchStart; p < batchEnd; p++) {
+                const from = p * PAGE_SIZE;
+                const to = from + PAGE_SIZE - 1;
+                tasks.push(
+                    Promise.resolve(
+                        supabase
+                            .from('monthly_reports')
+                            .select(SUPABASE_SELECT_COLUMNS)
+                            .neq('status', 'PENDING')
+                            .order('id', { ascending: true })
+                            .range(from, to)
+                    ).then(({ data, error }) => {
+                        if (error) {
+                            console.error(`Fetch error (page ${p})`, error);
+                            return [];
+                        }
+                        return data || [];
+                    })
+                );
+            }
+            const results = await Promise.all(tasks);
+            for (const rows of results) {
+                if (rows.length > 0) pageChunks.push(rows);
+            }
+        }
+
+        const allData = ([] as any[]).concat(...pageChunks);
+        console.log(`[Supabase] Fetched ${allData.length} records (${totalPages} pages parallel)`);
+        return allData;
+    }
+
+    let allData: any[] = firstRows.slice();
+    let page = 1;
     let hasMore = true;
 
     while (hasMore) {
@@ -291,22 +366,7 @@ async function _fetchViaSupabase(): Promise<any[]> {
 
         const { data, error } = await supabase
             .from('monthly_reports')
-            .select(`
-                company_id,
-                report_month,
-                employees_total,
-                recruited_new,
-                resigned_total,
-                shortage_total,
-                shortage_detail,
-                salary_general,
-                salary_tech,
-                salary_mgmt,
-                planned_recruitment,
-                status,
-                updated_at,
-                companies (name, industry, town)
-            `)
+            .select(SUPABASE_SELECT_COLUMNS)
             .neq('status', 'PENDING')
             .order('id', { ascending: true })
             .range(from, to);
@@ -342,14 +402,51 @@ async function _fetchAllRawDataFromDB(): Promise<any[]> {
     }
 }
 
-// In-memory cache with 5-minute TTL, singleflight coalescing, SWR background refresh & version stamp
-let _memoryCache: MemoryCacheEntry = { data: null, indexes: null, timestamp: 0 };
-let _cacheEpoch = 1;
-let _invalidationGeneration = 1;
-let _inFlightRawPromise: Promise<any[]> | null = null;
-let _prewarmTimer: ReturnType<typeof setTimeout> | null = null;
-const _derivedCache = new Map<string, { value: any; timestamp: number; gen: number }>();
-const _inFlightDerived = new Map<string, Promise<any>>();
+// In-memory cache shared via globalThis across Next.js dev/Turbopack route bundles
+const DATA_CACHE_STORE_VERSION = 3;
+
+interface GlobalDataCacheStore {
+    storeVersion: number;
+    memoryCache: MemoryCacheEntry;
+    cacheEpoch: number;
+    invalidationGeneration: number;
+    inFlightRawPromise: Promise<any[]> | null;
+    prewarmTimer: ReturnType<typeof setTimeout> | null;
+    derivedCache: Map<string, { value: any; timestamp: number; gen: number }>;
+    inFlightDerived: Map<string, Promise<any>>;
+}
+
+declare global {
+    // eslint-disable-next-line no-var
+    var __etmDataCacheStore: GlobalDataCacheStore | undefined;
+}
+
+function getGlobalDataCacheStore(): GlobalDataCacheStore {
+    const existing = globalThis.__etmDataCacheStore;
+    if (!existing || existing.storeVersion !== DATA_CACHE_STORE_VERSION) {
+        if (existing?.prewarmTimer) {
+            clearTimeout(existing.prewarmTimer);
+        }
+        const nextStore: GlobalDataCacheStore = {
+            storeVersion: DATA_CACHE_STORE_VERSION,
+            memoryCache: { data: null, indexes: null, timestamp: 0 },
+            cacheEpoch: (existing?.cacheEpoch || 0) + 1,
+            invalidationGeneration: (existing?.invalidationGeneration || 0) + 1,
+            inFlightRawPromise: null,
+            prewarmTimer: null,
+            derivedCache: new Map(),
+            inFlightDerived: new Map(),
+        };
+        globalThis.__etmDataCacheStore = nextStore;
+        return nextStore;
+    }
+    return existing;
+}
+
+const _cacheStore = getGlobalDataCacheStore();
+const _memoryCache = _cacheStore.memoryCache;
+const _derivedCache = _cacheStore.derivedCache;
+const _inFlightDerived = _cacheStore.inFlightDerived;
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 const MAX_DERIVED_CACHE_ENTRIES = 200;
 
@@ -358,7 +455,7 @@ const MAX_DERIVED_CACHE_ENTRIES = 200;
  * Immediately updates on invalidateDataCache() and whenever a fresh snapshot replaces memory cache.
  */
 export function getDataVersion(): string {
-    return `${_cacheEpoch}-${_memoryCache.timestamp}`;
+    return `${_cacheStore.cacheEpoch}-${_memoryCache.timestamp}`;
 }
 
 function compareMonthAsc(a: { report_month?: string }, b: { report_month?: string }): number {
@@ -384,8 +481,8 @@ function _setDerivedCacheEntry(key: string, value: any, gen: number) {
 }
 
 function _startRawFetch(expectedGen: number, isSwrRefresh: boolean): Promise<any[]> {
-    if (_inFlightRawPromise) {
-        return _inFlightRawPromise;
+    if (_cacheStore.inFlightRawPromise) {
+        return _cacheStore.inFlightRawPromise;
     }
 
     let fetchPromise: Promise<any[]> | null = null;
@@ -401,12 +498,14 @@ function _startRawFetch(expectedGen: number, isSwrRefresh: boolean): Promise<any
             const indexes = buildRawDataIndexes(data);
 
             // Commit atomically only if no newer invalidateDataCache() invalidated this generation
-            if (_invalidationGeneration === expectedGen) {
-                _cacheEpoch++;
-                _memoryCache = { data, indexes, timestamp: now };
+            if (_cacheStore.invalidationGeneration === expectedGen) {
+                _cacheStore.cacheEpoch++;
+                _memoryCache.data = data;
+                _memoryCache.indexes = indexes;
+                _memoryCache.timestamp = now;
                 if (isSwrRefresh) {
                     // Fresh SWR snapshot replaced old data: clear stale derived entries
-                    _invalidationGeneration++;
+                    _cacheStore.invalidationGeneration++;
                     _derivedCache.clear();
                     _inFlightDerived.clear();
                 }
@@ -422,26 +521,26 @@ function _startRawFetch(expectedGen: number, isSwrRefresh: boolean): Promise<any
             }
             throw err;
         } finally {
-            if (_inFlightRawPromise === fetchPromise) {
-                _inFlightRawPromise = null;
+            if (_cacheStore.inFlightRawPromise === fetchPromise) {
+                _cacheStore.inFlightRawPromise = null;
             }
         }
     })();
 
-    _inFlightRawPromise = fetchPromise;
+    _cacheStore.inFlightRawPromise = fetchPromise;
     return fetchPromise;
 }
 
 function _triggerBackgroundSwrRefresh(): void {
-    if (_inFlightRawPromise) return;
-    const gen = _invalidationGeneration;
+    if (_cacheStore.inFlightRawPromise) return;
+    const gen = _cacheStore.invalidationGeneration;
     void _startRawFetch(gen, true).catch((err) => {
         console.error('[Cache SWR] Unhandled background refresh error:', (err as Error)?.message || err);
     });
 }
 
 async function prewarmCoreViews(expectedGen: number): Promise<void> {
-    if (_invalidationGeneration !== expectedGen) return;
+    if (_cacheStore.invalidationGeneration !== expectedGen) return;
     await Promise.allSettled([
         getCompanySnapshotMap(),
         getReportSummary(),
@@ -449,31 +548,33 @@ async function prewarmCoreViews(expectedGen: number): Promise<void> {
 }
 
 export function invalidateDataCache() {
-    _cacheEpoch++;
-    _invalidationGeneration++;
-    _memoryCache = { data: null, indexes: null, timestamp: 0 };
-    _inFlightRawPromise = null;
+    _cacheStore.cacheEpoch++;
+    _cacheStore.invalidationGeneration++;
+    _memoryCache.data = null;
+    _memoryCache.indexes = null;
+    _memoryCache.timestamp = 0;
+    _cacheStore.inFlightRawPromise = null;
     _derivedCache.clear();
     _inFlightDerived.clear();
 
-    if (_prewarmTimer) {
-        clearTimeout(_prewarmTimer);
-        _prewarmTimer = null;
+    if (_cacheStore.prewarmTimer) {
+        clearTimeout(_cacheStore.prewarmTimer);
+        _cacheStore.prewarmTimer = null;
     }
 
     console.log('[Cache INVALIDATED] 内存监测缓存及派生结果缓存已清空');
 
     // Background singleflight prewarm after short debounce so immediate post-review requests
     // see fresh data (never stale) while batch invalidations coalesce into one prewarm
-    const targetGen = _invalidationGeneration;
-    _prewarmTimer = setTimeout(() => {
-        _prewarmTimer = null;
-        if (_invalidationGeneration !== targetGen) return;
+    const targetGen = _cacheStore.invalidationGeneration;
+    _cacheStore.prewarmTimer = setTimeout(() => {
+        _cacheStore.prewarmTimer = null;
+        if (_cacheStore.invalidationGeneration !== targetGen) return;
         void _cachedFetch()
             .then(() => {
-                if (_invalidationGeneration !== targetGen) return;
+                if (_cacheStore.invalidationGeneration !== targetGen) return;
                 const derivedTimer = setTimeout(() => {
-                    if (_invalidationGeneration !== targetGen) return;
+                    if (_cacheStore.invalidationGeneration !== targetGen) return;
                     void prewarmCoreViews(targetGen).catch(() => {});
                 }, 15);
                 if (typeof derivedTimer.unref === 'function') derivedTimer.unref();
@@ -482,14 +583,14 @@ export function invalidateDataCache() {
                 // Silent catch: background prewarm failure must never impact main request
             });
     }, 50);
-    if (typeof _prewarmTimer.unref === 'function') {
-        _prewarmTimer.unref();
+    if (typeof _cacheStore.prewarmTimer.unref === 'function') {
+        _cacheStore.prewarmTimer.unref();
     }
 }
 
 export async function withDerivedCache<T>(key: string, compute: () => Promise<T>): Promise<T> {
     const now = Date.now();
-    const gen = _invalidationGeneration;
+    const gen = _cacheStore.invalidationGeneration;
 
     // Trigger non-blocking SWR refresh if raw snapshot TTL has expired
     if (_memoryCache.data && now - _memoryCache.timestamp >= CACHE_TTL) {
@@ -506,7 +607,7 @@ export async function withDerivedCache<T>(key: string, compute: () => Promise<T>
             const bgPromise = Promise.resolve()
                 .then(() => compute())
                 .then((freshVal) => {
-                    if (_invalidationGeneration === gen) {
+                    if (_cacheStore.invalidationGeneration === gen) {
                         _setDerivedCacheEntry(key, freshVal, gen);
                     }
                     return freshVal;
@@ -535,7 +636,7 @@ export async function withDerivedCache<T>(key: string, compute: () => Promise<T>
     promise = (async () => {
         try {
             const value = await compute();
-            if (_invalidationGeneration === gen) {
+            if (_cacheStore.invalidationGeneration === gen) {
                 _setDerivedCacheEntry(key, value, gen);
             }
             return value;
@@ -560,7 +661,7 @@ async function _cachedFetch(): Promise<any[]> {
         _triggerBackgroundSwrRefresh();
         return _memoryCache.data;
     }
-    return _startRawFetch(_invalidationGeneration, false);
+    return _startRawFetch(_cacheStore.invalidationGeneration, false);
 }
 
 // Per-request deduplication
@@ -754,24 +855,24 @@ async function _fetchCompanySnapshotMap(
     const prevMap = new Map<string, number>();
 
     if (companyIds.length > 0) {
+        const companyIdSet = new Set(companyIds);
         const [{ data: curData }, { data: prevData }] = await Promise.all([
             supabase
                 .from('monthly_reports')
                 .select(
                     'company_id, report_month, employees_total, recruited_new, resigned_total, shortage_total, status, updated_at'
                 )
-                .eq('report_month', targetMonth)
-                .in('company_id', companyIds),
+                .eq('report_month', targetMonth),
             supabase
                 .from('monthly_reports')
                 .select('company_id, employees_total')
                 .eq('report_month', prevMonth)
-                .in('company_id', companyIds)
                 .not('employees_total', 'is', null),
         ]);
 
         for (const r of curData || []) {
             const cid = String(r.company_id);
+            if (!companyIdSet.has(cid)) continue;
             const snap: CompanyReportSnap = {
                 company_id: cid,
                 report_month: normalizeDateOnly(r.report_month),
@@ -792,7 +893,9 @@ async function _fetchCompanySnapshotMap(
         }
 
         for (const r of prevData || []) {
-            prevMap.set(String(r.company_id), Number(r.employees_total) || 0);
+            const cid = String(r.company_id);
+            if (!companyIdSet.has(cid)) continue;
+            prevMap.set(cid, Number(r.employees_total) || 0);
         }
     }
 
@@ -1192,6 +1295,33 @@ function getValidatedLatestMonth(_allData: any[], filteredData: any[], totalEnte
         }
     }
     return null;
+}
+
+/**
+ * Cap raw monitoring rows to the latest city-wide validated month (>= 90% reporting completion).
+ * Prevents in-progress collection months (e.g. when only 1 enterprise has submitted a new month)
+ * from collapsing snapshot views (地域/行业/人才/对比) to 1 town/industry or creating a cliff drop in trends.
+ */
+export function filterToValidatedMonths(allData: any[]): any[] {
+    if (!allData || allData.length === 0) return [];
+    const uniqueCompanyIds = new Set<string>();
+    for (let i = 0; i < allData.length; i++) {
+        const cid = allData[i].company_id;
+        if (cid) uniqueCompanyIds.add(String(cid));
+    }
+    const validInfo = getValidatedLatestMonth(allData, allData, uniqueCompanyIds.size);
+    if (!validInfo?.month) return allData;
+    const cutoff = validInfo.month;
+
+    let hasUnvalidated = false;
+    for (let i = 0; i < allData.length; i++) {
+        if ((allData[i].report_month || '') > cutoff) {
+            hasUnvalidated = true;
+            break;
+        }
+    }
+    if (!hasUnvalidated) return allData;
+    return allData.filter((d) => (d.report_month || '') <= cutoff);
 }
 
 export async function getReportSummary(filters?: ReportFilters) {
@@ -1933,7 +2063,7 @@ export async function getMultiYearTrendData(
 async function _getMultiYearTrendData(
     filters?: { industry?: string; town?: string }
 ): Promise<MultiYearTrendPoint[]> {
-    const allData = await fetchAllRawData();
+    const allData = filterToValidatedMonths(await fetchAllRawData());
     const filteredData = applyFilters(allData, filters);
 
     // Group by YYYY-MM
@@ -1991,15 +2121,17 @@ export async function getTownStats(filters?: { industry?: string }): Promise<Tow
 }
 
 async function _getTownStats(filters?: { industry?: string }): Promise<TownStat[]> {
-    const allData = await fetchAllRawData();
+    const allData = filterToValidatedMonths(await fetchAllRawData());
     // Filter by industry if provided (ignoring town filter as we want to see all towns)
     const filteredData = applyFilters(allData, filters);
 
     if (filteredData.length === 0) return [];
 
-    // Latest month snapshot
-    filteredData.sort(compareMonthDesc);
-    const latestMonth = filteredData[0].report_month;
+    // Latest validated month snapshot (>= 90% reporting threshold)
+    const uniqueCompanyIds = new Set(filteredData.map(d => d.company_id));
+    const validMonthInfo = getValidatedLatestMonth(allData, filteredData, uniqueCompanyIds.size);
+    if (!validMonthInfo) return [];
+    const latestMonth = validMonthInfo.month;
     const currentData = filteredData.filter(d => d.report_month === latestMonth);
 
     // Group by Town
@@ -2137,14 +2269,16 @@ export async function getIndustryStats(filters?: { town?: string }): Promise<Ind
 }
 
 async function _getIndustryStats(filters?: { town?: string }): Promise<IndustryStat[]> {
-    const allData = await fetchAllRawData();
+    const allData = filterToValidatedMonths(await fetchAllRawData());
     const filteredData = applyFilters(allData, filters);
 
     if (filteredData.length === 0) return [];
 
-    // Latest month snapshot
-    filteredData.sort(compareMonthDesc);
-    const latestMonth = filteredData[0].report_month;
+    // Latest validated month snapshot (>= 90% reporting threshold)
+    const uniqueCompanyIds = new Set(filteredData.map(d => d.company_id));
+    const validMonthInfo = getValidatedLatestMonth(allData, filteredData, uniqueCompanyIds.size);
+    if (!validMonthInfo) return [];
+    const latestMonth = validMonthInfo.month;
     const currentData = filteredData.filter(d => d.report_month === latestMonth);
 
     // Group by Industry
@@ -2321,7 +2455,7 @@ export async function getIndustryDetail(industryName: string): Promise<IndustryD
 }
 
 async function _getIndustryDetail(industryName: string): Promise<IndustryDetailResponse> {
-    const allData = await fetchAllRawData();
+    const allData = filterToValidatedMonths(await fetchAllRawData());
 
     // Use in-memory inverted index byIndustry when available
     let industryData: any[];
@@ -2508,7 +2642,7 @@ export async function getTownDetail(townName: string): Promise<TownDetailRespons
 }
 
 async function _getTownDetail(townName: string): Promise<TownDetailResponse> {
-    const allData = await fetchAllRawData();
+    const allData = filterToValidatedMonths(await fetchAllRawData());
 
     let townData: any[];
 
@@ -2876,7 +3010,7 @@ export async function getYearOverYearComparison(
 async function _getYearOverYearComparison(
     filters?: { industry?: string; town?: string }
 ): Promise<YearOverYearData> {
-    const allData = await fetchAllRawData();
+    const allData = filterToValidatedMonths(await fetchAllRawData());
     const filteredData = applyFilters(allData, filters);
 
     // Group by year
@@ -2963,7 +3097,7 @@ export async function getQuarterlyBreakdown(
 async function _getQuarterlyBreakdown(
     filters?: { industry?: string; town?: string }
 ): Promise<QuarterlyData[]> {
-    const allData = await fetchAllRawData();
+    const allData = filterToValidatedMonths(await fetchAllRawData());
     const filteredData = applyFilters(allData, filters);
 
     const quarterlyData = new Map<string, {
@@ -3025,7 +3159,7 @@ export async function getSeasonalStats(
 async function _getSeasonalStats(
     filters?: { industry?: string; town?: string }
 ): Promise<Array<{ month: number; avgRecruited: number; avgResigned: number; avgShortage: number; peakMonth?: boolean }>> {
-    const allData = await fetchAllRawData();
+    const allData = filterToValidatedMonths(await fetchAllRawData());
     const filteredData = applyFilters(allData, filters);
 
     // Pass 1: Aggregate by YYYY-MM
@@ -3082,7 +3216,7 @@ export async function getDetailedIndustryAnalysis() {
 }
 
 async function _getDetailedIndustryAnalysis() {
-    const allData = await fetchAllRawData();
+    const allData = filterToValidatedMonths(await fetchAllRawData());
 
     // 1. Define Categories and Mappings
     const CATEGORIES: Record<string, string[]> = {
@@ -3231,7 +3365,7 @@ export async function getTownDetailedAnalysis() {
 }
 
 async function _getTownDetailedAnalysis() {
-    const allData = await fetchAllRawData();
+    const allData = filterToValidatedMonths(await fetchAllRawData());
 
     // Group by Town
     const townGroups = new Map<string, any[]>();
@@ -3290,15 +3424,14 @@ export async function getTalentAnalysis() {
 }
 
 async function _getTalentAnalysis() {
-    const allData = await fetchAllRawData();
+    const allData = filterToValidatedMonths(await fetchAllRawData());
     if (allData.length === 0) return [];
 
-    // Latest month snapshot (never mutate cached allData in place)
-    let latestMonth = '';
-    for (let i = 0; i < allData.length; i++) {
-        const rm = allData[i].report_month || '';
-        if (rm > latestMonth) latestMonth = rm;
-    }
+    // Latest validated month snapshot (never mutate cached allData in place)
+    const uniqueCompanyIds = new Set(allData.map(d => d.company_id));
+    const validMonthInfo = getValidatedLatestMonth(allData, allData, uniqueCompanyIds.size);
+    if (!validMonthInfo) return [];
+    const latestMonth = validMonthInfo.month;
     const currentData = allData.filter(d => d.report_month === latestMonth);
 
     const typeCounts = new Map<string, number>();

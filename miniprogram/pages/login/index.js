@@ -76,7 +76,7 @@ function saveStoredPrivacyAgreed(agreed) {
 
 Page({
   data: {
-    appName: config.APP_NAME,
+    appName: config.PLATFORM_FULL_NAME || config.APP_NAME,
     orgName: config.ORG_NAME,
     heroPadTop: INITIAL_HERO_PAD_TOP,
     userIcon: INPUT_ICONS.user,

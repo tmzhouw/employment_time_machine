@@ -67,6 +67,7 @@ Component({
 
   data: {
     orgName: config.ORG_NAME,
+    platformName: config.PLATFORM_FULL_NAME || config.APP_NAME,
     versionLabel: getAppVersionLabel(),
     wechatIcon: WECHAT_ICON,
     lockIcon: LOCK_ICON,
