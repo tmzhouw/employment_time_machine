@@ -52,6 +52,8 @@ backups/
 *.dump
 data/*.xls
 data/*.xlsx
+data/survey_responses.json
+data/survey_sync_status.json
 
 # Logs
 logs/

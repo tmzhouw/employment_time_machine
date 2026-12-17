@@ -30,6 +30,7 @@ interface GlobalSyncHolder {
   inFlight: Promise<SurveySyncStatus> | null;
   timer: ReturnType<typeof setInterval> | null;
   bootScheduled: boolean;
+  syncFn: (reason?: string) => Promise<SurveySyncStatus>;
 }
 
 const globalForSync = globalThis as unknown as {
@@ -92,8 +93,11 @@ function getHolder(): GlobalSyncHolder {
       inFlight: null,
       timer: null,
       bootScheduled: false,
+      syncFn: syncRemoteSurveyData,
     };
   }
+  // Always refresh callback reference so Next.js HMR never runs a stale pre-reload closure
+  globalForSync.__etmSurveySync.syncFn = syncRemoteSurveyData;
   return globalForSync.__etmSurveySync;
 }
 
@@ -237,7 +241,7 @@ export function ensureSurveySyncSchedulerStarted(): void {
 
   if (!holder.timer) {
     holder.timer = setInterval(() => {
-      syncRemoteSurveyData('scheduled').catch(() => {});
+      holder.syncFn('scheduled').catch(() => {});
     }, intervalMs);
     if (typeof holder.timer.unref === 'function') {
       holder.timer.unref();
@@ -256,7 +260,7 @@ export function ensureSurveySyncSchedulerStarted(): void {
     const isStale = !lastMs || Date.now() - lastMs >= intervalMs;
     if (isStale) {
       const t = setTimeout(() => {
-        syncRemoteSurveyData('boot').catch(() => {});
+        holder.syncFn('boot').catch(() => {});
       }, 2500);
       if (typeof t.unref === 'function') t.unref();
     }
