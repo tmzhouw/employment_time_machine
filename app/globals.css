@@ -25,8 +25,8 @@
   --nav-height: 68px;
 
   /* 本土化离线安全字体栈（兼顾 macOS / Windows / 国产统信麒麟系统） */
-  --font-geist-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-noto-serif: "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", "FangSong", serif;
+  --font-geist-sans: "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-noto-serif: "Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC", "STZhongsong", "Songti SC", "STSong", "SimSun", "FangSong", serif;
   --font-geist-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
   /* Report Specific Variables (专供 /report 公文与 A4 打印使用 — 保持原版深海蓝+古铜金体系) */
@@ -577,39 +577,104 @@ body {
   }
 
   /* --- 14. 返乡调研正式统计报告打印适配 (.print-report-surface) --- */
+  /* 彻底隔离全局 /report 对 .text-xs / .text-sm / p / footer / span 的覆盖，1:1 保持精致层次比例 */
   .print-report-surface {
     box-shadow: none !important;
     border: none !important;
     border-radius: 0 !important;
     max-width: none !important;
+    width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
     background: #ffffff !important;
+    font-size: 10.5pt !important;
+    line-height: 1.6 !important;
+  }
+
+  /* 恢复 .text-xs / .text-sm 的真实字号（消除全局 font-size: inherit 导致的元数据与“本题作答”放大畸形） */
+  .print-report-surface .text-xs {
+    font-size: 8.5pt !important;
+    line-height: 1.45 !important;
+  }
+
+  .print-report-surface .text-sm {
+    font-size: 9.8pt !important;
+    line-height: 1.55 !important;
+  }
+
+  .print-report-surface header.survey-report-masthead {
+    padding-bottom: 9pt !important;
+  }
+
+  .print-report-surface .survey-masthead-kicker {
+    font-size: 8.8pt !important;
+    line-height: 1.4 !important;
+    letter-spacing: 0.24em !important;
+    color: #9e2a2b !important;
+    margin-bottom: 5pt !important;
   }
 
   .print-report-surface h1 {
-    font-size: 20pt !important;
+    font-family: var(--font-noto-serif) !important;
+    font-size: 17.5pt !important;
+    line-height: 1.38 !important;
     white-space: normal !important;
     color: #132033 !important;
-    margin-bottom: 10pt !important;
+    margin-bottom: 6pt !important;
+  }
+
+  .print-report-surface .survey-masthead-meta {
+    font-size: 8.5pt !important;
+    line-height: 1.4 !important;
+    color: #576b82 !important;
+    margin-top: 6pt !important;
   }
 
   .print-report-surface h2 {
-    font-size: 14pt !important;
+    font-family: var(--font-noto-serif) !important;
+    font-size: 12.8pt !important;
+    line-height: 1.38 !important;
     border-bottom: none !important;
     color: #1b5aa6 !important;
-    margin-top: 14pt !important;
-    margin-bottom: 8pt !important;
+    margin-top: 0 !important;
+    margin-bottom: 5pt !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
   }
 
   .print-report-surface h3 {
-    font-size: 12.5pt !important;
+    font-family: var(--font-geist-sans) !important;
+    font-size: 11pt !important;
+    line-height: 1.38 !important;
     color: #1b2c40 !important;
+    margin-top: 0 !important;
+    margin-bottom: 4pt !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
   }
 
+  .print-report-surface h4 {
+    font-family: var(--font-geist-sans) !important;
+    font-size: 10.5pt !important;
+    color: #1b2c40 !important;
+    margin-bottom: 4pt !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  /* 报告正文导语（一、调研概况 与 三、总体研判）：与原站 14.5px (10.8pt) 保持 1:1 协调比例 */
   .print-report-surface p {
-    font-size: 11pt !important;
-    line-height: 1.8 !important;
+    font-size: 10pt !important;
+    line-height: 1.65 !important;
+    margin-bottom: 2pt !important;
+    color: #223246 !important;
+  }
+
+  .print-report-surface .survey-prose p {
+    font-size: 10.8pt !important;
+    line-height: 1.82 !important;
+    text-indent: 2em !important;
+    margin-bottom: 4pt !important;
     color: #223246 !important;
   }
 
@@ -618,20 +683,167 @@ body {
     text-indent: 0 !important;
   }
 
-  .print-report-surface table {
-    font-size: 9.5pt !important;
-    line-height: 1.5 !important;
-    margin-bottom: 8pt !important;
+  /* 题卡标题与右侧“本题作答：1816 人”精确主次层级（10pt vs 8.5pt） */
+  .print-report-surface .survey-q-title {
+    font-size: 10pt !important;
+    line-height: 1.45 !important;
+    font-weight: 600 !important;
+    color: #1a293d !important;
+    margin-bottom: 0 !important;
   }
 
-  .print-report-surface thead th {
+  .print-report-surface .survey-q-type,
+  .print-report-surface .survey-q-count {
+    font-size: 8.5pt !important;
+    line-height: 1.4 !important;
+    font-weight: 400 !important;
+    color: #51657d !important;
+  }
+
+  .print-report-surface .survey-other-note {
+    font-size: 8.5pt !important;
+    line-height: 1.5 !important;
+    color: #4b5f77 !important;
+  }
+
+  /* AI 要点区域字号与徽标保护（防止全局 span[class*="text-white"] 染成黑块） */
+  .print-report-surface span.survey-ai-badge {
+    background-color: #1b5aa6 !important;
+    color: #ffffff !important;
+    font-size: 8.5pt !important;
+    padding: 1.5pt 5pt !important;
+    border-radius: 3pt !important;
+  }
+
+  .print-report-surface .survey-ai-cat {
+    font-size: 8pt !important;
+    color: #1b5aa6 !important;
+  }
+
+  .print-report-surface .survey-ai-point-body p {
+    font-size: 9.8pt !important;
+    line-height: 1.68 !important;
+    margin-bottom: 3pt !important;
+  }
+
+  .print-report-surface .survey-ai-point-body p.survey-ai-group {
+    font-size: 8.6pt !important;
+    line-height: 1.5 !important;
+    color: #4c627a !important;
+  }
+
+  .print-report-surface .survey-ai-point-body ul,
+  .print-report-surface .survey-ai-point-body li {
+    font-size: 8.6pt !important;
+    line-height: 1.55 !important;
+    color: #485c73 !important;
+  }
+
+  /* 紧凑纵向间距：仅在打印/导出 PDF 时压缩屏幕端的大留白 */
+  .print-report-surface .survey-print-section {
+    margin-top: 11pt !important;
+  }
+
+  .print-report-surface .survey-print-stack-lg > * + * {
+    margin-top: 8.5pt !important;
+  }
+
+  .print-report-surface .survey-print-stack-md > * + * {
+    margin-top: 5.5pt !important;
+  }
+
+  .print-report-surface .survey-print-stack-sm > * + * {
+    margin-top: 4pt !important;
+  }
+
+  /* 彻底清除全局 /report 对 table 的 margin-bottom: 15pt 污染 */
+  .print-report-surface table {
+    font-size: 9.2pt !important;
+    line-height: 1.4 !important;
+    margin-bottom: 0 !important;
+  }
+
+  /* 核心指标表 & 附表（完整网格线） */
+  .print-report-surface table.survey-kpi-table {
+    font-size: 9.6pt !important;
+  }
+
+  .print-report-surface table.survey-kpi-table th,
+  .print-report-surface table.survey-kpi-table td {
+    border: 1px solid #c8d6e6 !important;
+    padding: 3.8pt 7pt !important;
+  }
+
+  .print-report-surface table.survey-kpi-table thead th {
     background-color: #edf4fc !important;
     color: #1b5aa6 !important;
-    font-size: 9.5pt !important;
+    font-size: 9.2pt !important;
+    font-weight: 600 !important;
   }
 
+  /* 分题统计表（轻量横线、不污染浅白表头、无底部多余空白） */
+  .print-report-surface table.survey-q-table th,
+  .print-report-surface table.survey-q-table td {
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: 1px solid #ebf1f8 !important;
+    padding: 2.8pt 6pt !important;
+  }
+
+  .print-report-surface table.survey-q-table tbody tr:last-child td {
+    border-bottom: none !important;
+  }
+
+  .print-report-surface table.survey-q-table thead th {
+    background-color: #ffffff !important;
+    color: #5d7188 !important;
+    font-size: 8.6pt !important;
+    font-weight: 500 !important;
+    border-bottom: 1px solid #e1e9f3 !important;
+  }
+
+  /* 智能分页：短卡整块保留，长卡允许跨页接续但题头/单行绝不孤立切断 */
   .print-break-inside-avoid {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+  }
+
+  .print-report-surface .survey-print-flow-card {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    display: block !important;
+  }
+
+  .print-report-surface .survey-print-keep-with-next {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  .print-report-surface .survey-ai-point-body > p,
+  .print-report-surface .survey-ai-point-body li {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* 保护报告底部居中落款不被全局 footer { font-size: 10pt } 覆盖 */
+  .print-report-surface footer.survey-report-footer {
+    margin-top: 12pt !important;
+    padding-top: 7pt !important;
+    border-top: 1px solid #d1ddeb !important;
+    font-size: 8.5pt !important;
+    line-height: 1.5 !important;
+    color: #6d8096 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-report-surface footer.survey-report-footer p {
+    font-size: 8.5pt !important;
+    line-height: 1.5 !important;
+    margin-bottom: 1pt !important;
+    text-indent: 0 !important;
   }
 }

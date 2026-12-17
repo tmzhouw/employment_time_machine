@@ -4,7 +4,7 @@ import { getSession, isGovOrAdminRole } from '@/lib/auth';
 import { checkAiEndpointAccess } from '@/lib/security-guard';
 import { buildDirectorBriefSystemPrompt } from '@/lib/report-conclusion-prompt';
 
-export const maxDuration = 45;
+export const maxDuration = 90;
 const MAX_CONCLUSION_BODY_BYTES = 96 * 1024;
 
 export async function POST(req: Request) {
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
                 baseURL,
                 apiKey: process.env.DEEPSEEK_API_KEY.trim(),
             });
-            model = deepseek.chat('deepseek-chat');
+            model = deepseek.chat((process.env.DEEPSEEK_PRO_MODEL || 'deepseek-v4-pro').trim());
         } else if (process.env.OPENAI_API_KEY) {
             model = openai('gpt-4o-mini');
         } else {
@@ -93,7 +93,6 @@ export async function POST(req: Request) {
                 { role: 'system', content: systemPrompt },
                 { role: 'user', content: userPrompt },
             ],
-            temperature: 0.65,
         });
 
         return result.toTextStreamResponse({

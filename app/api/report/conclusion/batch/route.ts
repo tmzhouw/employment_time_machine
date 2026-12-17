@@ -77,7 +77,7 @@ function resolveModel() {
             baseURL,
             apiKey: process.env.DEEPSEEK_API_KEY.trim(),
         });
-        return deepseek.chat('deepseek-chat');
+        return deepseek.chat((process.env.DEEPSEEK_PRO_MODEL || 'deepseek-v4-pro').trim());
     }
     if (process.env.OPENAI_API_KEY) {
         return openai('gpt-4o-mini');

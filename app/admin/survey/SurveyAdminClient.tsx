@@ -27,6 +27,7 @@ import {
   MessageSquareText,
   QrCode,
   RefreshCw,
+  Sparkles,
   Table2,
   Trash2,
   TrendingUp,
@@ -44,6 +45,10 @@ import {
 } from '@/lib/survey-schema';
 import { FormalReportView } from '@/components/Survey/FormalReportView';
 import { QrCodePosterPanel } from '@/components/Survey/QrCodePosterPanel';
+import {
+  partitionSuggestions,
+  type SuggestionAiAnalysis,
+} from '@/lib/survey-suggestions-ai';
 
 type AdminTab = 'overview' | 'responses' | 'report' | 'qrcode';
 
@@ -95,6 +100,12 @@ export function SurveyAdminClient({
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 15;
 
+  const [aiAnalysis, setAiAnalysis] = useState<SuggestionAiAnalysis | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiStale, setAiStale] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [hideNoiseSuggestions, setHideNoiseSuggestions] = useState(true);
+
   const showToast = (type: 'success' | 'error', message: string) => {
     setToastState({ type, message });
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -106,6 +117,55 @@ export function SurveyAdminClient({
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  // Load cached AI suggestion analysis on mount (0ms display if already generated)
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/survey/analyze-suggestions', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        if (data.analysis) setAiAnalysis(data.analysis);
+        setAiStale(Boolean(data.isStale));
+      })
+      .catch(() => {
+        // ignore background cache lookup error
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleAnalyzeSuggestions = async (force = false) => {
+    if (aiLoading) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const res = await fetch('/api/admin/survey/analyze-suggestions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || '大模型分析失败，请稍后重试');
+      }
+      setAiAnalysis(data.analysis);
+      setAiStale(false);
+      showToast(
+        'success',
+        data.fromCache
+          ? '已加载最新缓存的 AI 建言要点'
+          : `大模型已成功提炼 ${data.analysis?.themes?.length ?? 0} 条核心建议要点`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '大模型分析失败，请稍后重试';
+      setAiError(msg);
+      showToast('error', msg);
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const handleRefresh = async (silent = false) => {
     if (refreshing) return;
@@ -205,8 +265,17 @@ export function SurveyAdminClient({
     value: o.count,
   }));
 
+  const { effective: effectiveSuggestions, noise: noiseSuggestions } = useMemo(
+    () => partitionSuggestions(analytics.suggestions),
+    [analytics.suggestions]
+  );
+
+  const displayedSuggestions = hideNoiseSuggestions
+    ? effectiveSuggestions
+    : analytics.suggestions;
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 print:space-y-0">
       {/* Toast Notification */}
       {toastState && (
         <div className="no-print fixed top-20 right-6 z-50 max-w-sm animate-in slide-in-from-top-2">
@@ -594,18 +663,95 @@ export function SurveyAdminClient({
           </div>
 
           {/* Q28 Open Suggestions */}
-          <div className="rounded-2xl bg-white border border-[#DCE5F0] p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <MessageSquareText className="w-4 h-4 text-[#1B5AA6]" />
-              <h3 className="text-sm font-semibold text-[#16253A]">
-                第28题：受访者开放意见与建议（共 {analytics.suggestions.length} 条）
-              </h3>
+          <div className="rounded-2xl bg-white border border-[#DCE5F0] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <MessageSquareText className="w-4 h-4 text-[#1B5AA6]" />
+                <h3 className="text-sm font-semibold text-[#16253A]">
+                  第28题：受访者开放意见与建议（共 {analytics.suggestions.length} 条，有效建言{' '}
+                  {effectiveSuggestions.length} 条）
+                </h3>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex items-center gap-1.5 text-xs text-[#546880] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={hideNoiseSuggestions}
+                    onChange={(e) => setHideNoiseSuggestions(e.target.checked)}
+                    className="rounded border-[#B9CDE4] text-[#1B5AA6]"
+                  />
+                  <span>过滤“无/暂无”等无效回复（{noiseSuggestions.length} 条）</span>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => handleAnalyzeSuggestions(Boolean(aiAnalysis))}
+                  disabled={aiLoading || effectiveSuggestions.length === 0}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EAF2FC] text-[#1B5AA6] hover:bg-[#D8E9FA] text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {aiLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {aiLoading
+                      ? 'AI 归纳中...'
+                      : aiAnalysis
+                        ? '重新 AI 提炼要点'
+                        : 'AI 智能归纳要点'}
+                  </span>
+                </button>
+              </div>
             </div>
-            {analytics.suggestions.length === 0 ? (
-              <p className="text-xs text-[#7A8DA2]">暂无填写的开放建议。</p>
+
+            {aiAnalysis && (
+              <div className="rounded-xl bg-[#F6FAFF] border border-[#CFE0F4] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B5AA6]">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>大模型核心建言归纳（{aiAnalysis.themes.length} 项重点）</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('report')}
+                    className="text-xs font-medium text-[#1B5AA6] hover:underline cursor-pointer"
+                  >
+                    在正式 PDF 报告中查看完整版 →
+                  </button>
+                </div>
+                {aiAnalysis.overallSummary && (
+                  <p className="text-xs text-[#2B3E54] leading-relaxed">
+                    {aiAnalysis.overallSummary}
+                  </p>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {aiAnalysis.themes.map((theme, idx) => (
+                    <div
+                      key={`${theme.title}-${idx}`}
+                      className="rounded-lg bg-white border border-[#DCE7F5] p-3 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#16253A]">
+                          {idx + 1}. {theme.title}
+                        </span>
+                        <span className="text-[11px] font-medium text-[#1B5AA6] bg-[#EEF5FD] px-2 py-0.5 rounded-full shrink-0 tabular-nums">
+                          {theme.sharePct.toFixed(1)}%
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#4C6078] leading-relaxed">{theme.summary}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {displayedSuggestions.length === 0 ? (
+              <p className="text-xs text-[#7A8DA2]">暂无符合条件的开放建议。</p>
             ) : (
               <div className="space-y-2.5 max-h-[560px] overflow-y-auto pr-1">
-                {analytics.suggestions.map((item) => (
+                {displayedSuggestions.map((item) => (
                   <div
                     key={item.id}
                     className="rounded-xl bg-[#F8FAFC] border border-[#E1E9F3] px-4 py-3 text-sm text-[#24354A]"
@@ -781,7 +927,16 @@ export function SurveyAdminClient({
       )}
 
       {/* TAB 3: Formal Leadership Report (PDF Export) */}
-      {activeTab === 'report' && <FormalReportView analytics={analytics} />}
+      {activeTab === 'report' && (
+        <FormalReportView
+          analytics={analytics}
+          aiAnalysis={aiAnalysis}
+          aiLoading={aiLoading}
+          aiStale={aiStale}
+          aiError={aiError}
+          onAnalyzeSuggestions={handleAnalyzeSuggestions}
+        />
+      )}
 
       {/* TAB 4: QR Code & Distribution Poster */}
       {activeTab === 'qrcode' && <QrCodePosterPanel onToast={showToast} />}

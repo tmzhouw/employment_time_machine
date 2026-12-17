@@ -18,7 +18,7 @@ export default function MobileSidebar({ role }: { role: string }) {
     const visibleItems = navItems.filter((item) => !item.superOnly || role === 'SUPER_ADMIN');
 
     return (
-        <div className="md:hidden bg-white border-b border-slate-200 sticky top-[68px] z-20 overflow-x-auto">
+        <div className="no-print print:hidden md:hidden bg-white border-b border-slate-200 sticky top-[68px] z-20 overflow-x-auto">
             <div className="flex items-center px-3 py-2 gap-1.5 min-w-max">
                 {visibleItems.map((item) => {
                     const Icon = item.icon;
