@@ -358,3 +358,192 @@ export async function deleteSurveyResponseById(id: number): Promise<{
     storageMode: 'local-json',
   };
 }
+
+export interface UpsertSurveyRecordInput {
+  receiptCode: string;
+  answers: SurveyAnswers;
+  otherTexts: SurveyOtherTexts;
+  durationSeconds: number;
+  submittedAt: string;
+  userAgent?: string | null;
+}
+
+export interface UpsertBatchResult {
+  addedCount: number;
+  updatedCount: number;
+  totalCount: number;
+  storageMode: SurveyStorageMode;
+}
+
+export async function upsertSurveyResponsesBatch(
+  incoming: UpsertSurveyRecordInput[]
+): Promise<UpsertBatchResult> {
+  // Deduplicate incoming by receiptCode, oldest-first so auto-increment IDs follow chronological order
+  const dedupMap = new Map<string, UpsertSurveyRecordInput>();
+  for (const item of incoming) {
+    const code = String(item.receiptCode || '').trim();
+    if (!code) continue;
+    dedupMap.set(code, {
+      receiptCode: code,
+      answers: item.answers || {},
+      otherTexts: item.otherTexts || {},
+      durationSeconds: Math.max(0, Math.min(86400, Math.round(Number(item.durationSeconds) || 0))),
+      submittedAt: item.submittedAt || new Date().toISOString(),
+      userAgent: item.userAgent ? String(item.userAgent).slice(0, 250) : 'synced-from-wenjuan-tmjyj',
+    });
+  }
+
+  const ordered = Array.from(dedupMap.values()).sort(
+    (a, b) => new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime()
+  );
+
+  // 1. PostgreSQL
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePgTable();
+    const { rows: beforeRows } = await pool.query(
+      'SELECT COUNT(*)::int AS cnt FROM public.survey_responses'
+    );
+    const beforeCount = Number(beforeRows[0]?.cnt) || 0;
+
+    if (ordered.length > 0) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        for (const r of ordered) {
+          await client.query(
+            `INSERT INTO public.survey_responses
+              (receipt_code, answers, other_texts, duration_seconds, user_agent, submitted_at)
+             VALUES ($1, $2::jsonb, $3::jsonb, $4, $5, $6)
+             ON CONFLICT (receipt_code) DO UPDATE SET
+               answers = EXCLUDED.answers,
+               other_texts = EXCLUDED.other_texts,
+               duration_seconds = EXCLUDED.duration_seconds,
+               submitted_at = EXCLUDED.submitted_at`,
+            [
+              r.receiptCode,
+              JSON.stringify(r.answers),
+              JSON.stringify(r.otherTexts),
+              r.durationSeconds,
+              r.userAgent,
+              r.submittedAt,
+            ]
+          );
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+
+    const { rows: afterRows } = await pool.query(
+      'SELECT COUNT(*)::int AS cnt FROM public.survey_responses'
+    );
+    const totalCount = Number(afterRows[0]?.cnt) || 0;
+    const addedCount = Math.max(0, totalCount - beforeCount);
+    return {
+      addedCount,
+      updatedCount: Math.max(0, ordered.length - addedCount),
+      totalCount,
+      storageMode: 'postgres',
+    };
+  }
+
+  // 2. Supabase Cloud (probe with .limit(1) because head:true returns 204 even for missing tables)
+  const { error: probeErr } = await supabaseAdmin
+    .from('survey_responses')
+    .select('id')
+    .limit(1);
+
+  if (!probeErr) {
+    const { count: beforeSbCount } = await supabaseAdmin
+      .from('survey_responses')
+      .select('id', { count: 'exact', head: true });
+    const beforeCount = beforeSbCount ?? 0;
+    const chunkSize = 200;
+    for (let i = 0; i < ordered.length; i += chunkSize) {
+      const chunk = ordered.slice(i, i + chunkSize).map((r) => ({
+        receipt_code: r.receiptCode,
+        answers: r.answers,
+        other_texts: r.otherTexts,
+        duration_seconds: r.durationSeconds,
+        user_agent: r.userAgent,
+        submitted_at: r.submittedAt,
+      }));
+      const { error } = await supabaseAdmin
+        .from('survey_responses')
+        .upsert(chunk, { onConflict: 'receipt_code' });
+      if (error) {
+        throw new Error(`Supabase 批量同步失败: ${error.message}`);
+      }
+    }
+    const { count: afterSbCount } = await supabaseAdmin
+      .from('survey_responses')
+      .select('id', { count: 'exact', head: true });
+    const totalCount = afterSbCount ?? ordered.length;
+    const addedCount = Math.max(0, totalCount - beforeCount);
+    return {
+      addedCount,
+      updatedCount: Math.max(0, ordered.length - addedCount),
+      totalCount,
+      storageMode: 'supabase',
+    };
+  }
+
+  if (!isMissingTableError(probeErr)) {
+    throw new Error(`同步检测 Supabase 表失败: ${probeErr.message}`);
+  }
+
+  // 3. Local JSON fallback
+  const store = readLocalStore();
+  const existingByCode = new Map<string, number>();
+  store.records.forEach((rec, index) => {
+    existingByCode.set(rec.receiptCode, index);
+  });
+
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  for (const item of ordered) {
+    const existingIdx = existingByCode.get(item.receiptCode);
+    if (existingIdx !== undefined) {
+      const prev = store.records[existingIdx];
+      store.records[existingIdx] = {
+        ...prev,
+        answers: item.answers,
+        otherTexts: item.otherTexts,
+        durationSeconds: item.durationSeconds,
+        submittedAt: item.submittedAt,
+      };
+      updatedCount++;
+    } else {
+      const newId = store.nextId++;
+      store.records.push({
+        id: newId,
+        receiptCode: item.receiptCode,
+        answers: item.answers,
+        otherTexts: item.otherTexts,
+        durationSeconds: item.durationSeconds,
+        submittedAt: item.submittedAt,
+      });
+      existingByCode.set(item.receiptCode, store.records.length - 1);
+      addedCount++;
+    }
+  }
+
+  if (addedCount > 0 || updatedCount > 0) {
+    store.updatedAt = new Date().toISOString();
+    writeLocalStore(store);
+  }
+
+  return {
+    addedCount,
+    updatedCount,
+    totalCount: store.records.length,
+    storageMode: 'local-json',
+  };
+}
+

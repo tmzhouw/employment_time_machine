@@ -1,11 +1,17 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { requireSuperAdmin } from '@/lib/auth';
 import { listAllSurveyResponses } from '@/lib/survey-db';
 import { computeSurveyAnalytics } from '@/lib/survey-schema';
+import {
+  getSurveySyncStatus,
+  syncRemoteSurveyData,
+  triggerBackgroundSyncIfStale,
+} from '@/lib/survey-sync';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     await requireSuperAdmin();
   } catch (err) {
@@ -15,6 +21,17 @@ export async function GET() {
   }
 
   try {
+    const wantsSync = request.nextUrl.searchParams.get('sync') === '1';
+    if (wantsSync) {
+      const current = getSurveySyncStatus();
+      const lastMs = current.lastSyncAt ? new Date(current.lastSyncAt).getTime() : 0;
+      if (!lastMs || Date.now() - lastMs >= 10_000) {
+        await syncRemoteSurveyData('admin-refresh').catch(() => {});
+      }
+    } else {
+      triggerBackgroundSyncIfStale();
+    }
+
     const { records, storageMode } = await listAllSurveyResponses();
     const analytics = computeSurveyAnalytics(records);
     return NextResponse.json(
@@ -22,6 +39,7 @@ export async function GET() {
         analytics,
         responses: records,
         storageMode,
+        syncStatus: getSurveySyncStatus(),
       },
       {
         headers: {

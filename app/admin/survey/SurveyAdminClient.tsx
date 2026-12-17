@@ -19,14 +19,17 @@ import {
   BarChart3,
   CheckCircle2,
   Clock,
+  CloudDownload,
   Download,
   ExternalLink,
   FileSpreadsheet,
   FileText,
   Loader2,
+  LogOut,
   MessageSquareText,
   QrCode,
   RefreshCw,
+  Share2,
   Sparkles,
   Table2,
   Trash2,
@@ -49,6 +52,7 @@ import {
   partitionSuggestions,
   type SuggestionAiAnalysis,
 } from '@/lib/survey-suggestions-ai';
+import type { SurveySyncStatus } from '@/lib/survey-sync';
 
 type AdminTab = 'overview' | 'responses' | 'report' | 'qrcode';
 
@@ -58,9 +62,12 @@ interface ToastState {
 }
 
 interface SurveyAdminClientProps {
+  mode?: 'admin' | 'share';
   initialAnalytics: SurveyAnalytics;
   initialResponses: StoredResponseRecord[];
   initialStorageMode: 'postgres' | 'supabase' | 'local-json';
+  initialSyncStatus?: SurveySyncStatus;
+  onShareLogout?: () => void;
 }
 
 const CHART_COLORS = ['#1B5AA6', '#2E74C9', '#C58B32', '#4D88CF', '#6FA0D6', '#B65F43'];
@@ -81,16 +88,24 @@ function formatBeijingDateTime(iso: string | Date): string {
 }
 
 export function SurveyAdminClient({
+  mode = 'admin',
   initialAnalytics,
   initialResponses,
   initialStorageMode,
+  initialSyncStatus,
+  onShareLogout,
 }: SurveyAdminClientProps) {
+  const isShareMode = mode === 'share';
+  const apiPrefix = isShareMode ? '/api/survey/share' : '/api/admin/survey';
+
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [analytics, setAnalytics] = useState<SurveyAnalytics>(initialAnalytics);
   const [responses, setResponses] = useState<StoredResponseRecord[]>(initialResponses);
   const [storageMode, setStorageMode] = useState(initialStorageMode);
+  const [syncStatus, setSyncStatus] = useState<SurveySyncStatus | undefined>(initialSyncStatus);
 
   const [refreshing, setRefreshing] = useState(false);
+  const [syncingRemote, setSyncingRemote] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [selectedResponseId, setSelectedResponseId] = useState<number | null>(null);
   const [exportingType, setExportingType] = useState<'excel' | 'csv' | null>(null);
@@ -121,7 +136,7 @@ export function SurveyAdminClient({
   // Load cached AI suggestion analysis on mount (0ms display if already generated)
   useEffect(() => {
     let active = true;
-    fetch('/api/admin/survey/analyze-suggestions', { cache: 'no-store' })
+    fetch(`${apiPrefix}/analyze-suggestions`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return;
@@ -134,17 +149,17 @@ export function SurveyAdminClient({
     return () => {
       active = false;
     };
-  }, []);
+  }, [apiPrefix]);
 
   const handleAnalyzeSuggestions = async (force = false) => {
     if (aiLoading) return;
     setAiLoading(true);
     setAiError(null);
     try {
-      const res = await fetch('/api/admin/survey/analyze-suggestions', {
+      const res = await fetch(`${apiPrefix}/analyze-suggestions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ force }),
+        body: JSON.stringify({ force: isShareMode ? false : force }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -167,11 +182,13 @@ export function SurveyAdminClient({
     }
   };
 
-  const handleRefresh = async (silent = false) => {
+  const handleRefresh = async (silent = false, triggerSync = false) => {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      const res = await fetch('/api/admin/survey', { cache: 'no-store' });
+      const baseEndpoint = isShareMode ? '/api/survey/share/data' : '/api/admin/survey';
+      const endpoint = triggerSync ? `${baseEndpoint}?sync=1` : baseEndpoint;
+      const res = await fetch(endpoint, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.error || '刷新问卷数据失败');
@@ -179,6 +196,7 @@ export function SurveyAdminClient({
       setAnalytics(data.analytics);
       setResponses(data.responses ?? []);
       if (data.storageMode) setStorageMode(data.storageMode);
+      if (data.syncStatus) setSyncStatus(data.syncStatus);
       if (!silent) showToast('success', '已刷新最新调研统计数据');
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : '刷新失败，请重试');
@@ -187,8 +205,45 @@ export function SurveyAdminClient({
     }
   };
 
+  const handleSyncRemote = async () => {
+    if (isShareMode || syncingRemote) return;
+    setSyncingRemote(true);
+    try {
+      const res = await fetch('/api/admin/survey/sync', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || '同步原站数据失败');
+      }
+      if (data.syncStatus) setSyncStatus(data.syncStatus);
+      await handleRefresh(true);
+      const added = data.syncStatus?.addedCount ?? 0;
+      const total = data.syncStatus?.totalCount ?? analytics.totalResponses;
+      showToast(
+        'success',
+        added > 0
+          ? `同步完成：新增 ${added} 份答卷，当前累计 ${total} 份`
+          : `同步完成：已是最新数据（累计 ${total} 份）`
+      );
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : '同步原站失败');
+    } finally {
+      setSyncingRemote(false);
+    }
+  };
+
+  const handleCopyShareLink = async () => {
+    if (typeof window === 'undefined') return;
+    const url = `${window.location.origin}/survey/view`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('success', `独立密码查阅链接已复制：${url}`);
+    } catch {
+      showToast('error', `复制失败，请手动访问：${url}`);
+    }
+  };
+
   const handleDelete = async (record: StoredResponseRecord) => {
-    if (deletingId !== null) return;
+    if (isShareMode || deletingId !== null) return;
     const confirmed = window.confirm(
       `确认删除回执 ${record.receiptCode} 的答卷记录吗？此操作不可撤销。`
     );
@@ -217,7 +272,7 @@ export function SurveyAdminClient({
     if (exportingType) return;
     setExportingType(type);
     try {
-      const res = await fetch(`/api/admin/survey/export/${type}`, {
+      const res = await fetch(`${apiPrefix}/export/${type}`, {
         method: 'GET',
         credentials: 'include',
       });
@@ -301,15 +356,40 @@ export function SurveyAdminClient({
         <div className="bg-[#1B5AA6] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-editorial text-lg sm:text-xl font-bold truncate">
-              天门市人社局 · 2026返乡就业创业调研后台
+              {isShareMode
+                ? '天门市人社局 · 2026返乡就业创业调研统计看板'
+                : '天门市人社局 · 2026返乡就业创业调研后台'}
             </h1>
             <p className="text-xs text-white/80 mt-0.5 truncate">
-              实时回收统计 · 多格式导出 · 官方扫码分发
-              {storageMode === 'local-json' ? ' · 当前使用本地持久化数据仓' : ''}
+              实时回收统计 · 多格式导出 · AI 意见研判 · 官方扫码分发
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!isShareMode && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleSyncRemote}
+                  disabled={syncingRemote}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#c58b32] hover:bg-[#b07b28] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <CloudDownload className={clsx('w-3.5 h-3.5', syncingRemote && 'animate-bounce')} />
+                  <span>{syncingRemote ? '同步中...' : '立即同步原站'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyShareLink}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 text-xs font-medium transition-colors cursor-pointer"
+                  title="复制免后台账号、仅凭密码查阅的独立访问链接 (/survey/view)"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>独立分享链接</span>
+                </button>
+              </>
+            )}
+
             <a
               href="/survey"
               target="_blank"
@@ -322,13 +402,24 @@ export function SurveyAdminClient({
 
             <button
               type="button"
-              onClick={() => handleRefresh(false)}
+              onClick={() => handleRefresh(false, true)}
               disabled={refreshing}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 text-xs font-medium transition-colors cursor-pointer disabled:opacity-60"
             >
               <RefreshCw className={clsx('w-3.5 h-3.5', refreshing && 'animate-spin')} />
               <span>刷新数据</span>
             </button>
+
+            {isShareMode && onShareLogout && (
+              <button
+                type="button"
+                onClick={onShareLogout}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/12 hover:bg-[#c43d3b] text-xs font-medium transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>退出</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -875,19 +966,24 @@ export function SurveyAdminClient({
                             <button
                               type="button"
                               onClick={() => setSelectedResponseId(r.id)}
-                              className="text-xs font-semibold text-[#1B5AA6] hover:underline mr-3 cursor-pointer"
+                              className={clsx(
+                                'text-xs font-semibold text-[#1B5AA6] hover:underline cursor-pointer',
+                                !isShareMode && 'mr-3'
+                              )}
                             >
                               查看详情
                             </button>
-                            <button
-                              type="button"
-                              disabled={deletingId === r.id}
-                              onClick={() => handleDelete(r)}
-                              className="text-xs text-[#c43d3b] hover:underline inline-flex items-center gap-0.5 disabled:opacity-40 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>{deletingId === r.id ? '删除中...' : '删除'}</span>
-                            </button>
+                            {!isShareMode && (
+                              <button
+                                type="button"
+                                disabled={deletingId === r.id}
+                                onClick={() => handleDelete(r)}
+                                className="text-xs text-[#c43d3b] hover:underline inline-flex items-center gap-0.5 disabled:opacity-40 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>{deletingId === r.id ? '删除中...' : '删除'}</span>
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}
