@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ClipboardList, Users, Building2, ShieldCheck, FileBarChart2 } from 'lucide-react';
+import { ClipboardList, Users, Building2, ShieldCheck, FileBarChart2, GraduationCap } from 'lucide-react';
 
 const navItems = [
     {
@@ -26,6 +26,14 @@ const navItems = [
         label: '问卷管理',
         description: '返乡调研统计与导出',
         icon: FileBarChart2,
+        exact: false,
+        superOnly: true,
+    },
+    {
+        href: '/admin/graduates',
+        label: '毕业生回访',
+        description: '2026届去向登记与回填',
+        icon: GraduationCap,
         exact: false,
         superOnly: true,
     },

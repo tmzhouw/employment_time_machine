@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ClipboardList, Users, Building2, ShieldCheck, FileBarChart2 } from 'lucide-react';
+import { ClipboardList, Users, Building2, ShieldCheck, FileBarChart2, GraduationCap } from 'lucide-react';
 import clsx from 'clsx';
 
 const navItems = [
     { href: '/admin', label: '填报管理', icon: ClipboardList, exact: true, superOnly: false },
     { href: '/admin/enterprises', label: '企业管理', icon: Building2, exact: false, superOnly: false },
     { href: '/admin/survey', label: '问卷管理', icon: FileBarChart2, exact: false, superOnly: true },
+    { href: '/admin/graduates', label: '毕业生回访', icon: GraduationCap, exact: false, superOnly: true },
     { href: '/admin/accounts', label: '账号管理', icon: Users, exact: false, superOnly: true },
     { href: '/admin/system', label: '系统管理', icon: ShieldCheck, exact: false, superOnly: true },
 ];

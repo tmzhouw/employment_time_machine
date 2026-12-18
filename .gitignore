@@ -54,6 +54,7 @@ data/*.xls
 data/*.xlsx
 data/survey_responses.json
 data/survey_sync_status.json
+data/graduate_followup.json
 
 # Logs
 logs/
