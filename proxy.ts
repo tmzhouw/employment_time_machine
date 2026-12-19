@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
     verifySessionToken,
-    getDefaultHomeForRole,
     isAdminRole,
     isBlockedProbePath,
     isBlockedScraperUserAgent,
 } from '@/lib/session-utils';
+import { resolvePostLoginRedirect } from '@/lib/login-redirect';
 import { isUserSessionValid } from '@/lib/security-guard';
 
 const PUBLIC_PATHS = ['/login', '/survey', '/api/survey', '/graduate-call', '/api/graduate', '/robots.txt', '/api/health', '/api/auth/session', '/api/logout', '/api/mp'];
@@ -64,25 +64,12 @@ export async function proxy(request: NextRequest) {
         }
     }
 
-    // 已登录用户访问 /login，按角色跳回默认首页
+    // 已登录用户访问 /login，按角色跳回合法目标页或默认首页
     if (pathname === '/login') {
         if (session?.user) {
             const redirectTarget = request.nextUrl.searchParams.get('redirect');
-            if (redirectTarget && redirectTarget.startsWith('/') && !redirectTarget.startsWith('//')) {
-                if (session.user.role === 'ENTERPRISE' && !redirectTarget.startsWith('/portal')) {
-                    return withNoIndexHeaders(NextResponse.redirect(new URL('/portal', request.url)));
-                }
-                if (
-                    session.user.role === 'GOV_VIEWER' &&
-                    (redirectTarget.startsWith('/admin') || redirectTarget === '/portal')
-                ) {
-                    return withNoIndexHeaders(NextResponse.redirect(new URL('/', request.url)));
-                }
-                return withNoIndexHeaders(NextResponse.redirect(new URL(redirectTarget, request.url)));
-            }
-            return withNoIndexHeaders(
-                NextResponse.redirect(new URL(getDefaultHomeForRole(session.user.role), request.url))
-            );
+            const target = resolvePostLoginRedirect(redirectTarget, session.user.role);
+            return withNoIndexHeaders(NextResponse.redirect(new URL(target, request.url)));
         }
         return withNoIndexHeaders(NextResponse.next());
     }

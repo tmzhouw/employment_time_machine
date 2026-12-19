@@ -4,7 +4,8 @@ import bcrypt from 'bcryptjs';
 import { headers } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { getPgPool } from '@/lib/db';
-import { login, getDefaultHomeForRole } from '@/lib/auth';
+import { login } from '@/lib/auth';
+import { resolvePostLoginRedirect, sanitizeRedirectTarget } from '@/lib/login-redirect';
 import {
     checkLoginRateLimit,
     recordLoginFailure,
@@ -17,15 +18,6 @@ async function getClientIp(): Promise<string> {
     const forwarded = h.get('x-forwarded-for');
     if (forwarded) return forwarded.split(',')[0].trim();
     return h.get('x-real-ip') || 'unknown';
-}
-
-function sanitizeRedirectTarget(raw: string | null): string | null {
-    if (!raw) return null;
-    const trimmed = raw.trim();
-    if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/login')) {
-        return null;
-    }
-    return trimmed;
 }
 
 export async function authenticateForm(prevState: any, formData: FormData) {
@@ -125,27 +117,5 @@ export async function authenticateForm(prevState: any, formData: FormData) {
     }
 
     const safeRedirect = sanitizeRedirectTarget(rawRedirect);
-
-    if (user.role === 'ENTERPRISE') {
-        if (safeRedirect && (safeRedirect === '/portal' || safeRedirect.startsWith('/portal/'))) {
-            redirect(safeRedirect);
-        }
-        redirect('/portal');
-    }
-
-    if (user.role === 'GOV_VIEWER') {
-        if (safeRedirect && !safeRedirect.startsWith('/admin') && safeRedirect !== '/portal') {
-            redirect(safeRedirect);
-        }
-        redirect(getDefaultHomeForRole(user.role));
-    }
-
-    if (user.role === 'SUPER_ADMIN' || user.role === 'TOWN_ADMIN') {
-        if (safeRedirect && safeRedirect !== '/portal') {
-            redirect(safeRedirect);
-        }
-        redirect('/');
-    }
-
-    redirect(getDefaultHomeForRole(user.role));
+    redirect(resolvePostLoginRedirect(safeRedirect, user.role));
 }
