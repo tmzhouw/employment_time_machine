@@ -137,8 +137,16 @@ export function GraduateDashboardClient({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const isAdmin = mode === 'admin';
+  const isRosterEmpty = analytics.totalRoster === 0;
   const dataEndpoint = isAdmin ? '/api/admin/graduates' : '/api/graduate/view/data';
   const exportEndpoint = isAdmin ? '/api/admin/graduates/export' : '/api/graduate/view/export';
+
+  const jumpToRecords = (nextFilter: RecordFilter) => {
+    setFilterStatus(nextFilter);
+    setSearchQuery('');
+    setPage(1);
+    setActiveTab('records');
+  };
 
   const showToast = (type: 'success' | 'error', text: string) => {
     setToast({ type, text });
@@ -369,6 +377,17 @@ export function GraduateDashboardClient({
 
   return (
     <div className="space-y-5">
+      {/* Shared hidden Excel uploader for Admin (accessible from both Overview empty state & Export tab) */}
+      {isAdmin && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".xlsx,.xls"
+          onChange={handleUploadExcel}
+          className="hidden"
+        />
+      )}
+
       {/* Toast */}
       {toast && (
         <div className="no-print print:hidden fixed top-4 right-4 z-50 max-w-md animate-in fade-in slide-in-from-top-2">
@@ -392,64 +411,99 @@ export function GraduateDashboardClient({
       {/* Top Header Banner */}
       <header className="no-print print:hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
+          <div className="flex items-start gap-3.5 min-w-0 flex-1">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#164A8A] to-[#2E74C9] text-white flex items-center justify-center shadow-sm shrink-0">
               <GraduationCap className="w-6 h-6" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-editorial text-xl sm:text-2xl font-bold text-slate-900">
+                <h1 className="font-editorial text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                   2026届高校毕业生回访与就业去向看板
                 </h1>
-                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1B5AA6] border border-blue-200">
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1B5AA6] border border-blue-200 whitespace-nowrap">
                   {isAdmin ? '管理员调度视图' : '就业局实时查阅版'}
                 </span>
+                {isAdmin && (
+                  <span
+                    title={
+                      storageMode === 'postgres'
+                        ? '数据实时持久化至服务器 PostgreSQL 数据库 (public.graduate_records)'
+                        : storageMode === 'supabase'
+                          ? '数据实时持久化至 Supabase 云数据库 (graduate_records)'
+                          : '当前为本地开发降级文件模式 (data/graduate_followup.json)'
+                    }
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full border whitespace-nowrap ${
+                      storageMode === 'postgres'
+                        ? 'bg-emerald-50/80 text-emerald-700 border-emerald-200/80'
+                        : storageMode === 'supabase'
+                          ? 'bg-sky-50/80 text-sky-700 border-sky-200/80'
+                          : 'bg-amber-50 text-amber-700 border-amber-200'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        storageMode === 'postgres'
+                          ? 'bg-emerald-500'
+                          : storageMode === 'supabase'
+                            ? 'bg-sky-500'
+                            : 'bg-amber-500'
+                      }`}
+                    />
+                    {storageMode === 'postgres'
+                      ? 'PostgreSQL 数据库'
+                      : storageMode === 'supabase'
+                        ? '云端数据库'
+                        : '本地文件暂存'}
+                  </span>
+                )}
               </div>
-              <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>实名制回访专项台账 · 按18位身份证精准对齐原表</span>
+              <p className="text-xs text-slate-500 mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span>实名制回访专项台账 · 18位身份证精准对齐原表</span>
+                <span className="text-slate-300 hidden sm:inline">|</span>
                 <span>入伍 / 升学 / 出国计入已就业</span>
+                <span className="text-slate-300 hidden sm:inline">|</span>
                 <span>
                   最近更新：{analytics.lastUpdatedAt ? formatDateTime(analytics.lastUpdatedAt) : '尚未开始外呼'}
                 </span>
-                {isAdmin && (
-                  <span className="font-mono text-[11px] text-slate-400">
-                    存储模式: {storageMode}
-                  </span>
-                )}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-start lg:justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={handleRefresh}
               disabled={refreshing}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+              className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer disabled:opacity-60"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              刷新实时数据
+              刷新数据
             </button>
 
             <button
               type="button"
               onClick={() => handleDownloadExport('backfill')}
-              disabled={exportingType !== null}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+              disabled={exportingType !== null || isRosterEmpty}
+              title={isRosterEmpty ? '请先导入毕业生花名册后再导出' : '一键导出已回填原版 Excel'}
+              className={`h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                isAdmin
+                  ? 'border border-emerald-200 bg-emerald-50 hover:bg-emerald-100/80 text-emerald-700'
+                  : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+              }`}
             >
               {exportingType === 'backfill' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <Download className="w-3.5 h-3.5" />
               )}
-              一键导出已回填原表
+              导出回填原表
             </button>
 
             {isAdmin && (
               <Link
                 href="/graduate-call"
                 target="_blank"
-                className="px-3.5 py-2 rounded-xl bg-[#1B5AA6] hover:bg-[#164A8A] text-white text-xs font-semibold shadow-xs inline-flex items-center gap-1.5 transition"
+                className="h-9 px-3.5 rounded-xl bg-[#1B5AA6] hover:bg-[#164A8A] text-white text-xs font-semibold shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap transition"
               >
                 <PhoneCall className="w-3.5 h-3.5" />
                 打开坐席回访页
@@ -461,7 +515,7 @@ export function GraduateDashboardClient({
               <button
                 type="button"
                 onClick={onShareLogout}
-                className="px-3 py-2 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer"
+                className="h-9 px-3 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 退出
@@ -497,12 +551,56 @@ export function GraduateDashboardClient({
       {/* ==================== TAB 1: OVERVIEW ==================== */}
       {activeTab === 'overview' && (
         <div className="space-y-5">
-          {/* 4 KPI Cards */}
+          {/* Empty Database Onboarding Banner */}
+          {isRosterEmpty && (
+            <div className="rounded-2xl border border-blue-200/90 bg-gradient-to-r from-[#EFF6FF] via-white to-[#F0F9FF] p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#1B5AA6]/10 text-[#1B5AA6] flex items-center justify-center shrink-0">
+                  <Upload className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                    {isAdmin
+                      ? '当前数据库尚未导入 2026 届毕业生原始花名册'
+                      : '当前暂无已导入的毕业生回访名录'}
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    {isAdmin
+                      ? `线上 ${storageMode === 'postgres' ? 'PostgreSQL 数据库' : storageMode === 'supabase' ? '云端数据库' : '存储服务'}已就绪。为保护隐私，原始花名册未随代码上传，请点击右侧按钮直接上传就业局原始 Excel (.xlsx) 一次性入库。`
+                      : '管理员尚未上传本批次高校毕业生名录，数据入库后本页面将自动实时呈现统计看板。'}
+                  </p>
+                </div>
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  disabled={importing}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="h-10 px-4 rounded-xl bg-[#1B5AA6] hover:bg-[#164A8A] text-white text-xs sm:text-sm font-semibold shadow-xs inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition cursor-pointer disabled:opacity-60"
+                >
+                  {importing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Upload className="w-4 h-4" />
+                  )}
+                  {importing ? '正在解析并写入数据库…' : '立即上传花名册导入 (.xlsx)'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* 4 KPI Cards (Clickable Drill-down to Records Tab) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => jumpToRecords('ALL')}
+              onKeyDown={(e) => e.key === 'Enter' && jumpToRecords('ALL')}
+              className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs hover:shadow-md hover:border-blue-300/80 transition cursor-pointer group"
+            >
               <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
                 <span>实名制回访总进度</span>
-                <Users className="w-4 h-4 text-[#1B5AA6]" />
+                <Users className="w-4 h-4 text-[#1B5AA6] group-hover:scale-110 transition-transform" />
               </div>
               <div className="mt-2 flex items-baseline gap-2">
                 <span className="text-3xl font-bold text-slate-900 tabular-nums">
@@ -525,10 +623,16 @@ export function GraduateDashboardClient({
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-emerald-200/80 p-5 shadow-xs">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => jumpToRecords('EMPLOYED')}
+              onKeyDown={(e) => e.key === 'Enter' && jumpToRecords('EMPLOYED')}
+              className="bg-white rounded-2xl border border-emerald-200/80 p-5 shadow-xs hover:shadow-md hover:border-emerald-300 transition cursor-pointer group"
+            >
               <div className="flex items-center justify-between text-xs text-emerald-800 font-medium">
                 <span>已就业人数（含升学/入伍/出国）</span>
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 group-hover:scale-110 transition-transform" />
               </div>
               <div className="mt-2 flex items-baseline gap-2">
                 <span className="text-3xl font-bold text-emerald-700 tabular-nums">
@@ -544,10 +648,16 @@ export function GraduateDashboardClient({
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-amber-200/80 p-5 shadow-xs">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => jumpToRecords('UNEMPLOYED')}
+              onKeyDown={(e) => e.key === 'Enter' && jumpToRecords('UNEMPLOYED')}
+              className="bg-white rounded-2xl border border-amber-200/80 p-5 shadow-xs hover:shadow-md hover:border-amber-300 transition cursor-pointer group"
+            >
               <div className="flex items-center justify-between text-xs text-amber-800 font-medium">
                 <span>未就业待帮扶人数</span>
-                <HeartHandshake className="w-4 h-4 text-amber-600" />
+                <HeartHandshake className="w-4 h-4 text-amber-600 group-hover:scale-110 transition-transform" />
               </div>
               <div className="mt-2 flex items-baseline gap-2">
                 <span className="text-3xl font-bold text-amber-700 tabular-nums">
@@ -563,10 +673,16 @@ export function GraduateDashboardClient({
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-rose-200/80 p-5 shadow-xs">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => jumpToRecords('DIFFICULTY')}
+              onKeyDown={(e) => e.key === 'Enter' && jumpToRecords('DIFFICULTY')}
+              className="bg-white rounded-2xl border border-rose-200/80 p-5 shadow-xs hover:shadow-md hover:border-rose-300 transition cursor-pointer group"
+            >
               <div className="flex items-center justify-between text-xs text-rose-800 font-medium">
                 <span>困难毕业生重点帮扶进度</span>
-                <ShieldAlert className="w-4 h-4 text-rose-600" />
+                <ShieldAlert className="w-4 h-4 text-rose-600 group-hover:scale-110 transition-transform" />
               </div>
               <div className="mt-2 flex items-baseline gap-2">
                 <span className="text-3xl font-bold text-rose-700 tabular-nums">
@@ -625,26 +741,43 @@ export function GraduateDashboardClient({
                 全量 {analytics.totalRoster.toLocaleString()} 名毕业生回访状态分布
               </h2>
               <p className="text-xs text-slate-400 mb-3">按当前最新回访节点实时统计</p>
-              <div className="h-48">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={statusPieData}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={52}
-                      outerRadius={80}
-                      paddingAngle={2}
-                    >
-                      {statusPieData.map((entry, idx) => (
-                        <Cell key={entry.name} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(val: any) => [`${val} 人`, '人数']} />
-                  </PieChart>
-                </ResponsiveContainer>
+              <div className="h-48 relative">
+                {isRosterEmpty ? (
+                  <div className="h-full flex flex-col items-center justify-center text-xs text-slate-400 bg-slate-50/70 rounded-xl border border-dashed border-slate-200 px-4 text-center">
+                    <span>暂无毕业生名单数据</span>
+                    <span className="text-[11px] text-slate-400/80 mt-1">
+                      导入原始花名册后将实时绘制各节点回访分布
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={statusPieData}
+                          dataKey="value"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={54}
+                          outerRadius={80}
+                          paddingAngle={2}
+                        >
+                          {statusPieData.map((entry, idx) => (
+                            <Cell key={entry.name} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip formatter={(val: any) => [`${val} 人`, '人数']} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="text-xl font-bold text-slate-900 tabular-nums leading-none">
+                        {analytics.completionRate}%
+                      </span>
+                      <span className="text-[10px] text-slate-400 mt-1">回访完成率</span>
+                    </div>
+                  </>
+                )}
               </div>
               <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-x-4 gap-y-2">
                 {statusPieData.map((entry, idx) => (
@@ -753,7 +886,7 @@ export function GraduateDashboardClient({
           {/* Admin-only Caller Workload Leaderboard */}
           {isAdmin && (
             <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                 <div>
                   <h2 className="font-bold text-slate-900 text-sm">
                     内部坐席工作量实时统计（仅管理员可见，就业局查阅页已隐藏）
@@ -762,10 +895,46 @@ export function GraduateDashboardClient({
                     统计每位同事今日及累计拨打、核实和待回拨情况
                   </p>
                 </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => copyShareUrl('caller_quick', '/graduate-call')}
+                    className="h-8 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-[#1B5AA6]/40 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer"
+                  >
+                    {copiedKey === 'caller_quick' ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        已复制坐席链接
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-[#1B5AA6]" />
+                        复制坐席回访链接
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copyShareUrl('view_quick', '/graduate-call/view')}
+                    className="h-8 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-[#1B5AA6]/40 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer"
+                  >
+                    {copiedKey === 'view_quick' ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        已复制查阅链接
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-slate-500" />
+                        复制领导查阅链接
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
               {analytics.callerStats.length === 0 ? (
-                <div className="text-center py-8 text-xs text-slate-400">
-                  暂无坐席回访记录。将下方 <code>/graduate-call</code> 链接和口令发给同事即可开始接力回访。
+                <div className="text-center py-8 text-xs text-slate-400 bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
+                  暂无坐席回访记录。点击上方「复制坐席回访链接」（<code>/graduate-call</code>）发给同事即可开始接力回访。
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -859,8 +1028,21 @@ export function GraduateDashboardClient({
                   setPage(1);
                 }}
                 placeholder="搜姓名 / 手机号 / 去向 / 城市…"
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#1B5AA6]"
+                className="w-full pl-8 pr-8 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#1B5AA6]"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setPage(1);
+                  }}
+                  aria-label="清空搜索"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -885,8 +1067,25 @@ export function GraduateDashboardClient({
               <tbody className="divide-y divide-slate-100">
                 {pageRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={isAdmin ? 11 : 10} className="py-10 text-center text-slate-400">
-                      当前筛选条件下没有匹配的毕业生记录
+                    <td colSpan={isAdmin ? 11 : 10} className="py-12 text-center text-slate-400">
+                      {isRosterEmpty ? (
+                        <div className="flex flex-col items-center gap-2.5">
+                          <span>当前数据库尚未导入毕业生花名册</span>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              disabled={importing}
+                              onClick={() => fileInputRef.current?.click()}
+                              className="px-3.5 py-1.5 rounded-lg bg-[#1B5AA6] hover:bg-[#164A8A] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                            >
+                              <Upload className="w-3.5 h-3.5" />
+                              上传原始花名册 (.xlsx)
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        '当前筛选条件下没有匹配的毕业生记录'
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -1079,9 +1278,9 @@ export function GraduateDashboardClient({
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <button
                 type="button"
-                disabled={exportingType !== null}
+                disabled={exportingType !== null || isRosterEmpty}
                 onClick={() => handleDownloadExport('backfill')}
-                className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-xs inline-flex items-center gap-2 transition cursor-pointer disabled:opacity-60"
+                className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-xs inline-flex items-center gap-2 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {exportingType === 'backfill' ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1220,9 +1419,9 @@ export function GraduateDashboardClient({
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                disabled={exportingType !== null}
+                disabled={exportingType !== null || isRosterEmpty}
                 onClick={() => handleDownloadExport('unreachable_only')}
-                className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs sm:text-sm inline-flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-60"
+                className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs sm:text-sm inline-flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {exportingType === 'unreachable_only' ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1234,9 +1433,9 @@ export function GraduateDashboardClient({
 
               <button
                 type="button"
-                disabled={exportingType !== null}
+                disabled={exportingType !== null || isRosterEmpty}
                 onClick={() => handleDownloadExport('unreachable_with_retry')}
-                className="px-4 py-2.5 rounded-xl border border-amber-500 text-amber-800 hover:bg-amber-50 font-semibold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                className="px-4 py-2.5 rounded-xl border border-amber-500 text-amber-800 hover:bg-amber-50 font-semibold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {exportingType === 'unreachable_with_retry' ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1262,9 +1461,9 @@ export function GraduateDashboardClient({
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                disabled={exportingType !== null}
+                disabled={exportingType !== null || isRosterEmpty}
                 onClick={() => handleDownloadExport('talent_tianmen')}
-                className="px-4 py-2.5 rounded-xl bg-[#1B5AA6] hover:bg-[#164A8A] text-white font-semibold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                className="px-4 py-2.5 rounded-xl bg-[#1B5AA6] hover:bg-[#164A8A] text-white font-semibold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {exportingType === 'talent_tianmen' ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1276,9 +1475,9 @@ export function GraduateDashboardClient({
 
               <button
                 type="button"
-                disabled={exportingType !== null}
+                disabled={exportingType !== null || isRosterEmpty}
                 onClick={() => handleDownloadExport('talent_all')}
-                className="px-4 py-2.5 rounded-xl border border-[#1B5AA6] text-[#1B5AA6] hover:bg-blue-50 font-semibold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                className="px-4 py-2.5 rounded-xl border border-[#1B5AA6] text-[#1B5AA6] hover:bg-blue-50 font-semibold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {exportingType === 'talent_all' ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1303,13 +1502,6 @@ export function GraduateDashboardClient({
                   <br />① <strong>乡镇核查回传的「异常号码核查表」</strong>：按身份证自动更新新手机号，并自动将原失联/待回拨记录放回待拨池、标出「号码已更新」；
                   <br />② <strong>就业局补发的新批次花名册</strong>：按身份证自动增量合并，不覆盖已完成回访。
                 </p>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx,.xls"
-                  onChange={handleUploadExcel}
-                  className="hidden"
-                />
                 <button
                   type="button"
                   disabled={importing}
@@ -1401,7 +1593,7 @@ export function GraduateDashboardClient({
                   </span>
                 </h3>
                 <p className="text-xs text-slate-500 font-mono mt-0.5">
-                  {selectedRecord.phone} · {selectedRecord.idCard}
+                  {selectedRecord.phone} · {isAdmin ? selectedRecord.idCard : maskIdCard(selectedRecord.idCard)}
                 </p>
               </div>
               <button
